@@ -34,7 +34,7 @@ describe("getChatModeSendBlockReason", () => {
 
 describe("chatRuntimeModeOptions", () => {
   it("offers Supervised and Full access", () => {
-    expect(chatRuntimeModeOptions.map(({ mode, label }) => [mode, label])).toEqual([
+    expect(chatRuntimeModeOptions().map(({ mode, label }) => [mode, label])).toEqual([
       ["approval-required", "Supervised"],
       ["full-access", "Full access"],
     ]);

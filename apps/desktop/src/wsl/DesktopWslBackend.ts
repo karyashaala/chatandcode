@@ -128,7 +128,7 @@ export const layer = Layer.effect(
                 Ref.set(
                   preflightErrorRef,
                   Option.some(
-                    "Another ChatAndCode server is using this distro's ChatAndCode home, or an older background service is set up for it. Stop that server or pair with it, or try `chatandcode update` in the distro. If the older launcher cannot update, run `chatandcode service uninstall` and optionally reinstall with `chatandcode service install` from a current CLI in the distro. Use `npx chatandcode@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's ChatAndCode home to each command.",
+                    "Another ChatAndCode server is using this distro's ChatAndCode home, or an older background service is set up for it. Stop that server or pair with it, or try `chatandcode update` in the distro. If the older launcher cannot update, run `chatandcode service uninstall` and optionally reinstall with `chatandcode service install` from a current CLI in the distro. Use `npx chatandcode@latest` if `chatandcode` is missing or outdated, and pass `--base-dir` with the service's ChatAndCode home to each command.",
                   ),
                 ),
               ),

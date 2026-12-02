@@ -6,10 +6,11 @@ import {
   GitCommandError,
   type GitManagerServiceError,
   ProjectId,
+  type ProjectScript,
   type ThreadId,
   VcsProcessSpawnError,
 } from "@cctools/contracts";
-import { newProjectFolderName } from "@cctools/shared/path";
+import { foldLatinDiacritics, newProjectFolderName } from "@cctools/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -92,6 +93,9 @@ export class ChatsProjectError extends Schema.TaggedError<ChatsProjectError>()(
 }
 
 export type ChatsError = ChatsFolderError | ChatsProjectError;
+/** Where No project threads keep their folders, whether or not this ChatAndCode home allows them. */
+export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
+  path.resolve(baseDir, "scratch");
 
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
@@ -146,7 +150,10 @@ export class ManagedProjectFolders extends Context.Service<
     }) => Effect.Effect<Option.Option<string>, ScratchFolderError>;
     readonly namedProjectsRoot: string;
     /** Removes failed/cancelled creations' folders only while no project owns them. */
-    readonly createNamedProject: (input: { readonly name: string }) => Effect.Effect<
+    readonly createNamedProject: (input: {
+      readonly name: string;
+      readonly scripts?: readonly ProjectScript[];
+    }) => Effect.Effect<
       {
         readonly projectId: ProjectId;
         readonly workspaceRoot: string;
@@ -158,7 +165,7 @@ export class ManagedProjectFolders extends Context.Service<
 >()("chatandcode/project/ManagedProjectFolders") {}
 
 const folderWords = (text: string) =>
-  text
+  foldLatinDiacritics(text)
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
@@ -284,7 +291,7 @@ const make = Effect.gen(function* () {
       Effect.flatMap(
         (repositoryRoot): Effect.Effect<Result.Result<string, ScratchUnavailableError>> => {
           if (repositoryRoot === null) {
-            return Effect.succeed(Result.succeed(path.resolve(config.baseDir, "scratch")));
+            return Effect.succeed(Result.succeed(scratchFolderRoot(config.baseDir, path)));
           }
           const unavailable = new ScratchUnavailableError({
             baseDir: config.baseDir,
@@ -293,15 +300,18 @@ const make = Effect.gen(function* () {
           return Effect.logWarning(unavailable.message).pipe(Effect.as(Result.fail(unavailable)));
         },
       ),
-      Effect.catchCause((cause) =>
-        Cause.hasInterrupts(cause)
-          ? Effect.interrupt
-          : Effect.succeed(Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir }))),
-      ),
     ),
-    Duration.infinity,
+    // A failed git check (say, a timeout on a busy machine) is not an answer; ask again next time.
+    Exit.match({ onSuccess: () => Duration.infinity, onFailure: () => Duration.zero }),
   );
-  const scratchProbe = probe.pipe(Effect.onInterrupt(() => invalidate));
+  const scratchProbe = probe.pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterrupts(cause)
+        ? Effect.interrupt
+        : Effect.succeed(Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir }))),
+    ),
+    Effect.onInterrupt(() => invalidate),
+  );
   // A symlinked scratch folder lets the No project live at either the link or its target.
   const scratchProjectRoot = (root: string) =>
     fileSystem.realPath(root).pipe(
@@ -556,6 +566,7 @@ const make = Effect.gen(function* () {
         projectId: ProjectId.make(id),
         title: input.name,
         workspaceRoot,
+        ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
       })
       .pipe(
         // Re-check ownership before deleting rejected creations; interruption after commit or conflicts can leave an owner.

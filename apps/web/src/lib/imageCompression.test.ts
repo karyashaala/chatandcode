@@ -13,6 +13,7 @@ import {
 
 import type { SnapShotSource } from "@cctools/contracts";
 import { hydrateImagesFromPersisted } from "../composerDraftStore";
+import { readImageColorSpace } from "./imageCanvas";
 import { resizeSnapShotSource } from "./snapShotSource";
 
 const mocks = vi.hoisted(() => ({
@@ -170,6 +171,33 @@ describe("compressImageForStash", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("encodes on the main thread when the image worker fails during the canvas snapshot", async () => {
+    stubCanvasPipeline(() => 120_000);
+    const workers: EventTarget[] = [];
+    const postMessage = vi.fn();
+    vi.stubGlobal(
+      "Worker",
+      class extends EventTarget {
+        postMessage = postMessage;
+        terminate() {}
+        constructor() {
+          super();
+          workers.push(this);
+        }
+      },
+    );
+    vi.mocked(createImageBitmap).mockImplementation(async (source) => {
+      if (source instanceof OffscreenCanvas) workers[0]?.dispatchEvent(new Event("error"));
+      return { width: 4000, height: 3000, close() {} } as ImageBitmap;
+    });
+
+    const result = await compressImageForStash(makeFile(4_000_000));
+
+    expect(result.ok && result.image.mimeType).toBe("image/webp");
+    expect(workers).toHaveLength(1);
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+
   it("re-encodes an oversized image to WebP within the budget", async () => {
     const { close, fillRect } = stubCanvasPipeline(() => 120_000);
 
@@ -254,11 +282,13 @@ describe("composer image thumbnails", () => {
     stubCanvasPipeline(() => 3);
     const source = makeFile(3);
     const compressed = makeFile(2, "image/webp");
-    const sourceThumbnail = await createComposerImageThumbnail(source);
+    // Compression can finish before the placeholder's thumbnail does.
+    const pendingThumbnail = createComposerImageThumbnail(source);
+
+    await inheritComposerImageThumbnail(source, compressed);
+
+    const sourceThumbnail = await pendingThumbnail;
     expect(sourceThumbnail).toMatch(/^data:image\/png;base64,/);
-
-    inheritComposerImageThumbnail(source, compressed);
-
     expect(readComposerImageThumbnail(compressed)).toBe(sourceThumbnail);
     expect(await createComposerImageThumbnail(compressed)).toBe(sourceThumbnail);
     expect(createImageBitmap).toHaveBeenCalledTimes(1);
@@ -551,4 +581,41 @@ describe("snapshot coordinates after compression", () => {
       expect(source.accessibility).toMatchObject({ imageSize: { width: 2560, height: 1600 } });
     },
   );
+});
+
+describe("readImageColorSpace", () => {
+  function displayP3JpegIccSegment(): number[] {
+    const primaries = [
+      [0x7258595a, 0.5151, 0.2412, -0.0011],
+      [0x6758595a, 0.292, 0.6922, 0.0419],
+      [0x6258595a, 0.1571, 0.0666, 0.7841],
+    ];
+    const profile = new DataView(new ArrayBuffer(132 + primaries.length * 32));
+    profile.setUint32(128, primaries.length);
+    primaries.forEach(([signature, ...xyz], index) => {
+      const tag = 132 + primaries.length * 12 + index * 20;
+      profile.setUint32(132 + index * 12, signature!);
+      profile.setUint32(136 + index * 12, tag);
+      profile.setUint32(140 + index * 12, 20);
+      profile.setUint32(tag, 0x58595a20);
+      xyz.forEach((value, axis) => profile.setInt32(tag + 8 + axis * 4, Math.round(value * 65536)));
+    });
+    const payload = [
+      ..."ICC_PROFILE\0".split("").map((char) => char.charCodeAt(0)),
+      1,
+      1,
+      ...new Uint8Array(profile.buffer),
+    ];
+    const length = payload.length + 2;
+    return [0xff, 0xe2, length >> 8, length & 0xff, ...payload];
+  }
+
+  const jpeg = (...prefix: number[]) =>
+    new Blob([new Uint8Array([0xff, 0xd8, ...prefix, ...displayP3JpegIccSegment(), 0xff, 0xd9])]);
+
+  it("skips JPEG fill bytes and standalone markers before the ICC profile", async () => {
+    await expect(readImageColorSpace(jpeg())).resolves.toBe("display-p3");
+    await expect(readImageColorSpace(jpeg(0xff))).resolves.toBe("display-p3");
+    await expect(readImageColorSpace(jpeg(0xff, 0x01, 0xff, 0xd0))).resolves.toBe("display-p3");
+  });
 });

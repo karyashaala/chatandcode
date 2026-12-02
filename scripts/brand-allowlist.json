@@ -1463,5 +1463,136 @@
     "pattern": "pingdotgg(?:/|\\\\/)t\u0033code",
     "reason": "Eval cases cite the upstream T\u0033 Code issues they came from, and the test checks that citation format.",
     "ticket": "RF03"
+  },
+  {
+    "path": "TRADEMARK.md",
+    "reason": "T\u0033 Tools' trademark policy, kept verbatim: it names T\u0033's own marks, domains and store listings, which the fork must not claim.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "AGENTS.md",
+    "pattern": "T\u0033 Code's trademarks or branding",
+    "reason": "The license note points at T\u0033 Tools' trademark policy in TRADEMARK.md, which covers T\u0033's marks, not ChatAndCode's.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "patches/*.patch",
+    "pattern": "T\u0033 Code|T\u0033 patch",
+    "reason": "Third-party patch comments are hashed into pnpm-lock.yaml patchedDependencies; keeping upstream's text keeps the patches identical to upstream's.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "packages/shared/src/t\u0033McpToolPresentationCopy.ts",
+    "pattern": "\"t\u0033-code\"",
+    "reason": "MCP icon token, a contract value like the one in t\u0033McpToolPresentation.ts.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "packages/shared/src/themeCss.ts",
+    "pattern": "`t\u0033-code`",
+    "reason": "Persisted built-in theme ID the agent is told to set.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{apps/server/src/checkpointing/CheckpointStore.test.ts,apps/server/src/orchestration-v2/CheckpointRollbackService.test.ts,apps/server/src/orchestration-v2/RunFinalizationService.test.ts,apps/web/src/session-logic.test.ts,packages/client-runtime/src/state/threadRepositories.test.ts}",
+    "pattern": "refs/t\u0033/[^\"\\s`]+",
+    "reason": "Checkpoint ref fixtures match the production prefix refs/t\u0033/ in CheckpointService.ts.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{scripts/prove-scenario.ts,scripts/mobile-behavior/pool.ts,docs/internals/15_testing.md}",
+    "pattern": "t\u0033-mobile",
+    "reason": "Names the existing scenario module scripts/scenarios/t\u0033-mobile.ts.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/mobile/modules/t\u0033-preview-tunnel/**",
+    "pattern": "com\\.t\u0033tools\\.(?:previewtunnel|preview-tunnel)|https://t\u0033tools\\.com",
+    "reason": "Native module Android group, queue label and podspec homepage change only with a coordinated native rebuild, like the other upstream native modules.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/mobile/src/features/settings/components/BranchNamingSettings.tsx",
+    "pattern": "\"t\u0033\"",
+    "reason": "Example of the kept t\u0033/ branch prefix, as in the web settings copy.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{packages/shared/src/paletteSearch.ts,packages/shared/src/paletteSearch.test.ts}",
+    "pattern": "\"t\u0033\"",
+    "reason": "Thread search skips the kept t\u0033/ worktree branch prefix; the comment and test name that branch.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{apps/server/integration/TransferBudgetV2Fixture.integration.ts,apps/server/src/feedback/scrubFeedback.test.ts,apps/server/src/provider/Drivers/AntigravitySkills.test.ts}",
+    "pattern": "\"t\u0033\"",
+    "reason": "Arbitrary fixture values (a repository owner, a two-letter username, a profile folder), not the CLI executable.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/server/src/provider/AntigravityInstallation.test.ts",
+    "pattern": "t\u0033CodeRange",
+    "reason": "Provider compatibility manifest payload field, kept like the other t\u0033CodeRange fixtures (RF03).",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{packages/provider-core/src/server/orchestrationInstructions.ts,apps/server/src/provider/CodexDeveloperInstructions.ts}",
+    "pattern": "t\u0033CodeOrchestrationSections",
+    "reason": "Internal function name kept as upstream spells it so later merges apply cleanly; it never reaches users or the wire.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{apps/server/src/storageCleanup.ts,apps/server/src/storageCleanup.test.ts,apps/server/src/vcs/GitVcsDriverCore.test.ts}",
+    "pattern": "refs/t\u0033/[^\"\\s`]*",
+    "reason": "Storage cleanup finds checkpoint refs under the production prefix refs/t\u0033/ (CheckpointService.ts); the tests seed refs there.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "packages/client-runtime/src/state/filesystem.test.ts",
+    "pattern": "t\u0033code|T\u0033Code|\\.t\u0033\\b",
+    "reason": "Folder-name fixtures for fuzzy matching: queries like t\u0033c and tcd must match them, so renaming the names breaks what the test checks.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/web/src/components/chat/mcpAppDocumentLink.ts",
+    "pattern": "\\?\\.t\u0033\\b",
+    "reason": "Message key the MCP app document posts ({t\u0033: …} in packages/shared/src/mcpApp.ts); renaming one side breaks the handshake.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{apps/web/src/components/pullRequest/pullRequestList.logic.test.ts,packages/client-runtime/src/threadPullRequests.test.ts}",
+    "pattern": "PingDotGG/T\u0033Code",
+    "reason": "Mixed-case twin of the pingdotgg/t\u0033code fixture; the tests check that repository matching ignores case.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/server/src/cloud/CloudLink.test.ts",
+    "pattern": "t\u0033-env:",
+    "reason": "The relay link-proof audience the server checks (CloudLink.ts) keeps its protocol name, as in CloudLink.lifecycle.test.ts.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/server/src/environmentTheme.test.ts",
+    "pattern": "\"t\u0033-code\"",
+    "reason": "Built-in theme ID the server accepts (kept, like themeCss.ts).",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "apps/server/src/speech/SpeechService.test.ts",
+    "pattern": "T\u0033 Code",
+    "reason": "Vocabulary fixture: the test checks that spoken \"T 3 code\" maps to a two-word term, not the product name.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "{apps/web/src/components/files/epubSource.ts,apps/web/src/components/files/AttachmentFilePreview.browser.test.tsx}",
+    "pattern": "\\.t\u0033-epub-narration-active",
+    "reason": "CSS selector for the class EpubNarration.tsx adds (t\u0033-epub-narration-active); both sides must match.",
+    "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "scripts/aur-release.test.ts",
+    "pattern": "t\u0033code-(?:nightly-)?bin|pingdotgg/t\u0033code",
+    "reason": "The test runs the AUR scripts on the copied packaging/aur folder, which keeps upstream's package names and release URLs (RB14).",
+    "ticket": "upstream-merge-2026-12-01"
   }
 ]

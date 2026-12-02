@@ -23,7 +23,8 @@
     "@cctools/shared": "workspace:*",
     "@cctools/source-control-core": "workspace:*",
     "@effect/platform-node": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@cctools/source-control-testing": "workspace:*",

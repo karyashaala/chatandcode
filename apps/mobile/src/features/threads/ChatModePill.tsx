@@ -1,5 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { RuntimeMode } from "@cctools/contracts";
+import { useGT, useMessages } from "gt-react-native";
 import { useMemo } from "react";
 
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
@@ -14,20 +15,24 @@ export function ChatModePill(props: {
   readonly onModeChange: (mode: "chat" | "work") => void;
   readonly onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
-  const pillLabel = props.mode === "work" ? "Work" : "Chat";
+  const gt = useGT();
+  const m = useMessages();
+  const chatLabel = gt("Chat", { $context: "chat mode, search only" });
+  const workLabel = gt("Work", { $context: "chat mode, all tools" });
+  const pillLabel = props.mode === "work" ? workLabel : chatLabel;
   const actions = useMemo<MenuAction[]>(
     () => [
       {
         id: "chat",
-        title: "Chat",
-        subtitle: "Search only",
+        title: chatLabel,
+        subtitle: gt("Search only"),
         state: props.mode === "chat" ? "on" : "off",
         attributes: { disabled: props.disabled },
       },
       {
         id: "work",
-        title: "Work",
-        subtitle: "All tools on your Mac",
+        title: workLabel,
+        subtitle: gt("All tools on your Mac"),
         state: props.mode === "work" ? "on" : "off",
         attributes: { disabled: props.disabled },
       },
@@ -35,12 +40,18 @@ export function ChatModePill(props: {
         ? [
             {
               id: "access",
-              title: `Access · ${RUNTIME_MODE_CHOICES.find((choice) => choice.mode === props.runtimeMode)?.label ?? props.runtimeMode}`,
+              title: gt("Access · {mode}", {
+                mode: m(
+                  RUNTIME_MODE_CHOICES.find((choice) => choice.mode === props.runtimeMode)?.label ??
+                    props.runtimeMode,
+                ),
+                $context: "menu item: permission level of a Work chat",
+              }),
               attributes: { disabled: props.disabled },
               subactions: chatRuntimeModeChoices.map((choice): MenuAction => ({
                 id: choice.mode,
-                title: choice.label,
-                subtitle: choice.description,
+                title: m(choice.label),
+                subtitle: m(choice.description),
                 state: choice.mode === props.runtimeMode ? "on" : "off",
                 attributes: { disabled: props.disabled },
               })),
@@ -48,11 +59,11 @@ export function ChatModePill(props: {
           ]
         : []),
     ],
-    [props.disabled, props.mode, props.runtimeMode],
+    [chatLabel, gt, m, props.disabled, props.mode, props.runtimeMode, workLabel],
   );
   return (
     <Menu
-      title="Mode"
+      title={gt("Mode")}
       actions={actions}
       onPressAction={({ nativeEvent }) => {
         if (props.disabled) return;
@@ -67,7 +78,7 @@ export function ChatModePill(props: {
       }}
     >
       <ComposerInlineControl
-        accessibilityLabel={`Mode: ${pillLabel}`}
+        accessibilityLabel={gt("Mode: {mode}", { mode: pillLabel })}
         disabled={props.disabled}
         label={pillLabel}
       />

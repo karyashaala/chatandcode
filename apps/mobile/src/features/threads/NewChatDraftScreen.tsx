@@ -5,12 +5,14 @@ import {
 } from "@cctools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
+import { msg, T, useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import * as Dialog from "../../components/ui/Dialog";
+import { m } from "../../i18n/messages";
 import { useServerConfigs } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -26,8 +28,9 @@ import { ThreadScreenFallback } from "./ThreadScreenHost";
  * chat hero and mode pill. Nothing is sent until the user does.
  */
 export function NewChatDraftScreen() {
+  const gt = useGT();
   const navigation = useNavigation();
-  const goBack = useWorkspaceBackNavigation("threads");
+  const goBack = useWorkspaceBackNavigation();
   const { isChatsDraft, selectedEnvironmentId, setProject } = useNewTaskFlow();
   const serverConfigs = useServerConfigs();
   const { connectedEnvironments } = useRemoteConnectionStatus();
@@ -66,8 +69,10 @@ export function NewChatDraftScreen() {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            "Could not start a chat",
-            error instanceof Error ? error.message : "The Chats folder could not be created.",
+            m(msg("Could not start a chat")),
+            error instanceof Error
+              ? error.message
+              : m(msg("The Chats folder could not be created.")),
           );
         }
         navigation.goBack();
@@ -85,11 +90,11 @@ export function NewChatDraftScreen() {
 
   if (chatsProject !== null && isChatsDraft) return <NewTaskDraftScreen />;
   return (
-    <ThreadScreenFallback header={<AppBar title="New chat" onBack={goBack} />}>
+    <ThreadScreenFallback header={<AppBar title={gt("New chat")} onBack={goBack} />}>
       <View className="flex-1 items-center justify-center gap-3 bg-screen px-8">
         {environmentId === null ? (
           <Text className="text-center text-foreground-muted">
-            Connect to a machine that offers chats to start one.
+            <T>Connect to a machine that offers chats to start one.</T>
           </Text>
         ) : (
           <ActivityIndicator colorClassName="accent-icon-muted" />

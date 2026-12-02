@@ -1,63 +1,42 @@
 # Install ChatAndCode
 
-ChatAndCode runs coding agents on your computer and lets you control them from its
-desktop, web, or mobile app. Set up the machine where the agents will work first.
+ChatAndCode runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install ChatAndCode on the machine where your agents will run first.
 
 ## Requirements
 
-You need an installed, authenticated provider before starting a thread. You can
-launch ChatAndCode and configure providers afterwards.
+You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch ChatAndCode first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
 ## Command line
 
+Install the `chatandcode` command to `~/.local/bin`:
+
 ```bash
+# macOS / Linux
 curl -fsSL https://chatcode.ca/install.sh | sh
 ```
 
-On Windows, in PowerShell:
-
 ```powershell
+# Windows (PowerShell)
 irm https://chatcode.ca/install.ps1 | iex
 ```
 
-This installs the `chatandcode` binary to `~/.local/bin`. If that folder is not on your
-`PATH` yet, the installer says so and, for zsh, bash on Linux, and fish, prints
-a command to add it. On Windows, `chatandcode` works in the same PowerShell window right
-away; add the folder to your `PATH` for new windows. If a `chatandcode` that the
-installer or the desktop app did not create is already there, it leaves that
-one alone and stops. Set `CHATANDCODE_CHANNEL=nightly` to install the nightly train, or
-`CHATANDCODE_VERSION` to pin an exact version.
+Set `CHATANDCODE_CHANNEL=nightly` for nightly builds or `CHATANDCODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx chatandcode@latest` (requires Node.js; always runs the latest stable release).
 
-| Task                                  | Command                                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------- |
-| Start the server and open the web app | `chatandcode`                                                                    |
-| Start the server without a browser    | `chatandcode serve`                                                              |
-| Use it from your other devices        | `chatandcode up` ([details](./remote-access.md))                                 |
-| Keep it running in the background     | `chatandcode service install` ([details](./background-service.md))               |
-| Move to the newest release            | `chatandcode update`                                                             |
-| Reclaim database space                | `chatandcode doctor` ([details](./background-service.md#reclaim-database-space)) |
-| Remove it again                       | `chatandcode uninstall`                                                          |
+| Task                          | Command                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| Start server and open web app | `chatandcode` (or `chatandcode ./my-project`)                                    |
+| Start server without browser  | `chatandcode serve`                                                              |
+| Set up remote access          | `chatandcode up` ([Remote access](./remote-access.md))                           |
+| Run in the background         | `chatandcode service install` ([Background service](./background-service.md))    |
+| Update                        | `chatandcode update`                                                             |
+| Reclaim database space        | `chatandcode doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Uninstall                     | `chatandcode uninstall`                                                          |
 
-Run `chatandcode help` or `chatandcode --help` for the full reference. To start in a new working
-directory, use an explicit path such as `chatandcode ./my-project`. A bare directory name
-is accepted only if it already exists.
-
-If `chatandcode` or `chatandcode start` reports an already running server, connect to that server
-instead. Stop it before starting a replacement, or use a different `--base-dir`
-for an independent server.
-
-To try ChatAndCode once without installing it, run `npx chatandcode@latest` instead (needs
-Node.js for `npx`). It offers to install the `chatandcode` command first. If you say no,
-it asks again at the next minor release, and `npx chatandcode install` installs it later.
-`npx chatandcode` always runs the version npm picked, even when a `chatandcode` is installed. On
-the nightly train, run your installed `chatandcode` (for example `chatandcode connect`), not
-`npx chatandcode`, which runs the latest stable release.
+If `chatandcode` reports a server is already running, connect with `chatandcode pair` or pass a separate `--base-dir`. Run `chatandcode --help` for all commands.
 
 ### Intel Macs
 
-There is no `chatandcode` executable for Intel Macs (the desktop app is available). To
-run a server there, build it from source with `vp`, which provides the Node version it needs
-([Install vp](https://github.com/karyashaala/chatandcode#install-vp)):
+There is no standalone `chatandcode` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](../operations/00_development.md#first-checkout)):
 
 ```bash
 git clone https://github.com/karyashaala/chatandcode
@@ -65,139 +44,75 @@ cd chatandcode && vp i && vp run build:desktop
 node apps/server/dist/bin.mjs
 ```
 
-`chatandcode update` and the background service do not apply to a server run this way;
-update it with `git pull` and a rebuild.
-
 ## Desktop app
 
-Download a release from [GitHub Releases](https://github.com/karyashaala/chatandcode/releases).
-Winget, Homebrew, and AUR packages are coming. Nightly builds are available from GitHub Releases.
+Download from [GitHub Releases](https://github.com/karyashaala/chatandcode/releases). Winget, Homebrew, and AUR packages are coming. Nightly builds are available from GitHub Releases.
 
-On Debian or Ubuntu, install the downloaded package with `sudo apt install ./ChatAndCode-*.deb`.
-
-### Linux
-
-AppImage and `.deb` downloads are available for x86_64 and ARM64. Check your
-architecture with `uname -m`: for `x86_64`, choose a file ending in
-`x86_64.AppImage` or `amd64.deb`; for `aarch64`, choose `arm64.AppImage` or
-`arm64.deb`.
-
-To launch an AppImage, open a terminal in its download folder. Replace
-`ChatAndCode.AppImage` below with the exact filename you downloaded:
-
-```bash
-chmod +x ./ChatAndCode.AppImage
-./ChatAndCode.AppImage
-```
-
-The `.deb` updates itself like the other desktop builds. It asks for your
-password to install each update. If your desktop has no password prompt, the
-update fails. Download the new `.deb` and install it the same way.
+- **Debian / Ubuntu**: Install the downloaded package with `sudo apt install ./ChatAndCode-*.deb`.
+- **Linux AppImage**: `chmod +x ./ChatAndCode-*.AppImage && ./ChatAndCode-*.AppImage` (x86_64 and ARM64). `.deb` self-updates with a password prompt.
 
 ### The `chatandcode` command
 
-The desktop app includes the `chatandcode` command-line tool. A new install sets it up
-on first launch; after an update, or any time, choose **Install** next to
-**chatandcode command** in **Settings → About**. On macOS and Linux it adds a `chatandcode` link
-in `~/.local/bin` (or `~/bin`); on Windows it adds the app's command folder to
-your `PATH`. Open a new terminal afterwards. If the folder is not on your
-`PATH`, **Add to PATH** on the Welcome page or in **Settings → About** adds one
-line to your shell's startup file. **Remove** takes it off, and the app does not
-add it again. If you already have another `chatandcode`, it stays as it is.
+The desktop app bundles `chatandcode` and sets it up on first launch (manage anytime under **Settings → About → chatandcode command**). Use **Add to PATH** if needed, then open a new terminal.
+
+- **Open a folder in the running desktop app**: Run `chatandcode app` (or `chatandcode app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ### Windows Subsystem for Linux
 
-Choose a WSL distro in **Settings → Sharing & access** to run agents and projects
-there. Install the provider CLIs inside that distro. ChatAndCode installs its own
-server runtime there automatically; the first launch after an app update can
-take longer.
-
-### Open a project from a terminal
-
-With the desktop app already running on the same machine:
-
-```bash
-chatandcode app
-```
-
-This opens a new thread for the current directory, adding the project if needed.
-Pass a path, such as `chatandcode app ../my-project`, to open another directory. It requires
-the desktop app, so a standalone server or an SSH session is not enough. If the
-command cannot reach the app, start or update the desktop app and try again.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). ChatAndCode manages its own server runtime inside WSL automatically.
 
 ## Mobile app
 
-App Store and Google Play releases are coming.
-The phone connects to a server on another machine. Follow
-[remote access](./remote-access.md) to link it through ChatAndCode Connect or a pairing URL.
+App Store and Google Play releases are coming. The mobile app connects to a server on another machine via [remote access](./remote-access.md).
 
-If the app crashes during launch, open Settings → Diagnostics on the next launch
-that succeeds. It lists startup crashes from the last 7 days with the error and
-component stack that store crash reports leave out. Copy the report and paste it
-into a GitHub issue. Error messages can quote values from the app, so read it over
-before sharing.
+If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
 
 ## Providers
 
-Open **Settings → Providers** in the web or desktop app, select the environment,
-and enable the provider you want. Installation, login, and configuration belong
-to that environment's machine, even when you connect from a phone or another
-computer.
+Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
 
-| Provider    | Install and authenticate                                                                                                                                  |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex       | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. |
-| Claude      | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                              |
-| Cursor      | Install [Cursor CLI](https://cursor.com/cli), then run `agent login`.                                                                                     |
-| Grok Build  | Install [Grok Build CLI](https://x.ai/cli), then run `grok login`.                                                                                        |
-| Kiro        | Install [Kiro CLI](https://kiro.dev/docs/cli/), then run `kiro-cli login`.                                                                                |
-| OpenCode    | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                  |
-| Antigravity | Install and sign in with Google from ChatAndCode's provider settings.                                                                                     |
-| Pi          | Install [Pi](./providers-pi.md#set-up-pi) with Node.js 22.19 or newer, then run `pi` and `/login`.                                                        |
-| Muse Code   | Install [Muse Code](https://dev.meta.ai/docs/muse-code) on the server, run `muse login`, then enable it in Settings → Providers.                          |
-| fx          | Install [fx](https://fx.sh) with `curl -fsSL https://fx.sh/setup.sh \| bash`, then run `fx login`.                                                        |
+| Provider         | Install and authenticate                                                                                                 | Guide                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| **Codex**        | Connect with ChatGPT in Settings, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. | [Codex](./providers-codex.md)             |
+| **Claude**       | Install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`.                               | [Claude](./providers-claude.md)           |
+| **Grok Build**   | Enable Grok Build and sign in in Settings, or set `CURSOR_API_KEY`.                                                      | [Grok Build](./providers-grok.md)         |
+| **Antigravity**  | Install managed runtime and sign in with Google in Settings.                                                             | [Antigravity](./providers-antigravity.md) |
+| **OpenCode**     | Install [OpenCode](https://opencode.ai) and run `opencode auth login`.                                                   | [OpenCode](./providers-opencode.md)       |
+| **Kiro**         | Install [Kiro CLI](https://kiro.dev/docs/cli/) and run `kiro-cli login`.                                                 | [Kiro](./providers-kiro.md)               |
+| **Pi**           | Install [Pi](./providers-pi.md) (Node.js 22.19+) and run `pi` → `/login`.                                                | [Pi](./providers-pi.md)                   |
+| **Muse Code**    | Install [Muse Code](https://dev.meta.ai/docs/muse-code) and run `muse login`.                                            | [Muse Code](./providers-muse.md)          |
+| **fx**           | Install [fx](https://fx.sh) and run `fx login`.                                                                          | [fx](./providers-fx.md)                   |
+| **ACP Registry** | Add GitHub Copilot and other agents in **Settings → Providers → Add provider → Show more**.                              | [ACP](./providers-acp.md)                 |
 
-Provider CLIs must be on the server's `PATH`. If ChatAndCode cannot find one, set its
-**Binary path** in provider settings, especially when using a version manager.
-Cursor's executable is `cursor-agent`, although its login command is
-`agent login`. Codex connected through ChatGPT and Antigravity can use their
-managed runtimes without a `PATH` entry.
+- **Binary path**: If a CLI isn't on the server's `PATH` (common with version managers), set **Binary path** in the provider's settings.
+- **Updates**: Click **Update now** on outdated provider cards (supports Homebrew, mise `latest`, npm/pnpm/Yarn/Bun/Volta/Vite+, or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs manually).
+- **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret env vars as sensitive).
 
-ChatAndCode warns when a provider version has known compatibility problems with your
-release. Check **Settings → Providers** on that environment for the recommended
-version or range. When its package manager supports installing a specific version,
-you can install the recommendation there. Otherwise use the provider's installer
-on the environment's machine. An unlisted version is unverified.
+### Provider check timeouts
 
-When a provider CLI is behind its latest release, its provider card shows the
-available version. **Update now** runs the installer that owns the CLI
-(Homebrew, mise, or a global npm, pnpm, Yarn, Bun, Volta, or Vite+ install), or
-the CLI's own update command when ChatAndCode cannot tell. Claude, Codex, and
-OpenCode installs ChatAndCode cannot identify stay manual: update them through the
-installer you used. ChatAndCode runs `mise upgrade`
-only for a tool your mise config requests as `latest` when the provider's binary
-path is a mise shim or under the tool's `installs/<tool>/latest` link; update a
-pinned version, or a path into one version's directory, through mise yourself.
-Update a CLI installed with Nix through Nix.
-Cursor and Antigravity update with ChatAndCode. Homebrew and Chocolatey installs
-compare against the version their package manager offers, which can trail the
-npm release; update Claude installed with Chocolatey through Chocolatey.
+If a working CLI times out during ChatAndCode's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
-Add another provider instance for a separate account or configuration. Each
-instance can have its own environment variables, such as API keys or a custom
-base URL. Mark secret values as sensitive; after saving, ChatAndCode does not display
-their original values.
+```bash
+CHATANDCODE_CODEX_PROBE_TIMEOUT_MS=60000 CHATANDCODE_CLAUDE_PROBE_TIMEOUT_MS=60000 chatandcode serve
+```
 
-For provider-specific setup and accounts, see [Codex](./providers-codex.md),
-[Claude](./providers-claude.md), [OpenCode](./providers-opencode.md),
-[Antigravity](./providers-antigravity.md), [Kiro](./providers-kiro.md),
-[Pi](./providers-pi.md), [Muse Code](./providers-muse.md), and [fx](./providers-fx.md).
+| Provider     | Environment variable                        |
+| ------------ | ------------------------------------------- |
+| Codex        | `CHATANDCODE_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude       | `CHATANDCODE_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Grok Build   | `CHATANDCODE_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity  | `CHATANDCODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Kiro         | `CHATANDCODE_KIRO_PROBE_TIMEOUT_MS`         |
+| fx           | `CHATANDCODE_FX_PROBE_TIMEOUT_MS`           |
+| Pi           | `CHATANDCODE_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code    | `CHATANDCODE_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode     | `CHATANDCODE_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry | `CHATANDCODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 ## Next steps
 
+- [User guide index](./README.md): overview of how ChatAndCode works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
-- [Permission modes](./permission-modes.md): choose when agents ask before acting.
+- [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
-- [Running in the background](./background-service.md): keep a host available.
-- [Updating ChatAndCode](./updating.md): update the app and connected servers.
-- [Managed policy](./managed-policy.md): configure ChatAndCode for everyone on a machine.
+- [Updating ChatAndCode](./updating.md): keep apps, servers, and providers up to date.

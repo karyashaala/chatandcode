@@ -1,4 +1,5 @@
-import { type EnvironmentId, managedCapabilityDenial } from "@cctools/contracts";
+import { managedCapabilityDenial } from "@cctools/client-runtime/contract-labels";
+import type { EnvironmentId } from "@cctools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentPresentations } from "~/state/presentation";

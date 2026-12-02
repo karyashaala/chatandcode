@@ -7,7 +7,7 @@ import { forkMigrationManifest, moveForkMigrationsToOwnLedger } from "./ForkMigr
 import Feedback from "./ForkMigrations/001_Feedback.ts";
 import PerfReports from "./ForkMigrations/002_PerfReports.ts";
 import ChatListMessageIndex from "./ForkMigrations/003_ChatListMessageIndex.ts";
-import { migrationManifest, runMigrations } from "./Migrations.ts";
+import { hasPendingMigrations, migrationManifest, runMigrations } from "./Migrations.ts";
 
 interface LedgerRow {
   readonly migration_id: number;
@@ -89,6 +89,10 @@ describe("fork migration ledger", () => {
           { name: "perf_reports" },
         ],
       );
+      // Startup migrates as the database owner only when something is pending.
+      assert.isFalse(yield* hasPendingMigrations());
+      yield* sql`DELETE FROM chatandcode_migrations WHERE migration_id = 3`;
+      assert.isTrue(yield* hasPendingMigrations());
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

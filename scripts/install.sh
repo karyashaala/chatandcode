@@ -9,7 +9,7 @@
 #                            (default: stable; preview is a maintainers' test train)
 #   CHATANDCODE_VERSION           exact version to install (overrides CHATANDCODE_CHANNEL)
 #   CHATANDCODE_HOME              ChatAndCode home directory (default: ~/.chatandcode)
-#   CHATANDCODE_INSTALL_BIN_DIR   where the `chatandcode` symlink goes (default: ~/.local/bin)
+#   CHATANDCODE_INSTALL_BIN_DIR   where the `chatandcode` command goes (default: ~/.local/bin)
 #   CHATANDCODE_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
 #
 # The archive is unpacked into $CHATANDCODE_HOME/runtime/versions/<version>, the
@@ -242,7 +242,7 @@ else
   fi
   expected="$(grep " \*\{0,1\}${archive}\$" "${staging}/SHA256SUMS" | cut -d' ' -f1)"
   [ -n "$expected" ] || fail "chatandcode ${version} has no release archive for ${platform}-${arch}"
-  download "${base_url}/v${version}/${archive}" "${staging}/${archive}"
+  download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
 
   step "Verifying the download..."
   actual="$(checksum "${staging}/${archive}")"
@@ -256,13 +256,38 @@ else
 
   rm -rf "$target_dir"
   mv "$staging" "$target_dir"
+  # When a concurrent install published first, mv moved this copy inside it; keep only theirs.
+  rm -rf "${target_dir}/${staging##*/}"
   trap - EXIT
 fi
 
 step "Setting up the chatandcode command..."
 mkdir -p "$bin_dir"
-# Replace only this home's own chatandcode links: into its versions, or the desktop app's launcher.
-# Anything that is not a symlink (a script, a copied binary) belongs to someone else.
+# Exec by absolute path: through a symlink, argv0 is the link, and the Cursor SDK looks for its
+# helpers beside it. chatandcode update and chatandcode install write the same script.
+nl='
+'
+launcher_head="#!/bin/sh${nl}exec '"
+launcher_tail="' \"\$@\"${nl}"
+# The x keeps a trailing newline in the path through command substitution.
+launcher_script() {
+  quoted="$(printf '%sx' "$1" | sed "s/'/'\\\\''/g")"
+  printf '%s%s%s' "$launcher_head" "${quoted%x}" "$launcher_tail"
+}
+# The executable an unedited launcher script at $1 runs; a user's own wrapper prints nothing.
+script_chatandcode() {
+  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c < "$1")" -le 4096 ] || return 0
+  contents="$(cat "$1"; printf x)"
+  contents="${contents%x}"
+  case "$contents" in "$launcher_head"*"$launcher_tail") ;; *) return 0 ;; esac
+  quoted="${contents#"$launcher_head"}"
+  unquoted="$(printf '%sx' "${quoted%"$launcher_tail"}" | sed "s/'\\\\''/'/g")"
+  unquoted="${unquoted%x}"
+  [ -n "$unquoted" ] && [ "$(launcher_script "$unquoted"; printf x)" = "${contents}x" ] && printf '%s' "$unquoted"
+  return 0
+}
+# Replace only this home's own chatandcode launchers: into its versions, or the desktop app's launcher.
+# Anything else (a user's script, a copied binary) belongs to someone else.
 # Exactly <versions>/<version>/chatandcode ($1 under $2), never another program inside a version.
 version_chatandcode() {
   case "$1" in "$2"/*) ;; *) return 1 ;; esac
@@ -272,13 +297,17 @@ slot_empty=true
 if [ -e "${bin_dir}/chatandcode" ] || [ -L "${bin_dir}/chatandcode" ]; then
   slot_empty=false
   owned=false
+  real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
   if [ -L "${bin_dir}/chatandcode" ]; then
     existing="$(readlink "${bin_dir}/chatandcode" 2>/dev/null || true)"
     case "$existing" in /*) ;; *) existing="${bin_dir}/${existing}" ;; esac
-    real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
-    # Through a symlinked ChatAndCode home the link text names the alias; resolve its folder to compare.
+  else
+    existing="$(script_chatandcode "${bin_dir}/chatandcode")"
+  fi
+  if [ -n "$existing" ]; then
+    # Through a symlinked ChatAndCode home the path names the alias; resolve its folder to compare.
     existing_dir="$(CDPATH='' cd -P -- "$(dirname -- "$existing")" 2>/dev/null && pwd || true)"
-    # The text alone counts only without . or .. segments (a pruned version leaves a dangling link).
+    # The text alone counts only without . or .. segments (a pruned version leaves a dangling path).
     case "$existing" in
       */./* | */../* | */. | */..) ;;
       *)
@@ -292,13 +321,22 @@ if [ -e "${bin_dir}/chatandcode" ] || [ -L "${bin_dir}/chatandcode" ]; then
   fi
   "$owned" || fail "another chatandcode is already at ${bin_dir}/chatandcode. Remove it and run this again, or run ${target_dir}/chatandcode directly."
 fi
-# An empty spot is linked without -f, so a file that appears after the check above is kept.
+launcher_tmp="$(mktemp "${bin_dir}/.chatandcode.XXXXXX")"
+trap 'rm -f "$launcher_tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+launcher_script "${target_dir}/chatandcode" > "$launcher_tmp"
+chmod 755 "$launcher_tmp"
+# An empty spot is hard-linked without -f, so a file that appears after the check above is kept.
 if "$slot_empty"; then
-  ln -s "${target_dir}/chatandcode" "${bin_dir}/chatandcode" || fail "could not link ${bin_dir}/chatandcode; something else was created there."
+  ln "$launcher_tmp" "${bin_dir}/chatandcode" || fail "could not write ${bin_dir}/chatandcode; something else was created there."
 else
   # Known race, accepted: a file written here after the ownership check above is overwritten.
-  ln -sfn "${target_dir}/chatandcode" "${bin_dir}/chatandcode"
+  # mv replaces a legacy symlink rather than writing through it.
+  mv -f "$launcher_tmp" "${bin_dir}/chatandcode"
 fi
+rm -f "$launcher_tmp"
+trap - EXIT
 # Pruning keeps what this launcher points at; a background service cannot see bin_dir otherwise.
 launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/chatandcode"
 launchers="${chatandcode_home}/runtime/launchers"
@@ -342,7 +380,8 @@ fi
 first_chatandcode="$(command -v chatandcode 2>/dev/null | tr -s / || true)"
 case "$first_chatandcode" in "" | "${bin_dir}/chatandcode") first_chatandcode= ;; esac
 if [ -n "$first_chatandcode" ]; then
-  printf '  Another chatandcode at %s runs first, so run %s%s/chatandcode%s to use this one.\n\n' "$first_chatandcode" "$bold" "$bin_dir" "$reset"
+  shown="$(printf '%sx' "${bin_dir}/chatandcode" | sed "s/'/'\\\\''/g")"
+  printf "  Another chatandcode at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_chatandcode" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %schatandcode%s to use ChatAndCode here, or %schatandcode up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;

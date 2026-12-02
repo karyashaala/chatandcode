@@ -181,7 +181,11 @@ describe("fork migration ledger repair", () => {
         VALUES ('item-sentinel', 'thread-sentinel', NULL, 0, 'user_message', 'completed',
           '2026-10-19', '{"text":"Keep this message"}')
       `;
-      const items = yield* sql`SELECT * FROM orchestration_v2_projection_turn_items`;
+      const turnItems = sql`
+        SELECT turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json
+        FROM orchestration_v2_projection_turn_items
+      `;
+      const items = yield* turnItems;
       const history = yield* sql`SELECT * FROM effect_sql_migrations WHERE migration_id <= 60`;
       assert.deepStrictEqual(
         yield* runMigrations(),
@@ -199,10 +203,7 @@ describe("fork migration ledger repair", () => {
         ],
       );
       assert.deepStrictEqual(yield* forkLedger, forkMigrationManifest);
-      assert.deepStrictEqual(
-        yield* sql`SELECT * FROM orchestration_v2_projection_turn_items`,
-        items,
-      );
+      assert.deepStrictEqual(yield* turnItems, items);
       const indexes = yield* sql<{ readonly sql: string }>`
         SELECT sql FROM sqlite_master WHERE type = 'index'
         AND name = 'orchestration_v2_projection_turn_items_messages_idx'
@@ -219,10 +220,7 @@ describe("fork migration ledger repair", () => {
         yield* sql`SELECT * FROM effect_sql_migrations ORDER BY migration_id`,
         migratedHistory,
       );
-      assert.deepStrictEqual(
-        yield* sql`SELECT * FROM orchestration_v2_projection_turn_items`,
-        items,
-      );
+      assert.deepStrictEqual(yield* turnItems, items);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

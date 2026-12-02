@@ -57,3 +57,4 @@ node_modules/
 /tmp/
 /caches/
 .wrangler/
+/packages/ssh/.ssh-launcher-test-*/

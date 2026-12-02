@@ -7,7 +7,7 @@ import { absoluteUrl, SITE_TAGLINE } from "../lib/seo";
 export const GET: APIRoute = () => {
   const body = `# ChatAndCode
 
-> ${SITE_TAGLINE}. ChatAndCode is free, MIT-licensed, and built on T3 Code. It runs Claude Code, Codex, Cursor, OpenCode, Grok, Antigravity, and other coding agents from one desktop, web, and mobile app.
+> ${SITE_TAGLINE}. ChatAndCode is free, MIT-licensed, and built on T3 Code. It runs Claude Code, Codex, Grok Build, OpenCode, Antigravity, and other coding agents from one desktop, web, and mobile app.
 
 The only official websites are https://chatcode.ca and the web app at https://app.chatcode.ca. Official builds come from ${absoluteUrl("/download")}, ${GITHUB_REPOSITORY_URL}/releases, and the \`chatandcode\` package on npm (\`npx chatandcode@latest\`). Any other website that offers a ChatAndCode download is not affiliated with ChatAndCode.
 

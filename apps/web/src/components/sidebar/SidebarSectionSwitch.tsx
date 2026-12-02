@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { memo } from "react";
 
 import type { SidebarSectionSummary } from "../Sidebar.logic";
@@ -33,15 +34,26 @@ export const SidebarSectionSwitch = memo(function SidebarSectionSwitch({
   codeShortcutLabel: string | null;
   onSelect: (side: SidebarSide) => void;
 }) {
+  const gt = useGT();
   const halves: SideHalf[] = [
-    { side: "chat", label: "Chat", summary: chat, shortcutLabel: chatShortcutLabel },
-    { side: "code", label: "Code", summary: code, shortcutLabel: codeShortcutLabel },
+    {
+      side: "chat",
+      label: gt("Chat", { $context: "list of chats" }),
+      summary: chat,
+      shortcutLabel: chatShortcutLabel,
+    },
+    {
+      side: "code",
+      label: gt("Code", { $context: "list of coding threads" }),
+      summary: code,
+      shortcutLabel: codeShortcutLabel,
+    },
   ];
 
   return (
     <div
       role="radiogroup"
-      aria-label="Sidebar list"
+      aria-label={gt("Sidebar list")}
       data-testid="sidebar-section-switch"
       className="flex items-center gap-0.5 rounded-lg bg-sidebar-control-surface p-0.5"
     >
@@ -79,7 +91,7 @@ export const SidebarSectionSwitch = memo(function SidebarSectionSwitch({
                       showing its rows, and a second dot there would be noise. */}
                   {!isSelected && half.summary.needsAttention ? (
                     <span
-                      aria-label={`${half.label} needs attention`}
+                      aria-label={gt("{label} needs attention", { label: half.label })}
                       role="status"
                       className="size-1.5 shrink-0 rounded-full bg-success"
                     />

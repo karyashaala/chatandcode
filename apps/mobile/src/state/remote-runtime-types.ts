@@ -1,10 +1,14 @@
 import { type EnvironmentConnectionPhase } from "@cctools/client-runtime/connection";
+import type { MarkedText } from "@cctools/client-runtime/errors";
 import { EnvironmentId, ThreadId, type ServerConfig } from "@cctools/contracts";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
+  readonly i18nConnectionError?: MarkedText;
   readonly connectionErrorTraceId: string | null;
+  /** Reconnecting only because the host has not approved this device yet. */
+  readonly connectionAwaitingApproval?: true;
   readonly serverConfig: ServerConfig | null;
 }
 
@@ -16,6 +20,7 @@ export interface ConnectedEnvironmentSummary {
   readonly isEnabled: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
+  readonly i18nConnectionError?: MarkedText;
   readonly connectionErrorTraceId: string | null;
 }
 

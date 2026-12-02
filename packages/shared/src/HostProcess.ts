@@ -16,6 +16,13 @@ export const Architecture = Context.Reference<NodeJS.Architecture>(
   },
 );
 
+export const KernelRelease = Context.Reference<string>(
+  "@cctools/shared/HostProcess/KernelRelease",
+  {
+    defaultValue: () => NodeOS.release(),
+  },
+);
+
 export const LinuxLibc = Context.Reference<"gnu" | "musl">(
   "@cctools/shared/HostProcess/LinuxLibc",
   {

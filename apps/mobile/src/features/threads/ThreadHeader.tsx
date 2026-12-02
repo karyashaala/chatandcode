@@ -1,3 +1,5 @@
+import { useGT, useMessages } from "gt-react-native";
+
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
 import {
@@ -25,20 +27,22 @@ export function ThreadHeader(props: {
   /** Hides header items a chat does not use; absent shows them all. */
   readonly chrome?: ThreadRouteChrome;
 }) {
-  const goBack = useWorkspaceBackNavigation("threads");
+  const gt = useGT();
+  const m = useMessages();
+  const goBack = useWorkspaceBackNavigation();
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const showGitActions = props.chrome?.showGitActions ?? true;
   const showInspector = props.chrome?.showInspector ?? true;
   const showTerminal = props.chrome?.showTerminal ?? true;
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
-  const terminalMenu = threadTerminalMenu(props.gitControls);
+  const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] =
     showInspector && props.hasThreadCwd
       ? [
           {
-            accessibilityLabel: filesVisible ? "Close files" : "Open files",
+            accessibilityLabel: filesVisible ? gt("Close files") : gt("Open files"),
             icon: "folder",
             selected: filesVisible,
             disabled: !props.gitControls.canOpenFiles,
@@ -60,7 +64,7 @@ export function ThreadHeader(props: {
       backInSplitView={
         props.onReturnToThread
           ? {
-              accessibilityLabel: "Return to chat",
+              accessibilityLabel: gt("Return to chat"),
               icon: "chevron.left",
               onPress: props.onReturnToThread,
             }

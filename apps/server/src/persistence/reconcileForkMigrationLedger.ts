@@ -36,31 +36,41 @@ const sharedMigrationIds = new Map([
   [57, 50],
 ]);
 
+const oldForkLedgerHistory = Effect.fn("oldForkLedgerHistory")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
+  `;
+  if (tables.length === 0) return null;
+  const history = yield* sql<{
+    readonly migration_id: number;
+    readonly name: string;
+    readonly created_at: string;
+  }>`
+    SELECT migration_id, name, created_at FROM effect_sql_migrations
+    WHERE migration_id >= 41 ORDER BY migration_id
+  `;
+  const isFork =
+    history.length === forkMigrations.length &&
+    history.every(
+      (row, index) =>
+        row.migration_id === forkMigrations[index]?.[0] && row.name === forkMigrations[index]?.[1],
+    );
+  return isFork ? history : null;
+});
+
+export const needsForkLedgerReconcile = Effect.fn("needsForkLedgerReconcile")(function* () {
+  return (yield* oldForkLedgerHistory()) !== null;
+});
+
 // Remap only the known fork ledger, preserving its schema for the V1 importer.
 export const reconcileForkMigrationLedger = Effect.fn("reconcileForkMigrationLedger")(function* () {
   const sql = yield* SqlClient.SqlClient;
+  if (!(yield* needsForkLedgerReconcile())) return;
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      const tables = yield* sql`
-        SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
-      `;
-      if (tables.length === 0) return;
-      const history = yield* sql<{
-        readonly migration_id: number;
-        readonly name: string;
-        readonly created_at: string;
-      }>`
-        SELECT migration_id, name, created_at FROM effect_sql_migrations
-        WHERE migration_id >= 41 ORDER BY migration_id
-      `;
-      const isFork =
-        history.length === forkMigrations.length &&
-        history.every(
-          (row, index) =>
-            row.migration_id === forkMigrations[index]?.[0] &&
-            row.name === forkMigrations[index]?.[1],
-        );
-      if (!isFork) return;
+      const history = yield* oldForkLedgerHistory();
+      if (history === null) return;
       yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= 41`;
       for (const row of history) {
         const migrationId = sharedMigrationIds.get(row.migration_id);

@@ -47,7 +47,6 @@ const make = Effect.gen(function* () {
     authorizeCacheWrite,
     authorizeTelemetry,
     keys,
-    cborResponse,
     cleanup,
     getScope,
     selectBlob,
@@ -194,9 +193,17 @@ const make = Effect.gen(function* () {
               }
               if (operation === "fetch") {
                 const result = yield* protocol(() =>
-                  fetchMetadata(request, bindings, "chatandcode", defaults, deadline, stats),
+                  fetchMetadata(
+                    request,
+                    bindings,
+                    context,
+                    "chatandcode",
+                    defaults,
+                    deadline,
+                    stats,
+                  ),
                 );
-                return cborResponse(result);
+                return result.response;
               }
               const selected = yield* protocol(() =>
                 selectBlob(bindings.INDEX, "chatandcode", route[2]!, stats),

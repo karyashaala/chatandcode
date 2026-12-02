@@ -3,6 +3,7 @@ import {
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   isProviderSendTurnSupportedImageMimeType,
 } from "@cctools/contracts";
+import { splitsSurrogatePair } from "@cctools/shared/assistantCitations";
 import { markdownDestinationHostPath } from "@cctools/shared/markdownLinks";
 import { chatMarkdownImageSources } from "@cctools/shared/markdownPipeline";
 import { isAbsolutePath, isNetworkPath } from "@cctools/shared/path";
@@ -91,11 +92,12 @@ export function repliesShowImage<Reply extends { readonly text: string }>(
  * Control characters and separators would break the name in headers and on disk, and direction
  * overrides would let `invoice\u202Efdp.exe` show as a PDF.
  */
-const safeName = (name: string, fallback: string) =>
-  name
+const safeName = (name: string, fallback: string) => {
+  const cleaned = name
     .replace(/[\p{Cc}\\/\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu, "_")
-    .trim()
-    .slice(0, 255) || fallback;
+    .trim();
+  return cleaned.slice(0, splitsSurrogatePair(cleaned, 255) ? 254 : 255) || fallback;
+};
 
 /**
  * The attachments a guest's files become, as the owner's composer takes them: supported images as

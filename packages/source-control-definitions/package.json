@@ -19,6 +19,7 @@
     "@cctools/source-control-forgejo": "workspace:*",
     "@cctools/source-control-gitcafe": "workspace:*",
     "@cctools/source-control-github": "workspace:*",
-    "@cctools/source-control-gitlab": "workspace:*"
+    "@cctools/source-control-gitlab": "workspace:*",
+    "@cctools/source-control-tanstack-source": "workspace:*"
   }
 }

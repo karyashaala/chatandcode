@@ -7,7 +7,7 @@ const { test } = require("node:test");
 
 const release = readFileSync(join(__dirname, "../workflows/release.yml"), "utf8");
 const stepPattern =
-  /        name: Build staged deployment\n        shell: bash\n        run: \|\n((?:          .*\n|\n)+)/g;
+  /        name: Build staged deployment\n        shell: bash\n(?:        env:\n(?:          .*\n)+)?        run: \|\n((?:          .*\n|\n)+)/g;
 const steps = Array.from(release.matchAll(stepPattern), (match) => ["hosted web", match[1]]);
 assert.equal(steps.length, 1, "Expected the hosted web release step");
 

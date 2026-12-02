@@ -17,6 +17,10 @@ import { DESKTOP_HOST, getDesktopScheme } from "./desktopScheme.ts";
 const DESKTOP_PRODUCTION_SCHEME = getDesktopScheme(false);
 const DESKTOP_DEVELOPMENT_SCHEME = getDesktopScheme(true);
 
+export function getDesktopOrigin(isDevelopment: boolean): string {
+  return `${getDesktopScheme(isDevelopment)}://${DESKTOP_HOST}`;
+}
+
 export class ElectronProtocolRegistrationError extends Schema.TaggedError<ElectronProtocolRegistrationError>()(
   "ElectronProtocolRegistrationError",
   {

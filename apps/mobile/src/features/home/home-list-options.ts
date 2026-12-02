@@ -1,12 +1,13 @@
 import type { EnvironmentId, SidebarProjectGroupingMode } from "@cctools/contracts";
 import { DEFAULT_SIDEBAR_PROJECT_SORT_ORDER } from "@cctools/contracts";
-import { RegistryContext, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { createContext, createElement, useContext, useState, type PropsWithChildren } from "react";
 
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
-import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import type { HomeProjectSortOrder } from "./homeThreadList";
 
 export type HomeListSection = "chat" | "code";
@@ -69,7 +70,7 @@ export function HomeListOptionsProvider({
   const registry = useContext(RegistryContext);
   const [optionsAtom] = useState(() => Atom.make(defaultHomeListOptions(savedFilters)));
   const options = useAtomValue(optionsAtom);
-  const savePreferences = useAtomSet(updateMobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
   // Only the scope persists; the sort order is per session. Updates read the
   // registry, so several in one event each build on the last and save it.
   const updateOptions = (patch: Partial<HomeListOptions>) => {
@@ -80,7 +81,7 @@ export function HomeListOptionsProvider({
       next.selectedEnvironmentId !== current.selectedEnvironmentId ||
       next.selectedProjectKey !== current.selectedProjectKey
     ) {
-      savePreferences({
+      void savePreferences({
         threadListFilters: {
           environmentId: next.selectedEnvironmentId,
           projectKey: next.selectedProjectKey,
@@ -95,8 +96,9 @@ export function HomeListOptionsProvider({
   // Code and the saved side waits for one.
   const chatsSupported = useAtomValue(environmentServerConfigsAtom, selectChatsSupported);
   const section = chatsSupported ? storedSection : "code";
-  const setSection = (nextSection: HomeListSection) =>
-    savePreferences({ homeListSection: nextSection });
+  const setSection = (nextSection: HomeListSection) => {
+    void savePreferences({ homeListSection: nextSection });
+  };
   const value = {
     options,
     updateOptions,

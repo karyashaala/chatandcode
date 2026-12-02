@@ -5,6 +5,7 @@ import {
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
 import type { EnvironmentId } from "@cctools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -28,12 +29,13 @@ const ATTENTION_DOT_CLASS: Record<HomeListSection, string> = {
 };
 
 function SectionTab(props: {
-  readonly label: "Chat" | "Code";
+  readonly label: string;
   readonly section: HomeListSection;
   readonly selectedSection: HomeListSection;
   readonly summary: HomeSectionSummary;
   readonly onSelect: (section: HomeListSection) => void;
 }) {
+  const gt = useGT();
   const selected = props.section === props.selectedSection;
   return (
     <Pressable
@@ -69,7 +71,7 @@ function SectionTab(props: {
       </View>
       {!selected && props.summary.needsAttention ? (
         <View
-          accessibilityLabel={`${props.label} needs attention`}
+          accessibilityLabel={gt("{label} needs attention", { label: props.label })}
           className={cn("size-2 rounded-full", ATTENTION_DOT_CLASS[props.section])}
         />
       ) : null}
@@ -84,17 +86,18 @@ export function HomeSectionTabs(props: {
   readonly code: HomeSectionSummary;
   readonly onSelect: (section: HomeListSection) => void;
 }) {
+  const gt = useGT();
   return (
     <View accessibilityRole="tablist" className="shrink-0 flex-row items-center gap-4">
       <SectionTab
-        label="Chat"
+        label={gt("Chat", { $context: "list of chats" })}
         section="chat"
         selectedSection={props.section}
         summary={props.chat}
         onSelect={props.onSelect}
       />
       <SectionTab
-        label="Code"
+        label={gt("Code", { $context: "list of coding threads" })}
         section="code"
         selectedSection={props.section}
         summary={props.code}

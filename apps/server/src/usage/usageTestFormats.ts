@@ -1,7 +1,7 @@
 import type { UsageProviderKind } from "@cctools/contracts";
 import type { TranscriptUsageFormat } from "@cctools/provider-core/server/usage";
 import { piUsageFormat } from "@cctools/provider-pi/server/usage";
-import { grokUsageFormat } from "@cctools/provider-grok/server/usage";
+import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import { museUsageFormat } from "@cctools/provider-muse/server/usage";
 
 import { claudeUsageFormat } from "../provider/Drivers/claudeUsage.ts";

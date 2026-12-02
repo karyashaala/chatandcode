@@ -2,7 +2,7 @@ import { isProviderSkillUserInvocable } from "@cctools/client-runtime/providerSk
 import type { ServerProviderSkill } from "@cctools/contracts";
 import { assistantCitationLabel } from "@cctools/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@cctools/shared/inlineSkills";
-import { fileBasename } from "@cctools/shared/path";
+import { fileDisplayName } from "@cctools/shared/path";
 import {
   CircleDashedIcon,
   ImageIcon,
@@ -89,7 +89,7 @@ export function CollapsedComposerPromptPreview(props: {
             key={key}
             kind="mention"
             icon={<PierreEntryIcon pathValue={segment.path} kind="file" theme={props.theme} />}
-            label={fileBasename(segment.path)}
+            label={fileDisplayName(segment.path)}
           />
         );
       case "context-reference": {

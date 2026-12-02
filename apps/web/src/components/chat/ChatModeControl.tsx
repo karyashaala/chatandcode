@@ -1,4 +1,5 @@
 import { ProviderDriverKind, type RuntimeMode } from "@cctools/contracts";
+import { T, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 
 import { cn } from "~/lib/utils";
@@ -18,15 +19,21 @@ export function ChatSubModeMenuItems(props: {
 }) {
   return (
     <>
-      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Mode</div>
+      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
+        <T>Mode</T>
+      </div>
       <MenuRadioGroup
         value={props.chatSubMode}
         onValueChange={(value) => {
           if (value === "chat" || value === "work") props.onChatSubModeChange(value);
         }}
       >
-        <MenuRadioItem value="chat">Chat (search only)</MenuRadioItem>
-        <MenuRadioItem value="work">Work (all tools on your Mac)</MenuRadioItem>
+        <MenuRadioItem value="chat">
+          <T>Chat (search only)</T>
+        </MenuRadioItem>
+        <MenuRadioItem value="work">
+          <T>Work (all tools on your Mac)</T>
+        </MenuRadioItem>
       </MenuRadioGroup>
     </>
   );
@@ -37,9 +44,12 @@ export function ChatAccessMenuItems(props: {
   runtimeMode: RuntimeMode;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
+  const messages = useMessages();
   return (
     <>
-      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Access</div>
+      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
+        <T context="menu heading: permission level of a Work chat">Access</T>
+      </div>
       <MenuRadioGroup
         value={props.runtimeMode}
         onValueChange={(value) => {
@@ -47,7 +57,7 @@ export function ChatAccessMenuItems(props: {
           props.onRuntimeModeChange(value as RuntimeMode);
         }}
       >
-        {chatRuntimeModeOptions.map((option) => (
+        {chatRuntimeModeOptions(messages).map((option) => (
           <MenuRadioItem key={option.mode} value={option.mode}>
             {option.label}
           </MenuRadioItem>
@@ -67,8 +77,13 @@ export const ChatModeControl = memo(function ChatModeControl(props: {
   hidden: boolean;
   onChatSubModeChange: ((mode: "chat" | "work") => void) | undefined;
 }) {
+  const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useComposerMenuState(props.hidden);
+  const modeLabel =
+    props.chatSubMode === "work"
+      ? gt("Work", { $context: "chat mode, all tools" })
+      : gt("Chat", { $context: "chat mode, search only" });
   if (props.onChatSubModeChange === undefined) {
     return (
       <span
@@ -77,7 +92,7 @@ export const ChatModeControl = memo(function ChatModeControl(props: {
           props.chatSubMode === "work" ? "text-warning" : "text-muted-foreground",
         )}
       >
-        {props.chatSubMode === "work" ? "Work" : "Chat"}
+        {modeLabel}
       </span>
     );
   }
@@ -87,7 +102,7 @@ export const ChatModeControl = memo(function ChatModeControl(props: {
         render={
           <ComposerControl
             size={props.size}
-            aria-label={`Mode: ${props.chatSubMode === "work" ? "Work" : "Chat"}`}
+            aria-label={gt("Mode: {mode}", { mode: modeLabel })}
             className={cn(
               "shrink-0 font-medium",
               props.chatSubMode === "work"
@@ -97,7 +112,7 @@ export const ChatModeControl = memo(function ChatModeControl(props: {
           />
         }
       >
-        {props.chatSubMode === "work" ? "Work" : "Chat"}
+        {modeLabel}
       </MenuTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
         <ChatSubModeMenuItems
