@@ -50,6 +50,9 @@ jobs:
       APP_VARIANT: production
       NODE_OPTIONS: --max-old-space-size=8192
       EXPO_TOKEN: ${{ secrets.EXPO_PRODUCTION_TOKEN }}
+      # app.config reads the EAS project from these; `eas env:pull` fails without them.
+      CHATANDCODE_EXPO_OWNER: ${{ vars.CHATANDCODE_EXPO_OWNER }}
+      CHATANDCODE_EAS_PROJECT_ID: ${{ vars.CHATANDCODE_EAS_PROJECT_ID }}
       BUILD_TAG: ${{ inputs.tag }}
     steps:
       - name: Checkout
@@ -125,6 +128,8 @@ jobs:
       APP_VARIANT: production
       NODE_OPTIONS: --max-old-space-size=8192
       EXPO_TOKEN: ${{ secrets.EXPO_PRODUCTION_TOKEN }}
+      CHATANDCODE_EXPO_OWNER: ${{ vars.CHATANDCODE_EXPO_OWNER }}
+      CHATANDCODE_EAS_PROJECT_ID: ${{ vars.CHATANDCODE_EAS_PROJECT_ID }}
       PROFILE: ${{ inputs.profile }}
       BUILD_TAG: ${{ inputs.tag }}
     steps:
