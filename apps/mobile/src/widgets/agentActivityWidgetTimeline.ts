@@ -5,8 +5,8 @@ import { m, type MessageResolver } from "../i18n/messages";
 
 import type { AgentActivityProps, AgentActivityText } from "./AgentActivity";
 
-// The widget only refreshes while the app is open, so after this long it stops
-// claiming an agent is still working. Matches the Live Activity's stale date.
+// The widget only refreshes while the app is open, so after this long it greys
+// unfinished rows and shows when they last changed. Matches the Live Activity's stale date.
 export const AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS = 10 * 60_000;
 
 export type AgentActivityWidgetSource =
@@ -27,12 +27,13 @@ export function agentActivityText(
   resolve: MessageResolver = m,
 ): AgentActivityText {
   return {
-    outOfDate: resolve(msg("Out of date")),
+    lastUpdated: resolve(
+      msg("Last updated", { $context: "label followed by a time, as in Last updated 3:42 PM" }),
+    ),
     failed: resolve(msg("Failed", { $context: "agent work status" })),
     done: resolve(msg("Done", { $context: "agent work status" })),
     workFailed: resolve(msg("Agent work failed")),
     workCompleted: resolve(msg("Agent work completed")),
-    statusOutOfDate: resolve(msg("Agent status out of date")),
     approval: resolve(msg("Approval", { $context: "agent waits for an approval" })),
     input: resolve(msg("Input", { $context: "agent waits for user input" })),
     noActiveAgents: resolve(msg("No active agents")),
@@ -107,9 +108,7 @@ export function agentActivityWidgetTimeline(
   const staleProps: AgentActivityProps = {
     ...props,
     activities: props.activities.map((row) =>
-      row.phase === "completed" || row.phase === "failed"
-        ? row
-        : { ...row, phase: "stale", status: resolve(msg("Out of date")) },
+      row.phase === "completed" || row.phase === "failed" ? row : { ...row, phase: "stale" },
     ),
   };
   return [

@@ -6,6 +6,7 @@ import {
   frame,
   layoutPriority,
   lineLimit,
+  minimumScaleFactor,
   resizable,
   widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
@@ -79,19 +80,25 @@ export function AgentActivityWidget(
     (row) => row.phase === "running" || row.phase === "starting",
   ).length;
   const activeCount = props.activeCount ?? workingCount;
+  const lastUpdatedAt =
+    attentionCount === 0 &&
+    workingCount === 0 &&
+    props.updatedAt !== undefined &&
+    rows.some((row) => row.phase === "stale")
+      ? new Date(props.updatedAt)
+      : null;
+  const lastUpdatedLabel = text?.lastUpdated ?? "Last updated";
   const summary =
     attentionCount > 0
       ? ((small ? text?.needYou : text?.needAttention)?.[String(attentionCount)] ??
         `${attentionCount} need${attentionCount === 1 ? "s" : ""} ${small ? "you" : "attention"}`)
       : workingCount > 0
         ? (text?.active[String(activeCount)] ?? `${activeCount} active`)
-        : rows.some((row) => row.phase === "stale")
-          ? (text?.outOfDate ?? "Out of date")
-          : rows.some((row) => row.phase === "failed")
-            ? (text?.failed ?? "Failed")
-            : rows.length > 0
-              ? (text?.done ?? "Done")
-              : "";
+        : rows.some((row) => row.phase === "failed")
+          ? (text?.failed ?? "Failed")
+          : rows.length > 0
+            ? (text?.done ?? "Done")
+            : "";
   const summaryTint = rows[0] ? phaseTint(rows[0].phase) : secondaryForeground;
   const emptyMessage = loaded
     ? (props.subtitle ?? text?.noActiveAgents ?? "No active agents")
@@ -174,15 +181,30 @@ export function AgentActivityWidget(
     <VStack alignment="leading" spacing={accessory ? 2 : 8} modifiers={rootModifiers}>
       <HStack spacing={6} alignment="center">
         {accessory ? null : renderLogo(13)}
-        <Text
-          modifiers={[
-            font({ weight: "semibold", size: 12 }),
-            foregroundStyle(accessory ? primaryForeground : summaryTint),
-            lineLimit(1),
-          ]}
-        >
-          {summary || (accessory ? "ChatAndCode" : "")}
-        </Text>
+        {lastUpdatedAt ? (
+          // A date text lets iOS format the time at render, in the reader's locale and 12/24-hour setting.
+          <Text
+            modifiers={[
+              font({ weight: "semibold", size: 12 }),
+              foregroundStyle(accessory ? primaryForeground : summaryTint),
+              lineLimit(1),
+              minimumScaleFactor(0.7),
+            ]}
+          >
+            {`${lastUpdatedLabel} `}
+            <Text date={lastUpdatedAt} dateStyle="time" />
+          </Text>
+        ) : (
+          <Text
+            modifiers={[
+              font({ weight: "semibold", size: 12 }),
+              foregroundStyle(accessory ? primaryForeground : summaryTint),
+              lineLimit(1),
+            ]}
+          >
+            {summary || (accessory ? "ChatAndCode" : "")}
+          </Text>
+        )}
         <Spacer minLength={0} />
       </HStack>
       {shown.length > 0 ? (

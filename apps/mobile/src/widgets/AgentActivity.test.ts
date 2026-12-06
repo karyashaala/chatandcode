@@ -59,7 +59,7 @@ function row(overrides: Partial<AgentActivityRowProps>): AgentActivityRowProps {
 }
 
 describe("AgentActivity", () => {
-  it("drops the agent count from the expanded Dynamic Island once the activity is stale", () => {
+  it("dates a stale activity and keeps its rows' last status instead of the agent count", () => {
     const layout = render(
       {
         title: "Agents",
@@ -76,8 +76,15 @@ describe("AgentActivity", () => {
         widgetRenderingMode: "fullColor",
       },
     );
+    const lastUpdated = '["Last updated ",{"type":"Text"';
+    const updatedTime = '"date":"2026-01-01T00:00:00.000Z","dateStyle":"time"';
     const expandedLeading = JSON.stringify(layout.expandedLeading);
     expect(expandedLeading).not.toContain('"children":"2"');
-    expect(expandedLeading).toContain('"children":"Out of date"');
+    expect(expandedLeading).toContain(lastUpdated);
+    expect(expandedLeading).toContain(updatedTime);
+    const banner = JSON.stringify(layout.banner);
+    expect(banner).toContain(lastUpdated);
+    expect(banner).toContain(updatedTime);
+    expect(banner).toContain('"children":"Working"');
   });
 });

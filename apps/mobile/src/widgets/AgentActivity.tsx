@@ -48,12 +48,11 @@ export interface AgentActivityRowProps {
  * one string per count. Live Activities updated by push have none and fall back to English.
  */
 export interface AgentActivityText {
-  readonly outOfDate: string;
+  readonly lastUpdated: string;
   readonly failed: string;
   readonly done: string;
   readonly workFailed: string;
   readonly workCompleted: string;
-  readonly statusOutOfDate: string;
   readonly approval: string;
   readonly input: string;
   readonly noActiveAgents: string;
@@ -120,12 +119,10 @@ function AgentActivity(
     if (phase === "running" || phase === "starting") return 2;
     return 3;
   };
-  // Mark in-flight rows stale after expiry so they cannot claim agents still work.
+  // After expiry, in-flight rows keep their last status but lose the live tint; the header dates it.
   const activities: ReadonlyArray<AgentActivityRowProps> = environment.isStale
     ? props.activities.map((row) =>
-        row.phase === "completed" || row.phase === "failed"
-          ? row
-          : { ...row, phase: "stale", status: text?.outOfDate ?? "Out of date" },
+        row.phase === "completed" || row.phase === "failed" ? row : { ...row, phase: "stale" },
       )
     : props.activities;
   const ordered = [...activities].sort((a, b) => phasePriority(a.phase) - phasePriority(b.phase));
@@ -149,6 +146,9 @@ function AgentActivity(
       : tint;
 
   const allDone = props.activeCount === 0;
+  const showLastUpdated = environment.isStale && !allDone;
+  const lastUpdatedLabel = text?.lastUpdated ?? "Last updated";
+  const updatedAt = new Date(props.updatedAt);
   const doneLabel = failedRow ? (text?.failed ?? "Failed") : (text?.done ?? "Done");
   const outcomeLabel = failedRow
     ? (text?.workFailed ?? "Agent work failed")
@@ -157,10 +157,7 @@ function AgentActivity(
   const agentWord = props.activeCount === 1 ? "agent" : "agents";
   const agentsLabel = allDone
     ? outcomeLabel
-    : environment.isStale
-      ? (text?.statusOutOfDate ?? "Agent status out of date")
-      : (text?.activeAgents[String(props.activeCount)] ??
-        `${props.activeCount} active ${agentWord}`);
+    : (text?.activeAgents[String(props.activeCount)] ?? `${props.activeCount} active ${agentWord}`);
   const attentionSuffix =
     attentionRows.length > 0
       ? (text?.needAttention[String(attentionRows.length)] ??
@@ -168,9 +165,7 @@ function AgentActivity(
       : "";
   const activeLabel = allDone
     ? doneLabel
-    : environment.isStale
-      ? (text?.outOfDate ?? "Out of date")
-      : (text?.active[String(props.activeCount)] ?? `${props.activeCount} active`);
+    : (text?.active[String(props.activeCount)] ?? `${props.activeCount} active`);
   const showCompactGlyph = !attentionRow && !failedRow && !allDone && !environment.isStale;
   const summary = attentionSuffix || activeLabel;
 
@@ -248,6 +243,14 @@ function AgentActivity(
     </HStack>
   );
 
+  // A date text lets iOS format the time at render, in the reader's locale and 12/24-hour setting.
+  const renderLastUpdated = (modifiers: ComponentProps<typeof Text>["modifiers"]) => (
+    <Text modifiers={modifiers}>
+      {`${lastUpdatedLabel} `}
+      <Text date={updatedAt} dateStyle="time" />
+    </Text>
+  );
+
   // Image views honor only `resizable`, so a container frame sizes the mark and its
   // foreground style tints the template image; the 1:1 frame keeps the glyph's aspect.
   const renderLogo = (height: number, color: Foreground, modifiers: typeof linkModifiers = []) => (
@@ -275,15 +278,23 @@ function AgentActivity(
           </HStack>
           <HStack spacing={6} alignment="center">
             <Spacer minLength={0} />
-            <Text
-              modifiers={[
+            {showLastUpdated ? (
+              renderLastUpdated([
                 font({ weight: "semibold", size: 13 }),
-                foregroundStyle(allDone ? headerTint : primaryForeground),
+                foregroundStyle(primaryForeground),
                 lineLimit(1),
-              ]}
-            >
-              {agentsLabel}
-            </Text>
+              ])
+            ) : (
+              <Text
+                modifiers={[
+                  font({ weight: "semibold", size: 13 }),
+                  foregroundStyle(allDone ? headerTint : primaryForeground),
+                  lineLimit(1),
+                ]}
+              >
+                {agentsLabel}
+              </Text>
+            )}
             {attentionSuffix ? (
               <Text modifiers={[font({ size: 13 }), foregroundStyle(secondaryForeground)]}>·</Text>
             ) : null}
@@ -312,15 +323,24 @@ function AgentActivity(
       <VStack alignment="leading" spacing={5} modifiers={[padding({ all: 10 })]}>
         <HStack spacing={7} alignment="center">
           {renderLogo(14, primaryForeground)}
-          <Text
-            modifiers={[
+          {showLastUpdated ? (
+            renderLastUpdated([
               font({ weight: "bold", size: 13 }),
               foregroundStyle(headerTint),
               lineLimit(1),
-            ]}
-          >
-            {attentionRows.length > 0 ? summary : activeLabel}
-          </Text>
+              minimumScaleFactor(0.6),
+            ])
+          ) : (
+            <Text
+              modifiers={[
+                font({ weight: "bold", size: 13 }),
+                foregroundStyle(headerTint),
+                lineLimit(1),
+              ]}
+            >
+              {attentionRows.length > 0 ? summary : activeLabel}
+            </Text>
+          )}
           <Spacer minLength={6} />
         </HStack>
         {row0 ? (
@@ -356,6 +376,19 @@ function AgentActivity(
       >
         {renderGlyph(phaseSymbol(heroRow?.phase ?? "running"), 14, tint)}
       </HStack>
+    ) : showLastUpdated && !failedRow ? (
+      // Too narrow for the label; the bare time pairs with the banner's "Last updated".
+      <Text
+        date={updatedAt}
+        dateStyle="time"
+        modifiers={[
+          font({ weight: "semibold", size: 11 }),
+          foregroundStyle(secondaryForeground),
+          lineLimit(1),
+          minimumScaleFactor(0.5),
+          ...linkModifiers,
+        ]}
+      />
     ) : (
       <Text
         modifiers={[
@@ -384,9 +417,18 @@ function AgentActivity(
     expandedLeading: (
       <HStack spacing={5} alignment="center" modifiers={[padding({ leading: 4, vertical: 4 })]}>
         {renderLogo(15, tint)}
-        <Text modifiers={[font({ weight: "bold", size: 13 }), foregroundStyle(tint)]}>
-          {allDone || environment.isStale ? activeLabel : `${props.activeCount}`}
-        </Text>
+        {showLastUpdated ? (
+          renderLastUpdated([
+            font({ weight: "bold", size: 13 }),
+            foregroundStyle(tint),
+            lineLimit(1),
+            minimumScaleFactor(0.6),
+          ])
+        ) : (
+          <Text modifiers={[font({ weight: "bold", size: 13 }), foregroundStyle(tint)]}>
+            {allDone ? activeLabel : `${props.activeCount}`}
+          </Text>
+        )}
       </HStack>
     ),
     expandedCenter: null,

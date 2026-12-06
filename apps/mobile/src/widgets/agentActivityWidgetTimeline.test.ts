@@ -37,7 +37,7 @@ function aggregate(activities: ReadonlyArray<Row>): RelayAgentActivityAggregateS
 }
 
 describe("agentActivityWidgetTimeline", () => {
-  it("marks unfinished rows out of date once the widget can no longer vouch for them", () => {
+  it("marks unfinished rows stale, keeping their last status, once the widget can no longer vouch for them", () => {
     const timeline = agentActivityWidgetTimeline(
       {
         kind: "snapshot",
@@ -55,7 +55,7 @@ describe("agentActivityWidgetTimeline", () => {
       "completed",
     ]);
     expect(timeline[1]?.props.activities.map((entry) => [entry.phase, entry.status])).toEqual([
-      ["stale", "Out of date"],
+      ["stale", "Working"],
       ["completed", "Done"],
     ]);
   });
