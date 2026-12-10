@@ -4,6 +4,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { isProviderSkillUserInvocable } from "@cctools/client-runtime/providerSkills";
 import { formatProviderSkillDisplayName } from "@cctools/shared/inlineSkills";
+import { parseNativeAppMention } from "@cctools/shared/nativeAppMentions";
+import { NativeAppChip } from "./NativeAppChip";
 import {
   Extension,
   findChildren,
@@ -637,6 +639,35 @@ const ComposerContextReferenceExtension = Node.create({
   },
 });
 
+const ComposerApplicationExtension = Node.create({
+  name: "composer-application",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return { href: { default: "" }, source: { default: "" } };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-composer-application]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { "data-composer-application": "", ...HTMLAttributes }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ComposerApplicationNodeView);
+  },
+});
+
+function ComposerApplicationNodeView({ node }: NodeViewProps) {
+  const mention = parseNativeAppMention(String(node.attrs.href));
+  return (
+    <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
+      {mention ? <NativeAppChip {...mention} /> : String(node.attrs.source)}
+    </NodeViewWrapper>
+  );
+}
+
 function ComposerContextReferenceNodeView({ node, editor, getPos }: NodeViewProps) {
   return (
     <NodeViewWrapper
@@ -951,6 +982,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerUndoGroupingExtension,
     ComposerTextDirectionExtension,
     ComposerMentionExtension,
+    ComposerApplicationExtension,
     ComposerSkillExtension,
     ComposerModelExtension,
     ComposerCitationExtension,

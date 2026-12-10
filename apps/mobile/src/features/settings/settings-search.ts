@@ -170,6 +170,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg("link machine", { $context: "settings search keyword" }),
     msg("fast worktree checkout", { $context: "settings search keyword" }),
     msg("clone cache", { $context: "settings search keyword" }),
+    msg("computer use", { $context: "settings search keyword" }),
+    "cua driver",
     msg("agent feedback", { $context: "settings search keyword" }),
   ],
   SettingsEnvironmentMaintenance: [

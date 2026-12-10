@@ -6,6 +6,8 @@ import type { McpProviderSessionConfig } from "@cctools/provider-core/server/mcp
 import {
   PI_T3_MCP_EXTENSION_FILENAME,
   PI_T3_MCP_EXTENSION_SOURCE,
+  CHATANDCODE_BROWSER_TABS_MCP_ENV,
+  CHATANDCODE_CUA_MCP_ENV,
   CHATANDCODE_MCP_BEARER_ENV,
   CHATANDCODE_MCP_URL_ENV,
   CHATANDCODE_PI_RUNTIME_MODE_ENV,
@@ -297,6 +299,10 @@ export function buildPiRpcLaunch(input: {
   delete environment[CHATANDCODE_MCP_URL_ENV];
   delete environment[CHATANDCODE_MCP_BEARER_ENV];
   delete environment[CHATANDCODE_PI_MCP_EXTENSION_PATH_ENV];
+  delete environment[CHATANDCODE_CUA_MCP_ENV];
+  delete environment[CHATANDCODE_BROWSER_TABS_MCP_ENV];
+  const cuaDriver = hasT3Extension ? input.mcpSession?.cuaDriver : undefined;
+  const browserTabs = hasT3Extension ? input.mcpSession?.browserTabs : undefined;
 
   return {
     args,
@@ -319,6 +325,27 @@ export function buildPiRpcLaunch(input: {
             ),
           }
         : {}),
+      ...(cuaDriver === undefined
+        ? {}
+        : {
+            [CHATANDCODE_CUA_MCP_ENV]: JSON.stringify({
+              command: cuaDriver.command,
+              args: cuaDriver.args,
+              env: Object.fromEntries(
+                cuaDriver.environment.map(({ name, value }) => [name, value]),
+              ),
+            }),
+          }),
+      ...(browserTabs === undefined
+        ? {}
+        : {
+            [CHATANDCODE_BROWSER_TABS_MCP_ENV]: JSON.stringify({
+              command: browserTabs.command,
+              args: browserTabs.args,
+              env: browserTabs.env,
+              browserName: browserTabs.browserName,
+            }),
+          }),
     },
   };
 }

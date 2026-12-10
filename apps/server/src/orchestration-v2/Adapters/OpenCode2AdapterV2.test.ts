@@ -97,6 +97,8 @@ const durable = { durable: { aggregateID: SESSION, seq: 1, version: 1 } };
 const mcpRules = [
   { action: "chatandcode-*", resource: "*", effect: "deny" },
   { action: "chatandcode-thread_opencode2-adapter_*", resource: "*", effect: "allow" },
+  { action: "cua-driver-*", resource: "*", effect: "deny" },
+  { action: "chrome-devtools-*", resource: "*", effect: "deny" },
   { action: "t3u-*", resource: "*", effect: "deny" },
 ];
 const t3Rules = [{ action: "*", resource: "*", effect: "allow" }, ...mcpRules];
@@ -3137,6 +3139,52 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
         threadId,
         modelSelection: bigPickle,
         runtimePolicy: policy(),
+      });
+    }),
+  );
+
+  it.effect("asks before Cua Driver and browser tab tools outside full access", () =>
+    Effect.gen(function* () {
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* mcpSessions.set({
+        environmentId: EnvironmentId.make("environment:opencode2-adapter"),
+        threadId,
+        providerSessionId: "mcp:opencode2-adapter",
+        providerInstanceId: instanceId,
+        endpoint: "http://127.0.0.1:3773/mcp",
+        authorizationHeader: "Bearer thread-credential",
+        browserToolsAvailable: false,
+        cuaDriver: { command: "/driver", args: ["mcp"], environment: [] },
+        browserTabs: { command: "/mcp", args: [], env: {}, browserName: "Chrome" },
+      });
+      yield* Effect.addFinalizer(() => mcpSessions.clear(threadId));
+      const runtime = yield* openCode2ReplayRuntimeWithInstructions([
+        ...opening,
+        out("session.get", { sessionID: SESSION }),
+        replyData("session.get", sessionInfo()),
+        ...noOpenRequests,
+        out("agent.list", "<any>"),
+        reply("agent.list", agentList),
+        out("session.update", {
+          sessionID: SESSION,
+          permissions: [
+            ...supervisedRules.slice(0, -mcpRules.length),
+            { action: "chatandcode-*", resource: "*", effect: "deny" },
+            { action: "chatandcode-thread_opencode2-adapter_*", resource: "*", effect: "allow" },
+            { action: "cua-driver-*", resource: "*", effect: "deny" },
+            { action: "cua-driver-thread_opencode2-adapter_*", resource: "*", effect: "ask" },
+            { action: "chrome-devtools-*", resource: "*", effect: "deny" },
+            { action: "chrome-devtools-thread_opencode2-adapter_*", resource: "*", effect: "ask" },
+            { action: "t3u-*", resource: "*", effect: "deny" },
+          ],
+        }),
+        reply("session.update", null),
+      ]);
+      yield* runtime.resumeThread({
+        providerThread: providerThread(yield* DateTime.now),
+        threadId,
+        modelSelection: bigPickle,
+        runtimePolicy: policy("approval-required"),
       });
     }),
   );
@@ -6186,6 +6234,8 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
               { action: "*", resource: "*", effect: "allow" },
               { action: "chatandcode-*", resource: "*", effect: "deny" },
               { action: `${server}_*`, resource: "*", effect: "allow" },
+              { action: "cua-driver-*", resource: "*", effect: "deny" },
+              { action: "chrome-devtools-*", resource: "*", effect: "deny" },
               { action: "t3u-*", resource: "*", effect: "deny" },
             ],
           }),
@@ -7780,6 +7830,8 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
               resource: "*",
               effect: "allow",
             },
+            { action: "cua-driver-*", resource: "*", effect: "deny" },
+            { action: "chrome-devtools-*", resource: "*", effect: "deny" },
             { action: "t3u-*", resource: "*", effect: "deny" },
           ],
         }),

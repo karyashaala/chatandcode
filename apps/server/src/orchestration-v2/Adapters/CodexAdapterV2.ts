@@ -14,6 +14,11 @@ import {
   type McpToolPresentation,
 } from "../../provider/CodexToolPresentation.ts";
 import {
+  cuaCallContext,
+  mcpToolPresentation as sharedMcpToolPresentation,
+} from "@cctools/provider-core/server/mcpToolPresentation";
+import { isCuaServerName } from "@cctools/provider-core/server/cuaToolPresentation";
+import {
   makeCodexTurnTokenUsageState,
   getCodexTurnAccumulator,
   accumulateCodexTurnTokenUsage,
@@ -686,6 +691,8 @@ export function codexDynamicToolOutput(
 
 const projectCodexDynamicToolItem = Effect.fn("CodexAdapterV2.projectDynamicToolItem")(function* (
   item: CodexDynamicToolItem,
+  /** The app thread; Cua Driver calls resolve their app through it. */
+  threadId: ThreadId | null = null,
 ): Effect.fn.Return<CodexDynamicToolProjection, never, Digest.Digest> {
   const output =
     item.type === "mcpToolCall" ? codexMcpToolOutput(item) : codexDynamicToolOutput(item);
@@ -693,8 +700,24 @@ const projectCodexDynamicToolItem = Effect.fn("CodexAdapterV2.projectDynamicTool
     item.type === "mcpToolCall"
       ? `${item.server}.${item.tool}`
       : [trimText(item.namespace), item.tool].filter(Boolean).join(".");
+  const status = codexItemStatus(item.status).turnItem;
   const presentation: McpToolPresentation =
-    item.type === "mcpToolCall" ? yield* mcpToolPresentation(item) : {};
+    item.type !== "mcpToolCall"
+      ? {}
+      : isCuaServerName(item.server)
+        ? sharedMcpToolPresentation({
+            serverName: item.server,
+            toolName: item.tool,
+            ...cuaCallContext({
+              serverName: item.server,
+              toolName: item.tool,
+              threadId,
+              status,
+              args: item.arguments,
+              result: item.result,
+            }),
+          })
+        : yield* mcpToolPresentation(item);
   const title =
     dynamicToolTitle(toolName, item.arguments, presentation.title) ?? presentation.title;
   const toolSurface = presentation.toolSurface ?? dynamicToolSurface(toolName, item.arguments);
@@ -709,7 +732,7 @@ const projectCodexDynamicToolItem = Effect.fn("CodexAdapterV2.projectDynamicTool
     toolName,
     ...(title ? { title } : {}),
     input: item.arguments,
-    status: codexItemStatus(item.status).turnItem,
+    status,
   };
   return output === undefined ? projection : { ...projection, output };
 });
@@ -955,6 +978,10 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     readonly agentFeedback?: AgentFeedbackMode;
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
+    /** The managed `cua-driver` MCP server is attached to this thread. */
+    readonly computerUse?: boolean;
+    /** The browser `chrome-devtools` drives, when browser tabs are attached. */
+    readonly browserTabs?: string;
     readonly subscriptionSharing?: boolean;
     readonly appContext?: ProviderAdapter.ProviderAdapterV2TurnInput["appContext"];
     /** Set only for a model that offers Cyber Access; custom models never do. */
@@ -1016,6 +1043,8 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
               browser: input.browserToolsAvailable ?? true,
               device: input.deviceToolsAvailable ?? false,
               nativeSubagents: input.subscriptionSharing !== true,
+              computerUse: input.computerUse ?? false,
+              ...(input.browserTabs === undefined ? {} : { browserTabs: input.browserTabs }),
             },
           )
         : undefined;
@@ -1285,6 +1314,7 @@ const CodexThreadHistoryMetadata = Schema.Struct({
   thread: Schema.Struct({
     historyMode: Schema.optionalKey(Schema.Literals(["legacy", "paginated"])),
     status: Schema.optionalKey(Schema.Struct({ type: Schema.String })),
+    cwd: Schema.optionalKey(Schema.String),
   }),
 });
 const decodeCodexThreadHistoryMetadata = Schema.decodeUnknownEffect(CodexThreadHistoryMetadata);
@@ -1307,6 +1337,7 @@ const readCodexThreadHistoryMetadata = Effect.fn("CodexAdapterV2.readThreadHisto
     return {
       historyMode: metadata.thread.historyMode,
       loaded: metadata.thread.status?.type !== "notLoaded",
+      cwd: metadata.thread.cwd,
     };
   },
 );
@@ -1756,13 +1787,15 @@ function codexStdioMcpServerNames(mcpServers: unknown): ReadonlyArray<string> {
     .map(([name]) => name);
 }
 
-function codexThreadRuntimeParams(input: {
+export function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly stdioMcpServers?: ReadonlyArray<string>;
   readonly modelSelection?: { readonly model: string };
   readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly reasoningEffort?: string | undefined;
+  /** The user's Codex config already defines `cua-driver`; theirs wins. */
+  readonly userCuaDriver?: boolean;
 }): {
   readonly cwd?: string;
   readonly model?: string;
@@ -1778,6 +1811,8 @@ function codexThreadRuntimeParams(input: {
           http_headers: { Authorization: mcpSession.authorizationHeader },
         };
   const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
+  const cuaDriver = input.userCuaDriver === true ? undefined : mcpSession?.cuaDriver;
+  const browserTabs = mcpSession?.browserTabs;
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
@@ -1816,6 +1851,26 @@ function codexThreadRuntimeParams(input: {
               enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
               omit_tools_from: ["code_mode", "deferred"],
             },
+            ...(cuaDriver === undefined
+              ? {}
+              : {
+                  [`mcp_servers.${McpProviderSession.CUA_MCP_SERVER_NAME}`]: {
+                    command: cuaDriver.command,
+                    args: [...cuaDriver.args],
+                    env: Object.fromEntries(
+                      cuaDriver.environment.map(({ name, value }) => [name, value]),
+                    ),
+                  },
+                }),
+            ...(browserTabs === undefined
+              ? {}
+              : {
+                  [`mcp_servers.${McpProviderSession.BROWSER_TABS_MCP_SERVER_NAME}`]: {
+                    command: browserTabs.command,
+                    args: [...browserTabs.args],
+                    env: { ...browserTabs.env },
+                  },
+                }),
           }),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
@@ -2404,6 +2459,41 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         );
         // A failed open is discarded, so the next turn spawns the updated binary.
         if (adapterOptions.compatibility !== undefined) yield* ensureInitialized;
+        /**
+         * Whether the user's merged Codex config (home and project layers)
+         * already defines `cua-driver`. Their server wins over the managed
+         * one, so a thread never gets two drivers. Read once per directory;
+         * an unreadable config also yields to the user.
+         */
+        const userCuaDriverByCwd = new Map<string, boolean>();
+        const userCuaDriver = Effect.fn("CodexAdapterV2.userCuaDriver")(function* (
+          mcpSession: McpProviderSession.McpProviderSessionConfig | undefined,
+          cwd: string | null | undefined,
+        ) {
+          // Only a thread with the managed driver needs the answer.
+          if (mcpSession?.cuaDriver === undefined) return false;
+          const key = cwd ?? "";
+          const known = userCuaDriverByCwd.get(key);
+          if (known !== undefined) return known;
+          const configured = yield* ensureInitialized.pipe(
+            Effect.andThen(client.request("config/read", { cwd: cwd ?? null })),
+            Effect.map((response) => {
+              const servers = response.config.mcp_servers;
+              return (
+                typeof servers === "object" &&
+                servers !== null &&
+                Object.hasOwn(servers, McpProviderSession.CUA_MCP_SERVER_NAME)
+              );
+            }),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not read Codex config; leaving Cua to the user.", {
+                cause,
+              }).pipe(Effect.as(true)),
+            ),
+          );
+          userCuaDriverByCwd.set(key, configured);
+          return configured;
+        });
         // Failing the event stream makes the session manager release this app-server.
         // Queue.fail lets readers take items already buffered before they see the failure.
         // Buffered events drain before the session manager drops this runtime; refuse work meanwhile.
@@ -4845,9 +4935,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               nativeItemId: item.id,
             });
             const { ordinal, startedAt } = yield* resolveItemPosition(context, item.id);
-            const projection = yield* projectCodexDynamicToolItem(item).pipe(
-              Effect.provideService(Digest.Digest, digest),
-            );
+            const projection = yield* projectCodexDynamicToolItem(
+              item,
+              context.projectionThreadId,
+            ).pipe(Effect.provideService(Digest.Digest, digest));
             const node: OrchestrationV2ExecutionNode = {
               id: nodeId,
               threadId: context.projectionThreadId,
@@ -8384,6 +8475,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
             const stdioMcpServers =
               config === undefined ? undefined : codexStdioMcpServerNames(config.mcp_servers);
+            const userDriver = yield* userCuaDriver(mcpSession, turnInput.runtimePolicy.cwd);
             const pinned = pinnedStdioMcpServers.get(threadId);
             if (
               stdioMcpServers !== undefined &&
@@ -8400,6 +8492,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   threadId: turnInput.threadId,
                   mcpSession,
                   stdioMcpServers,
+                  userCuaDriver: userDriver,
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
             }
@@ -8414,6 +8507,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,
+              computerUse: mcpSession?.cuaDriver !== undefined && !userDriver,
+              ...(mcpSession?.browserTabs === undefined
+                ? {}
+                : { browserTabs: mcpSession.browserTabs.browserName }),
               subscriptionSharing: adapterOptions.resolveRuntime !== undefined,
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
@@ -8656,14 +8753,28 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 readStdioMcpServers(undefined),
               ]).pipe(
                 Effect.flatMap(([mcpSession, stdioMcpServers]) =>
-                  resumeNativeThread(threadId, stdioMcpServers, {
-                    excludeTurns: true,
-                    ...codexThreadRuntimeParams({
-                      threadId: providerThread.appThreadId,
-                      mcpSession,
-                      stdioMcpServers,
-                    }),
-                  }),
+                  // Resume loads the project config of the thread's saved cwd, so check that one.
+                  (mcpSession?.cuaDriver === undefined
+                    ? Effect.succeed(false)
+                    : ensureInitialized.pipe(
+                        Effect.andThen(readCodexThreadHistoryMetadata(client.raw, threadId)),
+                        Effect.map(({ cwd }) => cwd),
+                        Effect.orElseSucceed(() => undefined),
+                        Effect.flatMap((cwd) => userCuaDriver(mcpSession, cwd)),
+                      )
+                  ).pipe(
+                    Effect.flatMap((configured) =>
+                      resumeNativeThread(threadId, stdioMcpServers, {
+                        excludeTurns: true,
+                        ...codexThreadRuntimeParams({
+                          threadId: providerThread.appThreadId,
+                          mcpSession,
+                          stdioMcpServers,
+                          userCuaDriver: configured,
+                        }),
+                      }),
+                    ),
+                  ),
                 ),
                 Effect.andThen(request),
               ),
@@ -8839,25 +8950,32 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ]),
               ),
               Effect.flatMap(([mcpSession, stdioMcpServers, models]) =>
-                client
-                  .request("thread/start", {
-                    ...codexThreadRuntimeParams({
-                      threadId: threadInput.threadId,
-                      mcpSession,
-                      stdioMcpServers,
-                      modelSelection: threadInput.modelSelection,
-                      runtimePolicy: threadInput.runtimePolicy,
-                      reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
-                    }),
-                    threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
-                      ? "subagent"
-                      : "user",
-                  })
-                  .pipe(
-                    Effect.tap((response) =>
-                      Effect.sync(() => pinStdioMcpServers(response.thread.id, stdioMcpServers)),
-                    ),
-                  ),
+                Effect.flatMap(
+                  userCuaDriver(mcpSession, threadInput.runtimePolicy.cwd),
+                  (configured) =>
+                    client
+                      .request("thread/start", {
+                        ...codexThreadRuntimeParams({
+                          threadId: threadInput.threadId,
+                          mcpSession,
+                          stdioMcpServers,
+                          modelSelection: threadInput.modelSelection,
+                          runtimePolicy: threadInput.runtimePolicy,
+                          reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
+                          userCuaDriver: configured,
+                        }),
+                        threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
+                          ? "subagent"
+                          : "user",
+                      })
+                      .pipe(
+                        Effect.tap((response) =>
+                          Effect.sync(() =>
+                            pinStdioMcpServers(response.thread.id, stdioMcpServers),
+                          ),
+                        ),
+                      ),
+                ),
               ),
               Effect.tap((response) => {
                 appThreadByNativeThread.set(response.thread.id, threadInput.threadId);
@@ -8890,11 +9008,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               const appThreadId = threadInput.threadId ?? threadInput.providerThread.appThreadId;
               if (appThreadId != null) appThreadByNativeThread.set(nativeThreadId, appThreadId);
               const stdioMcpServers = yield* readStdioMcpServers(threadInput.runtimePolicy?.cwd);
+              const mcpSession = yield* readMcpSession(appThreadId);
+              const configured = yield* userCuaDriver(mcpSession, threadInput.runtimePolicy?.cwd);
               const resume = resumeNativeThread(nativeThreadId, stdioMcpServers, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
                   threadId: appThreadId,
-                  mcpSession: yield* readMcpSession(appThreadId),
+                  mcpSession,
                   stdioMcpServers,
                   ...(threadInput.modelSelection === undefined
                     ? {}
@@ -8902,6 +9022,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   ...(threadInput.runtimePolicy === undefined
                     ? {}
                     : { runtimePolicy: threadInput.runtimePolicy }),
+                  userCuaDriver: configured,
                 }),
               });
               // Codex resumes an active goal's turns right after the response; own them before it.
@@ -10013,7 +10134,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   ]),
                 ),
               );
-              const { historyMode, loaded } = yield* ensureInitialized.pipe(
+              const { historyMode, loaded, cwd } = yield* ensureInitialized.pipe(
                 Effect.andThen(readCodexThreadHistoryMetadata(client.raw, threadId)),
               );
               if (historyMode !== "paginated") {
@@ -10027,12 +10148,14 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               // Like withLoadedThread, resume with the thread's saved model and cwd, not the session's.
               if (!loaded) {
                 const stdioMcpServers = yield* readStdioMcpServers(undefined);
+                const mcpSession = yield* readMcpSession(threadInput.providerThread.appThreadId);
                 yield* resumeNativeThread(threadId, stdioMcpServers, {
                   excludeTurns: true,
                   ...codexThreadRuntimeParams({
                     threadId: threadInput.providerThread.appThreadId,
-                    mcpSession: yield* readMcpSession(threadInput.providerThread.appThreadId),
+                    mcpSession,
                     stdioMcpServers,
+                    userCuaDriver: yield* userCuaDriver(mcpSession, cwd),
                   }),
                 });
               }
@@ -10078,13 +10201,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               const threadId = yield* getNativeThreadId(threadInput.sourceProviderThread);
               const boundary = yield* resolveCodexForkBoundary(threadInput);
               const stdioMcpServers = yield* readStdioMcpServers(threadInput.runtimePolicy?.cwd);
+              const mcpSession = yield* mcpSessions.read(threadInput.targetThreadId);
+              const configured = yield* userCuaDriver(mcpSession, threadInput.runtimePolicy?.cwd);
               const fork = client.request("thread/fork", {
                 threadId,
                 excludeTurns: true,
                 ...(boundary.lastTurnId === undefined ? {} : { lastTurnId: boundary.lastTurnId }),
                 ...codexThreadRuntimeParams({
                   threadId: threadInput.targetThreadId,
-                  mcpSession: yield* mcpSessions.read(threadInput.targetThreadId),
+                  mcpSession,
                   stdioMcpServers,
                   ...(threadInput.modelSelection === undefined
                     ? {}
@@ -10092,6 +10217,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   ...(threadInput.runtimePolicy === undefined
                     ? {}
                     : { runtimePolicy: threadInput.runtimePolicy }),
+                  userCuaDriver: configured,
                 }),
               });
               const response = yield* ensureInitialized.pipe(

@@ -351,6 +351,32 @@ describe("CodexAdapterV2 runtime policy", () => {
       assert.isDefined(withT3.additionalContext?.["t3_code_runtime"]);
     }),
   );
+
+  it("attaches the managed Cua Driver unless the user's Codex config defines one", () => {
+    const mcpSession = {
+      environmentId: EnvironmentId.make("environment-codex-cua"),
+      threadId: ThreadId.make("thread-codex-cua"),
+      providerSessionId: "mcp-session-codex-cua",
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      endpoint: "http://127.0.0.1:43123/mcp",
+      authorizationHeader: "Bearer secret-codex-token",
+      browserToolsAvailable: true,
+      cuaDriver: {
+        command: "/resources/cua-driver",
+        args: ["mcp", "--embedded", "--socket", "/tmp/cua.sock"],
+        environment: [{ name: "CUA_MODE", value: "embedded" }],
+      },
+    };
+    const config = (userCuaDriver: boolean) =>
+      CodexAdapterV2.codexThreadRuntimeParams({ threadId: null, mcpSession, userCuaDriver }).config;
+    assert.deepEqual(config(false)["mcp_servers.cua-driver"], {
+      command: "/resources/cua-driver",
+      args: ["mcp", "--embedded", "--socket", "/tmp/cua.sock"],
+      env: { CUA_MODE: "embedded" },
+    });
+    assert.isDefined(config(true)["mcp_servers.chatandcode"]);
+    assert.notProperty(config(true), "mcp_servers.cua-driver");
+  });
 });
 
 describe("CodexAdapterV2 native protocol logging", () => {
@@ -3195,9 +3221,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const emit = (frame: unknown) =>
         Queue.offer(input, new TextEncoder().encode(JSON.stringify(frame) + "\n"));
 
+      const userCuaDriver = { command: "/opt/cua-driver" };
       let configuredMcpServers: Record<string, unknown> = {
         alpha: { command: "python3" },
         beta: { command: "node" },
+        "cua-driver": userCuaDriver,
       };
       let loaded = false;
       let loadedConfig: Record<string, unknown> = {};
@@ -3322,6 +3350,17 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         modelSelection: CODEX_TEST_MODEL_SELECTION,
         runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
       });
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* mcpSessions.set({
+        environmentId: EnvironmentId.make("environment-codex-cua"),
+        threadId,
+        providerSessionId: "mcp-session-codex-cua",
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        endpoint: "http://127.0.0.1:43123/mcp",
+        authorizationHeader: "Bearer secret-codex-token",
+        browserToolsAvailable: false,
+        cuaDriver: { command: "/resources/cua-driver", args: ["mcp"], environment: [] },
+      });
       const providerThread = yield* runtime.ensureThread({
         threadId,
         modelSelection: CODEX_TEST_MODEL_SELECTION,
@@ -3341,11 +3380,13 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         });
 
       yield* turn("attempt-1");
-      configuredMcpServers = { alpha: { command: "python3" } };
+      configuredMcpServers = { alpha: { command: "python3" }, "cua-driver": userCuaDriver };
       yield* turn("attempt-2");
 
       assert.equal(turnSeq, 2);
       assert.equal(loadedConfig["mcp_servers.alpha.env.CHATANDCODE_THREAD_ID"], threadId);
+      // The reload keeps the user's own driver, as the thread's start did.
+      assert.notProperty(loadedConfig, "mcp_servers.cua-driver");
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -11585,6 +11626,159 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.equal(resumeParams.length, 1);
         assert.ok(!Predicate.hasProperty(resumeParams[0], "cwd"), "resume must not send a cwd");
         assert.ok(!Predicate.hasProperty(resumeParams[0], "model"), "resume must not send a model");
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("keeps the user's own Cua Driver when it resumes an unloaded thread", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const scenario = "mcp-resource-user-cua-driver";
+        const nativeThreadId = `native-${scenario}`;
+        const threadCwd = "/workspace/other-project";
+        const read = (id: number): CodexReplay.CodexAppServerReplayEntry => ({
+          type: "expect_outbound",
+          label: "MCP resource read",
+          frame: {
+            id,
+            method: "mcpServer/resource/read",
+            params: { threadId: nativeThreadId, server: "weather", uri: MCP_APP_RESOURCE },
+          },
+        });
+        const resourceResult = {
+          contents: [{ uri: MCP_APP_RESOURCE, mimeType: "text/html;profile=mcp-app", text: "" }],
+        };
+        const transcript = makeCodexReplayTranscript({
+          scenario,
+          entries: [
+            ...codexReplayPreamble({
+              nativeThreadId,
+              nativeTurnId: "unused-turn",
+              prompt: "unused-prompt",
+            }).slice(0, 5),
+            read(3),
+            {
+              type: "emit_inbound",
+              label: "native thread is unloaded",
+              frame: {
+                id: 3,
+                error: { code: -32600, message: `thread not found: ${nativeThreadId}` },
+              },
+            },
+            {
+              type: "expect_outbound",
+              label: "stdio MCP servers",
+              frame: { id: 4, method: "config/read", params: { includeLayers: false } },
+            },
+            {
+              type: "emit_inbound",
+              label: "stdio MCP servers",
+              frame: { id: 4, result: { config: {}, origins: {} } },
+            },
+            {
+              type: "expect_outbound",
+              label: "native thread's saved workspace",
+              frame: {
+                id: 5,
+                method: "thread/read",
+                params: { threadId: nativeThreadId, includeTurns: false },
+              },
+            },
+            {
+              type: "emit_inbound",
+              label: "the thread belongs to another workspace than the session",
+              frame: {
+                id: 5,
+                result: {
+                  thread: { id: nativeThreadId, cwd: threadCwd, status: { type: "notLoaded" } },
+                },
+              },
+            },
+            {
+              type: "expect_outbound",
+              label: "user's Codex config",
+              frame: { id: 6, method: "config/read", params: { cwd: threadCwd } },
+            },
+            {
+              type: "emit_inbound",
+              label: "that workspace's config defines cua-driver",
+              frame: {
+                id: 6,
+                result: {
+                  config: { mcp_servers: { "cua-driver": { command: "/opt/cua-driver" } } },
+                  origins: {},
+                },
+              },
+            },
+            {
+              type: "expect_outbound",
+              label: "resume unloaded native thread",
+              frame: {
+                id: 7,
+                method: "thread/resume",
+                params: {
+                  threadId: nativeThreadId,
+                  excludeTurns: true,
+                  config: CodexAdapterV2.CODEX_THREAD_CONFIG,
+                },
+              },
+            },
+            {
+              type: "emit_inbound",
+              label: "native thread resumed",
+              frame: { id: 7, result: { thread: { id: nativeThreadId, updatedAt: 1782622450 } } },
+            },
+            read(8),
+            {
+              type: "emit_inbound",
+              label: "MCP resource read succeeds",
+              frame: { id: 8, result: resourceResult },
+            },
+          ],
+        });
+        const resumeParams: Array<unknown> = [];
+        const configReads: Array<unknown> = [];
+        const harness = yield* makeCodexReplayHarness(transcript, undefined, (method, params) =>
+          Effect.sync(() => {
+            if (method === "thread/resume") resumeParams.push(params);
+            if (method === "config/read") configReads.push(params);
+          }),
+        );
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("environment-codex-cua"),
+          threadId: harness.providerThread.appThreadId!,
+          providerSessionId: "mcp-session-codex-cua",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer secret-codex-token",
+          browserToolsAvailable: false,
+          cuaDriver: { command: "/resources/cua-driver", args: ["mcp"], environment: [] },
+        });
+
+        const result = yield* harness.runtime.mcpApps!.readResource({
+          providerThread: harness.providerThread,
+          server: "weather",
+          uri: MCP_APP_RESOURCE,
+        });
+
+        assert.deepEqual(result, resourceResult);
+        // The replay ignores config/read's cwd, so check the one the driver check sent.
+        assert.deepEqual(configReads.at(-1), { cwd: threadCwd });
+        assert.equal(resumeParams.length, 1);
+        assert.notProperty(
+          Predicate.isObject(resumeParams[0]) ? resumeParams[0].config : undefined,
+          "mcp_servers.cua-driver",
+        );
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
