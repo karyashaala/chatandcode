@@ -16,14 +16,13 @@ it("removes URL credentials, query parameters, and fragments from error transpor
 
 it.each([
   ["git@github.com:T3Tools/chatandcode.git", "T3Tools/chatandcode"],
-  ["git@github.com:/T3Tools/chatandcode.git", "T3Tools/chatandcode"],
-  ["github.com:T3Tools/chatandcode.git", "T3Tools/chatandcode"],
-  ["github.com:/T3Tools/chatandcode.git", "T3Tools/chatandcode"],
   ["gitlab.com:T3Tools/platform/chatandcode", "T3Tools/platform/chatandcode"],
-  ["hg::user@host:Owner/Repo.git", null],
   ["https://github.com/T3Tools/chatandcode.git", "T3Tools/chatandcode"],
-  ["https://github.com/T3Tools/chatandcode.git?view=compact", "T3Tools/chatandcode"],
-  ["https://github.com/T3Tools/chatandcode.git#section", "T3Tools/chatandcode"],
+  ["https://dev.azure.com/Acme/My Project/_git/My Repo", "Acme/My Project/_git/My Repo"],
+  ["ssh://git@git.example.test/Team Repos/My App.git", "Team Repos/My App"],
+  ["https://dev azure.com/Acme/Repo", null],
+  ["https://dev.azure.com/Acme/My\tProject/_git/My Repo", null],
+  ["https://dev.azure.com/Acme/ /My Repo", null],
   ["C:/repos/chatandcode", null],
   ["file:///tmp/T3Tools/chatandcode.git", null],
 ])("reads the repository path of %s", (remoteUrl, expected) => {

@@ -7,8 +7,9 @@ export const pl: Messages = {
     defaultDescription:
       "ChatAndCode. Open source'owa płaszczyzna sterowania dla agentów kodujących.",
     socialImageAlt:
-      "ChatAndCode: open source'owa płaszczyzna sterowania dla agentów kodujących, z Claude Code, Codex, OpenCode, Grok Build i Antigravity.",
+      "ChatAndCode: open source'owa płaszczyzna sterowania dla agentów kodujących, z Claude Code, Codex, OpenCode, Grok Build, Muse Code i Antigravity.",
     homeLabel: "Strona główna ChatAndCode",
+    docs: "Dokumentacja",
     download: "Pobierz",
     starsLabel: "Oznacz ChatAndCode gwiazdką na GitHubie, {stars} gwiazdek",
     githubStars: "{stars} gwiazdek na GitHubie",
@@ -25,7 +26,7 @@ export const pl: Messages = {
     description: "ChatAndCode. Open source'owa płaszczyzna sterowania dla agentów kodujących.",
     heroTitle: ["Open source'owa", "płaszczyzna sterowania", "dla agentów kodujących."],
     heroSub:
-      "Orkiestruj Claude Code, Codex, Antigravity, OpenCode, Grok Build z jednego miejsca. Używaj własnej subskrypcji. Sforkuj całość.",
+      "Orkiestruj Claude Code, Codex, Antigravity, OpenCode, Grok Build i Muse Code z jednego miejsca. Używaj własnej subskrypcji. Sforkuj całość.",
     downloadForMac: "Pobierz na macOS",
     downloadForWindows: "Pobierz na Windows",
     downloadForLinux: "Pobierz na Linuksa",
@@ -41,7 +42,7 @@ export const pl: Messages = {
     readPost: "Przeczytaj post {handle} na X",
     harnessTitle: "Przynieś własną subskrypcję",
     harnessBody:
-      "ChatAndCode nie odsprzedaje tokenów. Podłącz Claude Code, Codex, Antigravity, OpenCode lub Grok Build z danymi uwierzytelniającymi, które już masz. My nimi orkiestrujemy, a Ty zachowujesz swój plan.",
+      "ChatAndCode nie odsprzedaje tokenów. Podłącz Claude Code, Codex, Antigravity, OpenCode, Grok Build lub Muse Code z danymi uwierzytelniającymi, które już masz. My nimi orkiestrujemy, a Ty zachowujesz swój plan.",
     googleSignIn: "Logowanie Google",
     harnessPoints: [
       "Bez odsprzedaży kluczy. Bez limitów.",

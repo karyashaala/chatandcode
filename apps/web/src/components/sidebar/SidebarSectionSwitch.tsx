@@ -38,13 +38,13 @@ export const SidebarSectionSwitch = memo(function SidebarSectionSwitch({
   const halves: SideHalf[] = [
     {
       side: "chat",
-      label: gt("Chat", { $context: "list of chats" }),
+      label: gt({ context: "list of chats" })`Chat`,
       summary: chat,
       shortcutLabel: chatShortcutLabel,
     },
     {
       side: "code",
-      label: gt("Code", { $context: "list of coding threads" }),
+      label: gt({ context: "list of coding threads" })`Code`,
       summary: code,
       shortcutLabel: codeShortcutLabel,
     },
@@ -53,7 +53,7 @@ export const SidebarSectionSwitch = memo(function SidebarSectionSwitch({
   return (
     <div
       role="radiogroup"
-      aria-label={gt("Sidebar list")}
+      aria-label={gt`Sidebar list`}
       data-testid="sidebar-section-switch"
       className="flex items-center gap-0.5 rounded-lg bg-sidebar-control-surface p-0.5"
     >
@@ -91,7 +91,7 @@ export const SidebarSectionSwitch = memo(function SidebarSectionSwitch({
                       showing its rows, and a second dot there would be noise. */}
                   {!isSelected && half.summary.needsAttention ? (
                     <span
-                      aria-label={gt("{label} needs attention", { label: half.label })}
+                      aria-label={gt`${{ label: half.label }} needs attention`}
                       role="status"
                       className="size-1.5 shrink-0 rounded-full bg-success"
                     />

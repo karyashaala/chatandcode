@@ -51,7 +51,7 @@ export function RemoveT3ConnectEnvironmentDialog({
       <T>ChatAndCode Connect settings</T>
     </InlineButton>
   ) : (
-    gt("ChatAndCode Connect settings")
+    gt`ChatAndCode Connect settings`
   );
 
   return (
@@ -79,7 +79,7 @@ export function RemoveT3ConnectEnvironmentDialog({
                   it in <Var>{accountPageLink}</Var> to free it.
                 </T>
               ) : shown.registration === "unregistered" ? (
-                gt("It's no longer on your ChatAndCode Connect account.")
+                gt`It's no longer on your ChatAndCode Connect account.`
               ) : (
                 <T>
                   This doesn't change your ChatAndCode Connect account. To deregister it there, use{" "}

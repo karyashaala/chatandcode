@@ -1,3 +1,8 @@
+---
+# Publishes this page at chatcode.ca/docs.
+slug: index
+---
+
 # ChatAndCode User Guide
 
 Welcome to ChatAndCode. This guide explains how ChatAndCode works, what you need before starting, what to expect, and where to find documentation for every feature.
@@ -6,17 +11,19 @@ Welcome to ChatAndCode. This guide explains how ChatAndCode works, what you need
 
 ChatAndCode is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.chatcode.ca` or local), and **mobile** (iOS and Android).
 
+![Desktop, web, and phone clients connect to the ChatAndCode server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+
 ### Core concepts
 
 - **Host (Environment) vs. Clients**: A ChatAndCode **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
-- **ChatAndCode is not a harness**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **ChatAndCode is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
 - **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
 
 ## Prerequisites and expectations
 
-- **Bring your own subscription or API keys**: ChatAndCode is free and does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from ChatAndCode).
+- **Bring your own subscription or API keys**: ChatAndCode does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from ChatAndCode).
 - **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through ChatAndCode servers.
 - **Your host must stay awake**: Your phone and `app.chatcode.ca` are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
 - **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
@@ -75,6 +82,7 @@ ChatAndCode is an open-source control plane for coding agents. It gives the codi
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
 - [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
+- [Custom frontends on desktop](./custom-frontends.md) — Hot reload a worktree or use your own build with your existing environments.
 - [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
 - [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
 

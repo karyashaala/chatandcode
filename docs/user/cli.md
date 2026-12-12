@@ -12,7 +12,7 @@ See [Install ChatAndCode](./install.md#command-line) for installation (`curl -fs
 | `chatandcode serve`                        | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                              |
 | `chatandcode app [path]`                   | Open a directory as a project/thread in the running desktop app.                                                                          |
 | `chatandcode up`                           | Interactive setup for remote access (ChatAndCode Connect and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
-| `chatandcode connect`                      | Manage ChatAndCode Connect (`chatandcode connect`, `status`, `login`, `logout`, `link`, `unlink`).                                        |
+| `chatandcode connect`                      | Manage ChatAndCode Connect (`chatandcode connect`, `--for <email>`, `request`, `status`, `login`, `logout`, `link`, `unlink`).            |
 | `chatandcode status`                       | Show how other devices can reach this host (`--json`).                                                                                    |
 | `chatandcode pair`                         | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                             |
 
@@ -34,18 +34,18 @@ See [Install ChatAndCode](./install.md#command-line) for installation (`curl -fs
 
 ## Environments, auth, themes, and policy
 
-| Command                   | Description                                                                                                                                                     |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chatandcode environment` | Link or manage peer environments (`chatandcode environment link <addr> --pairing-code <code> --access <mode>`, `--from <file>`).                                |
-| `chatandcode auth`        | Manage pairing codes, sessions, and ChatAndCode Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`). |
-| `chatandcode theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                             |
-| `chatandcode policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                       |
+| Command                   | Description                                                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatandcode environment` | Name this environment on every device (`chatandcode environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
+| `chatandcode auth`        | Manage pairing codes, sessions, and ChatAndCode Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`).                                |
+| `chatandcode theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                            |
+| `chatandcode policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                      |
 
 ## Diagnostics and maintenance
 
 | Command                     | Description                                                                                                |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `chatandcode doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`).                                       |
+| `chatandcode doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
 | `chatandcode browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
 | `chatandcode trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
 | `chatandcode triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the ChatAndCode triage playbook.           |

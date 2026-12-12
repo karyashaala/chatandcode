@@ -129,8 +129,8 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `chatandcode feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
 
-/** Listed `chatandcode` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
+/** Listed `chatandcode` command paths a report may name. */
+const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
   "chatandcode",
   "chatandcode help",
   "chatandcode serve",
@@ -150,6 +150,7 @@ export const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
   "chatandcode auth session list",
   "chatandcode auth session revoke",
   "chatandcode environment",
+  "chatandcode environment name",
   "chatandcode environment link",
   "chatandcode environment list",
   "chatandcode environment unlink",
@@ -209,6 +210,9 @@ export const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
   "chatandcode connect login",
   "chatandcode connect logout",
   "chatandcode connect publish",
+  "chatandcode connect request",
+  "chatandcode connect request status",
+  "chatandcode connect request cancel",
   "chatandcode connect status",
   "chatandcode connect unlink",
 ];
@@ -216,13 +220,10 @@ export const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
-export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact ChatAndCode tool name, the chatandcode command, or `general`.";
-
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `chatandcode-direct` for ChatAndCode tools it keeps out of Code Mode.
 const CHATANDCODE_PREFIX =
-  /^(?:mcp__(?:chatandcode|t3[-_]?code)(?:[-_]direct)?__|(?:chatandcode|t3[-_]?code)(?:[-_]direct)?[.:/])/iu;
+  /^(?:mcp[-_]{1,2})?(?:chatandcode|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered ChatAndCode tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
@@ -235,9 +236,13 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
-/** The stored subject, or undefined when the value names no ChatAndCode tool, `chatandcode` command, or `general`. */
+/**
+ * The stored subject: a ChatAndCode tool, a `chatandcode` command, or `general` for anything else. An agent names
+ * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
+ * would send its free text.
+ */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (subject === "general" || CHATANDCODE_CLI_COMMANDS.includes(subject)) return subject;
-  return resolveT3ToolName(subject, toolNames);
+  if (CHATANDCODE_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveT3ToolName(subject, toolNames) ?? "general";
 };

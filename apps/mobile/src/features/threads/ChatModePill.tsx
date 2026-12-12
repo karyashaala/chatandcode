@@ -17,22 +17,22 @@ export function ChatModePill(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const chatLabel = gt("Chat", { $context: "chat mode, search only" });
-  const workLabel = gt("Work", { $context: "chat mode, all tools" });
+  const chatLabel = gt({ context: "chat mode, search only" })`Chat`;
+  const workLabel = gt({ context: "chat mode, all tools" })`Work`;
   const pillLabel = props.mode === "work" ? workLabel : chatLabel;
   const actions = useMemo<MenuAction[]>(
     () => [
       {
         id: "chat",
         title: chatLabel,
-        subtitle: gt("Search only"),
+        subtitle: gt`Search only`,
         state: props.mode === "chat" ? "on" : "off",
         attributes: { disabled: props.disabled },
       },
       {
         id: "work",
         title: workLabel,
-        subtitle: gt("All tools on your Mac"),
+        subtitle: gt`All tools on your Mac`,
         state: props.mode === "work" ? "on" : "off",
         attributes: { disabled: props.disabled },
       },
@@ -40,13 +40,12 @@ export function ChatModePill(props: {
         ? [
             {
               id: "access",
-              title: gt("Access · {mode}", {
+              title: gt({ context: "menu item: permission level of a Work chat" })`Access · ${{
                 mode: m(
                   RUNTIME_MODE_CHOICES.find((choice) => choice.mode === props.runtimeMode)?.label ??
                     props.runtimeMode,
                 ),
-                $context: "menu item: permission level of a Work chat",
-              }),
+              }}`,
               attributes: { disabled: props.disabled },
               subactions: chatRuntimeModeChoices.map((choice): MenuAction => ({
                 id: choice.mode,
@@ -63,7 +62,7 @@ export function ChatModePill(props: {
   );
   return (
     <Menu
-      title={gt("Mode")}
+      title={gt`Mode`}
       actions={actions}
       onPressAction={({ nativeEvent }) => {
         if (props.disabled) return;
@@ -78,7 +77,7 @@ export function ChatModePill(props: {
       }}
     >
       <ComposerInlineControl
-        accessibilityLabel={gt("Mode: {mode}", { mode: pillLabel })}
+        accessibilityLabel={gt`Mode: ${{ mode: pillLabel }}`}
         disabled={props.disabled}
         label={pillLabel}
       />

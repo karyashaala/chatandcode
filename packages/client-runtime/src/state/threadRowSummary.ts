@@ -1,5 +1,5 @@
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, part, plural } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 
@@ -8,7 +8,7 @@ import { isThreadWorking } from "./threadInbox.ts";
 export function resolveChatRowSummary(
   thread: EnvironmentThreadShell,
   _options: { now: string },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): { kind: "input" | "working" | "activity" | "messages"; text: string } | null {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) {
     return { kind: "input", text: resolve(msg("Input needed")) };
@@ -22,9 +22,13 @@ export function resolveChatRowSummary(
     return {
       kind: "activity",
       text: resolve(
-        msg("{count, plural, one {Ran {count} command} other {Ran {count} commands}}", {
-          count: counts.commands,
-        }),
+        msg`${plural(
+          { count: counts.commands },
+          {
+            one: part`Ran ${{ count: counts.commands }} command`,
+            other: part`Ran ${{ count: counts.commands }} commands`,
+          },
+        )}`,
       ),
     };
   }
@@ -32,9 +36,13 @@ export function resolveChatRowSummary(
     return {
       kind: "activity",
       text: resolve(
-        msg("{count, plural, one {Edited {count} file} other {Edited {count} files}}", {
-          count: counts.fileChanges,
-        }),
+        msg`${plural(
+          { count: counts.fileChanges },
+          {
+            one: part`Edited ${{ count: counts.fileChanges }} file`,
+            other: part`Edited ${{ count: counts.fileChanges }} files`,
+          },
+        )}`,
       ),
     };
   }
@@ -42,9 +50,13 @@ export function resolveChatRowSummary(
     return {
       kind: "activity",
       text: resolve(
-        msg("{count, plural, one {Searched {count} source} other {Searched {count} sources}}", {
-          count: counts.searches,
-        }),
+        msg`${plural(
+          { count: counts.searches },
+          {
+            one: part`Searched ${{ count: counts.searches }} source`,
+            other: part`Searched ${{ count: counts.searches }} sources`,
+          },
+        )}`,
       ),
     };
   }
@@ -52,9 +64,13 @@ export function resolveChatRowSummary(
     return {
       kind: "activity",
       text: resolve(
-        msg("{count, plural, one {Used {count} tool} other {Used {count} tools}}", {
-          count: counts.otherTools,
-        }),
+        msg`${plural(
+          { count: counts.otherTools },
+          {
+            one: part`Used ${{ count: counts.otherTools }} tool`,
+            other: part`Used ${{ count: counts.otherTools }} tools`,
+          },
+        )}`,
       ),
     };
   }
@@ -62,9 +78,13 @@ export function resolveChatRowSummary(
     return {
       kind: "messages",
       text: resolve(
-        msg("{count, plural, one {{count} message} other {{count} messages}}", {
-          count: counts.messages,
-        }),
+        msg`${plural(
+          { count: counts.messages },
+          {
+            one: part`${{ count: counts.messages }} message`,
+            other: part`${{ count: counts.messages }} messages`,
+          },
+        )}`,
       ),
     };
   }

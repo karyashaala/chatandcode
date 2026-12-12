@@ -6,8 +6,9 @@ export const es: Messages = {
     defaultDescription:
       "ChatAndCode. El panel de control de código abierto para agentes de programación.",
     socialImageAlt:
-      "ChatAndCode: el panel de control de código abierto para agentes de programación, con Claude Code, Codex, OpenCode, Grok Build y Antigravity.",
+      "ChatAndCode: el panel de control de código abierto para agentes de programación, con Claude Code, Codex, OpenCode, Grok Build, Muse Code y Antigravity.",
     homeLabel: "Inicio de ChatAndCode",
+    docs: "Docs",
     download: "Descargar",
     starsLabel: "Dale una estrella a ChatAndCode en GitHub, {stars} estrellas",
     githubStars: "{stars} estrellas en GitHub",
@@ -24,7 +25,7 @@ export const es: Messages = {
     description: "ChatAndCode. El panel de control de código abierto para agentes de programación.",
     heroTitle: ["El panel de control", "de código abierto", "para agentes de código."],
     heroSub:
-      "Orquesta Claude Code, Codex, Antigravity, OpenCode, Grok Build desde un solo lugar. Usa tu propia suscripción. Haz un fork del proyecto entero.",
+      "Orquesta Claude Code, Codex, Antigravity, OpenCode, Grok Build y Muse Code desde un solo lugar. Usa tu propia suscripción. Haz un fork del proyecto entero.",
     downloadForMac: "Descargar para macOS",
     downloadForWindows: "Descargar para Windows",
     downloadForLinux: "Descargar para Linux",
@@ -40,7 +41,7 @@ export const es: Messages = {
     readPost: "Leer la publicación de {handle} en X",
     harnessTitle: "Trae tu propia suscripción",
     harnessBody:
-      "ChatAndCode no revende tokens. Conecta Claude Code, Codex, Antigravity, OpenCode o Grok Build con las credenciales que ya tienes. Nosotros los orquestamos, tú conservas tu plan.",
+      "ChatAndCode no revende tokens. Conecta Claude Code, Codex, Antigravity, OpenCode, Grok Build o Muse Code con las credenciales que ya tienes. Nosotros los orquestamos, tú conservas tu plan.",
     googleSignIn: "Inicio de sesión con Google",
     harnessPoints: [
       "Sin venta de claves. Sin límites de cuota.",

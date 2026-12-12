@@ -877,13 +877,13 @@
     "ticket": "RF03"
   },
   {
-    "path": "{apps/server/src/checkpointing/CheckpointDiffQuery.test.ts,apps/server/src/checkpointing/Utils.ts,apps/server/src/orchestration-v2/CheckpointService.ts,apps/server/src/orchestration-v2/ProjectionStore.test.ts,apps/server/src/orchestration-v2/runtimeLayer.test.ts,apps/server/src/vcs/GitVcsDriver.test.ts,apps/server/src/vcs/GitVcsDriver.ts,apps/server/src/vcs/GitVcsDriverCore.ts}",
+    "path": "{apps/server/src/checkpointing/CheckpointDiffQuery.test.ts,apps/server/src/checkpointing/Utils.ts,apps/server/src/orchestration-v2/CheckpointService.ts,apps/server/src/orchestration-v2/ProjectionStore.test.ts,apps/server/src/orchestration-v2/runtimeLayer.test.ts,apps/server/src/vcs/GitVcsDriver.test.ts,apps/server/src/vcs/GitVcsDriver.ts,apps/server/src/vcs/GitVcsDriverCore.ts,apps/server/src/vcs/VcsDriver.ts}",
     "pattern": "refs/(?:t\u0033|t\u0033code)/[^\"\\s`]+",
     "reason": "Checkpoint ref namespace remains unchanged until RF13 (RF03).",
     "ticket": "RF03"
   },
   {
-    "path": "{apps/server/src/cloud/CloudLink.ts,apps/server/src/scheduledTasks/RelayDeliveryProof.ts,apps/server/src/scheduledTasks/webhookRoute.test.ts,apps/server/src/scheduledTasks/webhookRoute.ts}",
+    "path": "{apps/server/src/cloud/CloudLink.ts,apps/server/src/scheduledTasks/RelayDeliveryProof.ts,apps/server/src/scheduledTasks/webhookRoute.test.ts,apps/server/src/scheduledTasks/webhookRoute.ts,apps/server/src/cloud/HostEnrollment.ts,apps/server/src/cloud/HostEnrollment.test.ts}",
     "pattern": "t\u0033-env:|x-t\u0033-relay-[a-z-]+",
     "reason": "Signed relay JWT audience and delivery-header contract must match deployed relay (RF03).",
     "ticket": "RF03"
@@ -1369,13 +1369,13 @@
     "ticket": "RF03"
   },
   {
-    "path": "{apps/mobile/src/lib/mobileTheme.ts,apps/mobile/src/lib/mobileTheme.test-support.ts,apps/mobile/src/components/ui/segmentedControlColors.ts,apps/mobile/src/features/showcase/showcaseCaptureModel.test.ts,apps/mobile/src/lib/composerChipPresentation.test.ts,apps/web/src/components/clerk/T\u0033ConnectAccountPages.tsx,apps/web/src/components/cloud/ConnectOnboardingDialog.tsx,apps/web/src/components/settings/SavedEnvironmentRows.tsx}",
+    "path": "{apps/mobile/src/lib/mobileTheme.ts,apps/mobile/src/lib/mobileTheme.test-support.ts,apps/mobile/src/components/ui/segmentedControlColors.ts,apps/mobile/src/features/showcase/showcaseCaptureModel.test.ts,apps/mobile/src/lib/composerChipPresentation.test.ts,apps/web/src/components/clerk/T\u0033ConnectAccountPages.tsx,apps/web/src/components/cloud/ConnectOnboardingDialog.tsx,apps/web/src/components/settings/SavedEnvironmentRows.tsx,packages/shared/src/mobileTheme.ts}",
     "pattern": "t\u0033-chat(?:-(?:light|dark))?(?![A-Za-z0-9_-])|T\u0033_CHAT_THEME[A-Z_]*|\"t\u0033-code\"",
     "reason": "Persisted theme IDs, the T\u0033 Chat palette symbol and the T\u0033 Chat account page id name an existing palette or another product, as in themePalettes.ts (RF03); the 2026-10-30 merge brought them into these files.",
     "ticket": "RF03"
   },
   {
-    "path": "{apps/web/src/components/chat/TimelineToolActivityIcon.tsx,apps/web/src/components/chat/TimelineWorkEntryRow.logic.ts}",
+    "path": "{apps/web/src/components/chat/TimelineToolActivityIcon.tsx,apps/web/src/components/chat/TimelineWorkEntryRow.logic.ts,packages/client-runtime/src/work-log/threadFeed.ts}",
     "pattern": "\"t\u0033-code\"",
     "reason": "MCP icon contract token shared with packages/shared/src/t\u0033McpToolPresentation.ts, retained until RF13 (RF03); these files arrived in the 2026-10-30 merge.",
     "ticket": "RF03"
@@ -1494,7 +1494,7 @@
     "ticket": "upstream-merge-2026-12-01"
   },
   {
-    "path": "{apps/server/src/checkpointing/CheckpointStore.test.ts,apps/server/src/orchestration-v2/CheckpointRollbackService.test.ts,apps/server/src/orchestration-v2/RunFinalizationService.test.ts,apps/web/src/session-logic.test.ts,packages/client-runtime/src/state/threadRepositories.test.ts}",
+    "path": "{apps/server/src/checkpointing/CheckpointStore.test.ts,apps/server/src/orchestration-v2/CheckpointRollbackService.test.ts,apps/server/src/orchestration-v2/RunFinalizationService.test.ts,apps/web/src/session-logic.test.ts,packages/client-runtime/src/state/threadRepositories.test.ts,apps/server/src/ws.test.ts,packages/client-runtime/src/state/wireEfficiency.test.ts}",
     "pattern": "refs/t\u0033/[^\"\\s`]+",
     "reason": "Checkpoint ref fixtures match the production prefix refs/t\u0033/ in CheckpointService.ts.",
     "ticket": "upstream-merge-2026-12-01"
@@ -1524,7 +1524,7 @@
     "ticket": "upstream-merge-2026-12-01"
   },
   {
-    "path": "{apps/server/integration/TransferBudgetV2Fixture.integration.ts,apps/server/src/feedback/scrubFeedback.test.ts,apps/server/src/provider/Drivers/AntigravitySkills.test.ts}",
+    "path": "{apps/server/integration/TransferBudgetV2Fixture.integration.ts,apps/server/src/feedback/scrubFeedback.test.ts,apps/server/src/provider/Drivers/AntigravitySkills.test.ts,apps/server/src/orchestration-v2/Adapters/AntigravityAdapterV2.test.ts,apps/web/src/components/settings/mcpServerForm.logic.test.ts}",
     "pattern": "\"t\u0033\"",
     "reason": "Arbitrary fixture values (a repository owner, a two-letter username, a profile folder), not the CLI executable.",
     "ticket": "upstream-merge-2026-12-01"
@@ -1594,5 +1594,25 @@
     "pattern": "t\u0033code-(?:nightly-)?bin|pingdotgg/t\u0033code",
     "reason": "The test runs the AUR scripts on the copied packaging/aur folder, which keeps upstream's package names and release URLs (RB14).",
     "ticket": "upstream-merge-2026-12-01"
+  },
+  {
+    "path": "packages/shared/src/otelEnvironment.ts",
+    "pattern": "\\.t\u0033\\.export",
+    "reason": "Spreads a local variable named for the upstream product, not a dot-directory."
+  },
+  {
+    "path": "scripts/mobile-native-client.ts",
+    "pattern": "com\\.t\u0033tools\\.nitrotrial(?:\\.dev)?",
+    "reason": "Upstream's Nitro UI trial client ids; ChatAndCode leaves apps/mobile-nitro out but keeps this script in step with upstream."
+  },
+  {
+    "path": "apps/server/src/mcpApps/McpSignIn.ts",
+    "pattern": "\"t\u0033\"",
+    "reason": "In-memory sign-in owner, named like the provider credential owner it mirrors."
+  },
+  {
+    "path": "{apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts,apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx}",
+    "pattern": "\"t\u0033\"",
+    "reason": "Local discriminator for the environment's own data directory; not shown to users."
   }
 ]

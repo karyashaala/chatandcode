@@ -28,6 +28,11 @@ import {
   runCloudCommand,
   waitForReachability,
 } from "./connect.ts";
+import {
+  connectRequestCommand,
+  hostRequestFlags,
+  requestHostEnrollment,
+} from "./connectRequest.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
 
@@ -483,14 +488,14 @@ export const upCommand = Command.make("up", {
     "Set up remote access and the ChatAndCode background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
-    { command: "t3 up", description: "Choose remote access." },
+    { command: "chatandcode up", description: "Choose remote access." },
     {
-      command: "t3 up --connect",
+      command: "chatandcode up --connect",
       description: "Turn on ChatAndCode Connect. Keep other settings.",
     },
-    { command: "t3 up --lan", description: "Allow LAN access with pairing codes." },
-    { command: "t3 up --no-lan", description: "Stop LAN access." },
-    { command: "t3 up --yes", description: "Take the defaults with no questions." },
+    { command: "chatandcode up --lan", description: "Allow LAN access with pairing codes." },
+    { command: "chatandcode up --no-lan", description: "Stop LAN access." },
+    { command: "chatandcode up --yes", description: "Take the defaults with no questions." },
     { command: "chatandcode status --json", description: "Read the settings from a script." },
   ]),
   Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
@@ -499,18 +504,50 @@ export const upCommand = Command.make("up", {
 export const connectCommand = Command.make("connect", {
   ...projectLocationFlags,
   headless: headlessFlag,
+  ...hostRequestFlags,
 }).pipe(
   Command.withDescription(
-    "Set up ChatAndCode Connect for this machine. Same as `chatandcode up --connect`.",
+    "Set up ChatAndCode Connect for this machine. Same as `chatandcode up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
   ),
+  Command.withExamples([
+    {
+      command: "chatandcode connect",
+      description: "Sign in here and turn on ChatAndCode Connect.",
+    },
+    {
+      command: "chatandcode connect --for you@example.com --json",
+      description: "Ask to join that account. Approve from a signed-in device, even hours later.",
+    },
+    { command: "chatandcode connect request status", description: "Check that request." },
+  ]),
   Command.withHandler((flags) =>
     runCloudCommand(
       flags,
-      setUp({ ...flags, connect: Option.some(true), lan: Option.none(), yes: false }),
+      Effect.gen(function* () {
+        if (Option.isSome(flags.for)) {
+          return yield* requestHostEnrollment({
+            baseDir: flags.baseDir,
+            address: flags.for.value,
+            json: flags.json,
+          });
+        }
+        if (flags.json) {
+          return yield* new CliError.UserError({
+            cause: "connect",
+            userMessage: "--json needs --for.",
+          });
+        }
+        return yield* setUp({
+          ...flags,
+          connect: Option.some(true),
+          lan: Option.none(),
+          yes: false,
+        });
+      }),
       { quietLogs: true },
     ),
   ),
-  Command.withSubcommands(connectSubcommands),
+  Command.withSubcommands([...connectSubcommands, connectRequestCommand]),
 );
 
 /** `chatandcode status --json`, for scripts and agents. */

@@ -90,7 +90,7 @@ export function NewChatDraftScreen() {
 
   if (chatsProject !== null && isChatsDraft) return <NewTaskDraftScreen />;
   return (
-    <ThreadScreenFallback header={<AppBar title={gt("New chat")} onBack={goBack} />}>
+    <ThreadScreenFallback header={<AppBar title={gt`New chat`} onBack={goBack} />}>
       <View className="flex-1 items-center justify-center gap-3 bg-screen px-8">
         {environmentId === null ? (
           <Text className="text-center text-foreground-muted">

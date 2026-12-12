@@ -10,7 +10,7 @@ export function MobileAppSettingsRow() {
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}
-      description={gt("App Store, Google Play, and mobile beta releases are coming.")}
+      description={gt`App Store, Google Play, and mobile beta releases are coming.`}
     />
   );
 }

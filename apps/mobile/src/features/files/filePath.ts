@@ -1,6 +1,10 @@
 import type { FilesystemEntryMetadata } from "@cctools/contracts";
 import { filePreviewDelimiter } from "@cctools/shared/delimitedPreview";
-import { joinPath, resolvePathLinkTarget } from "@cctools/shared/fileLinks";
+import {
+  joinPath,
+  resolveMarkdownLinkPath,
+  resolvePathLinkTarget,
+} from "@cctools/shared/fileLinks";
 import {
   isWorkspaceAudioPreviewPath,
   isWorkspaceVideoPreviewPath,
@@ -75,7 +79,7 @@ export function resolveMarkdownFileLinkPath(
   if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
     return resolveFileLinkPath(workspaceRoot, targetPath);
   }
-  return resolveWorkspaceFilePath(markdownDirectory, targetPath);
+  return resolveMarkdownLinkPath(targetPath, markdownDirectory);
 }
 
 export function resolveWorkspaceRelativeFilePath(

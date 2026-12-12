@@ -15,6 +15,8 @@ const decodeSummary = Schema.decodeEffect(Schema.fromJsonString(Summary));
 export class CacheError extends Schema.TaggedError<CacheError>()("CacheError", {
   status: Schema.Number,
   reason: Schema.String,
+  // Which protocol step failed; telemetry only, never sent to clients.
+  stage: Schema.optional(Schema.String),
 }) {}
 
 export class Bindings extends Context.Service<
@@ -61,18 +63,19 @@ const make = Effect.gen(function* () {
   } = yield* Effect.promise(() => import("./protocol.ts"));
 
   // The upstream adapter owns the experimental wire format and atomic D1 publication.
-  const protocol = <A>(run: (signal: AbortSignal) => Promise<A>) =>
+  const protocol = <A>(stage: string, run: (signal: AbortSignal) => Promise<A>) =>
     Effect.tryPromise({
       try: run,
       catch: (cause) =>
         new CacheError({
           status: cause instanceof HttpError ? cause.status : 503,
           reason: cause instanceof HttpError ? cause.code : "unavailable",
+          stage,
         }),
     });
 
   const checkLimit = Effect.fn("TaskCache.checkLimit")(function* (operation: string) {
-    const allowed = yield* protocol(() =>
+    const allowed = yield* protocol("rate_limit", () =>
       (operation === "store" ? bindings.storeLimit : bindings.readLimit).limit({
         key: `chatandcode:${operation.startsWith("blob/") ? "blob" : operation}`,
       }),
@@ -141,14 +144,20 @@ const make = Effect.gen(function* () {
                 ),
               );
               if (!writing && operation !== "telemetry") yield* checkLimit(operation);
-              const scope = yield* protocol(() => getScope(bindings.INDEX, "chatandcode", stats));
+              const scope = yield* protocol("scope", () =>
+                getScope(bindings.INDEX, "chatandcode", stats),
+              );
               if (operation === "telemetry") {
                 let identity = developer ?? undefined;
                 if (identity === undefined) {
-                  identity = yield* protocol(() => authorizeTelemetry(request, scope, keys));
+                  identity = yield* protocol("telemetry_auth", () =>
+                    authorizeTelemetry(request, scope, keys),
+                  );
                 }
                 yield* checkLimit(operation);
-                const bytes = yield* protocol(() => readBody(request.body, 256 * 1024, deadline));
+                const bytes = yield* protocol("body", () =>
+                  readBody(request.body, 256 * 1024, deadline),
+                );
                 const summary = yield* decodeSummary(new TextDecoder().decode(bytes)).pipe(
                   Effect.mapError(() => new CacheError({ status: 400, reason: "invalid_summary" })),
                 );
@@ -180,19 +189,19 @@ const make = Effect.gen(function* () {
                 const now = yield* Clock.currentTimeMillis;
                 const identity =
                   developer === undefined
-                    ? yield* protocol(() => authorizeCacheWrite(request, scope, keys))
+                    ? yield* protocol("write_auth", () => authorizeCacheWrite(request, scope, keys))
                     : {
                         exp: Math.floor(now / 1000) + 900,
                         repository_id: scope.repository_id,
                         workflow_ref: `developer/${developer}`,
                       };
                 yield* checkLimit(operation);
-                return yield* protocol(() =>
+                return yield* protocol("store", () =>
                   store(request, bindings, context, scope, identity, defaults, deadline, stats),
                 );
               }
               if (operation === "fetch") {
-                const result = yield* protocol(() =>
+                const result = yield* protocol("fetch", () =>
                   fetchMetadata(
                     request,
                     bindings,
@@ -205,12 +214,14 @@ const make = Effect.gen(function* () {
                 );
                 return result.response;
               }
-              const selected = yield* protocol(() =>
+              const selected = yield* protocol("blob_select", () =>
                 selectBlob(bindings.INDEX, "chatandcode", route[2]!, stats),
               );
               if (!selected) return yield* new CacheError({ status: 404, reason: "blob_missing" });
               stats.r2_operations++;
-              const object = yield* protocol(() => bindings.ARTIFACTS.get(selected.blob_object));
+              const object = yield* protocol("blob_get", () =>
+                bindings.ARTIFACTS.get(selected.blob_object),
+              );
               if (!object) return yield* new CacheError({ status: 404, reason: "blob_missing" });
               if (object.size !== selected.blob_size)
                 return yield* new CacheError({ status: 503, reason: "blob_size" });
@@ -228,7 +239,9 @@ const make = Effect.gen(function* () {
           Effect.timeout(writing ? "2 minutes" : "15 seconds"),
           Effect.catchTags({
             AdmissionRejected: () =>
-              Effect.fail(new CacheError({ status: 503, reason: "concurrency_limit" })),
+              Effect.fail(
+                new CacheError({ status: 503, reason: "concurrency_limit", stage: "admission" }),
+              ),
             TimeoutError: () => Effect.fail(new CacheError({ status: 503, reason: "deadline" })),
           }),
         );
@@ -236,6 +249,11 @@ const make = Effect.gen(function* () {
     Effect.catchTags({
       // The enclosing operation owns the span for this inline handler.
       CacheError: Effect.fnUntraced(function* (error) {
+        yield* Effect.annotateCurrentSpan({
+          "cache.status": error.status,
+          "cache.error": error.reason,
+          ...(error.stage ? { "cache.error_stage": error.stage } : {}),
+        });
         if (error.status >= 500)
           yield* Effect.logWarning("Cache request failed", { reason: error.reason });
         return errorResponse(new HttpError(error.status, error.reason));
@@ -243,7 +261,7 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  return Cache.of({ handle, cleanup: protocol(() => cleanup(bindings)) });
+  return Cache.of({ handle, cleanup: protocol("cleanup", () => cleanup(bindings)) });
 });
 
 export const layer = Layer.effect(Cache, make);

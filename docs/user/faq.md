@@ -23,7 +23,7 @@ Nothing. You pay your own model/agent providers. ChatAndCode Connect is free for
 
 ## Can I fork or redistribute ChatAndCode?
 
-Yes, for the source code. The [MIT License](../../LICENSE) covers source code only—not ChatAndCode's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](../../TRADEMARK.md).
+Yes, for the source code. The [MIT License](https://github.com/karyashaala/chatandcode/blob/main/LICENSE) covers source code only—not ChatAndCode's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/karyashaala/chatandcode/blob/main/TRADEMARK.md).
 
 ## Can I connect more than 3 machines with ChatAndCode Connect?
 

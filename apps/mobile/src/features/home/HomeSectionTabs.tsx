@@ -71,7 +71,7 @@ function SectionTab(props: {
       </View>
       {!selected && props.summary.needsAttention ? (
         <View
-          accessibilityLabel={gt("{label} needs attention", { label: props.label })}
+          accessibilityLabel={gt`${{ label: props.label }} needs attention`}
           className={cn("size-2 rounded-full", ATTENTION_DOT_CLASS[props.section])}
         />
       ) : null}
@@ -90,14 +90,14 @@ export function HomeSectionTabs(props: {
   return (
     <View accessibilityRole="tablist" className="shrink-0 flex-row items-center gap-4">
       <SectionTab
-        label={gt("Chat", { $context: "list of chats" })}
+        label={gt({ context: "list of chats" })`Chat`}
         section="chat"
         selectedSection={props.section}
         summary={props.chat}
         onSelect={props.onSelect}
       />
       <SectionTab
-        label={gt("Code", { $context: "list of coding threads" })}
+        label={gt({ context: "list of coding threads" })`Code`}
         section="code"
         selectedSection={props.section}
         summary={props.code}

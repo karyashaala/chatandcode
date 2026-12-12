@@ -5,8 +5,9 @@ export const ru: Messages = {
     defaultTitle: "ChatAndCode",
     defaultDescription: "ChatAndCode. Открытый пульт управления ИИ-агентами для программирования.",
     socialImageAlt:
-      "ChatAndCode: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, OpenCode, Grok Build и Antigravity.",
+      "ChatAndCode: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, OpenCode, Grok Build, Muse Code и Antigravity.",
     homeLabel: "Главная страница ChatAndCode",
+    docs: "Документация",
     download: "Скачать",
     starsLabel: "Поставить звезду ChatAndCode на GitHub, звёзд: {stars}",
     githubStars: "{stars} звёзд на GitHub",
@@ -23,7 +24,7 @@ export const ru: Messages = {
     description: "ChatAndCode. Открытый пульт управления ИИ-агентами для программирования.",
     heroTitle: ["Открытый пульт", "управления", "ИИ-агентами для кода."],
     heroSub:
-      "Управляйте Claude Code, Codex, Antigravity, OpenCode и Grok Build из одного окна. Пользуйтесь своей подпиской. Форкайте всё целиком.",
+      "Управляйте Claude Code, Codex, Antigravity, OpenCode, Grok Build и Muse Code из одного окна. Пользуйтесь своей подпиской. Форкайте всё целиком.",
     downloadForMac: "Скачать для macOS",
     downloadForWindows: "Скачать для Windows",
     downloadForLinux: "Скачать для Linux",
@@ -38,7 +39,7 @@ export const ru: Messages = {
     readPost: "Читать пост {handle} в X",
     harnessTitle: "Со своей подпиской",
     harnessBody:
-      "ChatAndCode не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode или Grok Build с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
+      "ChatAndCode не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode, Grok Build или Muse Code с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
     googleSignIn: "Вход через Google",
     harnessPoints: [
       "Никакой перепродажи ключей. Никаких лимитов.",

@@ -82,8 +82,8 @@ export const ChatModeControl = memo(function ChatModeControl(props: {
   const [open, setOpen] = useComposerMenuState(props.hidden);
   const modeLabel =
     props.chatSubMode === "work"
-      ? gt("Work", { $context: "chat mode, all tools" })
-      : gt("Chat", { $context: "chat mode, search only" });
+      ? gt({ context: "chat mode, all tools" })`Work`
+      : gt({ context: "chat mode, search only" })`Chat`;
   if (props.onChatSubModeChange === undefined) {
     return (
       <span
@@ -102,7 +102,7 @@ export const ChatModeControl = memo(function ChatModeControl(props: {
         render={
           <ComposerControl
             size={props.size}
-            aria-label={gt("Mode: {mode}", { mode: modeLabel })}
+            aria-label={gt`Mode: ${{ mode: modeLabel }}`}
             className={cn(
               "shrink-0 font-medium",
               props.chatSubMode === "work"

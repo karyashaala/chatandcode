@@ -1,13 +1,9 @@
-import {
-  presentThreadShell,
-  type EnvironmentThreadShell,
-} from "@cctools/client-runtime/state/shell";
-import type { LocalThreadMessage } from "../lib/threadActivity";
-import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@cctools/contracts";
+import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
+import type { LocalThreadMessage } from "@cctools/client-runtime/work-log/thread-feed";
 import { threadKey } from "@cctools/client-runtime/state/entities";
 import { asLaunchingThread } from "@cctools/client-runtime/state/thread-inbox";
+import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@cctools/client-runtime/state/thread-outbox";
 import { Atom } from "effect/reactivity";
-import * as DateTime from "effect/DateTime";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
@@ -170,51 +166,12 @@ export function pendingThreadCreationShell(
   message: QueuedThreadMessage,
   resolve: MessageResolver = m,
 ): EnvironmentThreadShell | null {
-  const creation = message.creation;
-  if (!creation || !message.modelSelection) {
+  const { creation, modelSelection } = message;
+  if (!creation || !modelSelection) {
     return null;
   }
-  const timestamp = DateTime.makeUnsafe(message.createdAt);
-  return presentThreadShell(message.environmentId, {
-    chatSubMode: creation.chatSubMode ?? "chat",
-    activityCounts: { commands: 0, fileChanges: 0, searches: 0, otherTools: 0, messages: 0 },
-    id: message.threadId,
-    projectId: creation.projectId,
-    title: deriveUnsentThreadTitle(message, resolve),
-    providerInstanceId: message.modelSelection.instanceId,
-    modelSelection: message.modelSelection,
-    runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
-    interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
-    branch: creation.branch,
-    pullRequests: [],
-    worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
-    linkedPullRequest: null,
-    branchPullRequest: null,
-    lineage: { rootThreadId: message.threadId, parentThreadId: null, relationshipToParent: null },
-    forkedFrom: null,
-    createdBy: "user",
-    creationSource: "mobile",
-    activeProviderThreadId: null,
-    latestRunId: null,
-    activeRunId: null,
-    status: "preparing",
-    pendingRuntimeRequest: null,
-    latestVisibleMessage: null,
-    latestUserMessageAt: timestamp,
-    hasActionableProposedPlan: false,
-    itemCount: 0,
-    visibleItemCount: 0,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    archivedAt: null,
-    settledOverride: null,
-    settledAt: null,
-    unsettledAt: null,
-    snoozedUntil: null,
-    snoozedAt: null,
-    pinnedAt: null,
-    pinOrderKey: null,
-    activeOrderKey: null,
-    deletedAt: null,
-  });
+  return sharedPendingThreadCreationShell(
+    { ...message, modelSelection, creation },
+    deriveUnsentThreadTitle(message, resolve),
+  );
 }

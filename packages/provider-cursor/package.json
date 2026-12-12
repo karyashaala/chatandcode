@@ -56,9 +56,9 @@
     "@cctools/contracts": "workspace:*",
     "@cctools/provider-core": "workspace:*",
     "@cctools/shared": "workspace:*",
-    "@cursor/sdk": "1.5.3",
+    "@cursor/sdk": "1.5.5",
     "effect": "catalog:",
-    "jsonc-parser": "3.3.1",
+    "jsonc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {

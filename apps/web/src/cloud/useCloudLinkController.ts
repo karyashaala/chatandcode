@@ -84,9 +84,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       traceId,
       cause,
     });
-    setOperationError(
-      traceId ? m(msg("{message} Trace ID: {traceId}", { message, traceId })) : message,
-    );
+    setOperationError(traceId ? m(msg`${{ message }} Trace ID: ${{ traceId }}`) : message);
     toastManager.add(
       stackedThreadToast({
         type: "error",

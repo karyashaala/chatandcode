@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://chatcode.ca/sitemap.xml
+Sitemap: https://chatcode.ca/docs/sitemap.xml
