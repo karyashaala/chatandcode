@@ -19,6 +19,19 @@ describe("mcpToolPresentation", () => {
     });
   });
 
+  it("presents browser tab calls from any provider as browser use", () => {
+    for (const [serverName, toolName] of [
+      ["chrome-devtools", "navigate_page"],
+      ["chrome_devtools", "navigate_page"],
+      [undefined, "mcp__chrome-devtools__navigate_page"],
+    ] as const) {
+      expect(mcpToolPresentation({ serverName, toolName })).toMatchObject({
+        title: "navigate page",
+        toolSurface: "browser",
+      });
+    }
+  });
+
   it("presents Cua Driver calls from any provider as computer use in the app they drive", () => {
     const threadId = ThreadId.make("thread-mcp-cua");
     clearCuaToolContext(threadId);

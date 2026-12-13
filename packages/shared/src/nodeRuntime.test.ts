@@ -54,6 +54,34 @@ describe("Node runtime selection", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("runs Node children as the Plugin helper inside a macOS app bundle", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const contents = path.join(
+        yield* fs.makeTempDirectoryScoped(),
+        "ChatAndCode.app",
+        "Contents",
+      );
+      const main = path.join(contents, "MacOS", "ChatAndCode");
+      const helperName = "ChatAndCode Helper (Plugin)";
+      const helper = path.join(contents, "Frameworks", `${helperName}.app`, "Contents", "MacOS");
+      yield* fs.makeDirectory(path.dirname(main), { recursive: true });
+      yield* fs.writeFileString(main, "");
+      const resolve = (platform: NodeJS.Platform) =>
+        resolveNodeExecutable("Browser tab access", { PATH: "" }).pipe(
+          Effect.provideService(HostProcess.ExecutablePath, main),
+          Effect.provideService(HostProcess.IsExecutable, false),
+          Effect.provideService(HostProcess.Platform, platform),
+        );
+      expect(yield* resolve("darwin")).toBe(main);
+      yield* fs.makeDirectory(helper, { recursive: true });
+      yield* fs.writeFileString(path.join(helper, helperName), "");
+      expect(yield* resolve("darwin")).toBe(path.join(helper, helperName));
+      expect(yield* resolve("linux")).toBe(main);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("uses installed Node instead of the standalone ChatAndCode executable", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;

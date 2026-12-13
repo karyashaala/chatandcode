@@ -53,12 +53,40 @@ export const selfInvocationArgs = (
 ): ReadonlyArray<string> =>
   invocation.entrypoint === undefined ? args : [invocation.entrypoint, ...args];
 
+/**
+ * A Node child that sets `process.title` on macOS checks in with LaunchServices as its bundle, and
+ * the main app binary is a Dock app, so each child bounced in the Dock. Electron's helper apps are
+ * `LSUIElement`, so children run as the Plugin helper when the app bundle has one.
+ */
+const macBackgroundRuntime = Effect.fn("nodeRuntime.macBackgroundRuntime")(function* (
+  executablePath: string,
+) {
+  if ((yield* HostProcess.Platform) !== "darwin") return executablePath;
+  const path = yield* Path.Path;
+  const macOSDirectory = path.dirname(executablePath);
+  const contentsDirectory = path.dirname(macOSDirectory);
+  if (path.basename(macOSDirectory) !== "MacOS" || path.basename(contentsDirectory) !== "Contents")
+    return executablePath;
+  const helperName = `${path.basename(executablePath)} Helper (Plugin)`;
+  const helperPath = path.join(
+    contentsDirectory,
+    "Frameworks",
+    `${helperName}.app`,
+    "Contents",
+    "MacOS",
+    helperName,
+  );
+  const fs = yield* FileSystem.FileSystem;
+  const exists = yield* fs.exists(helperPath).pipe(Effect.orElseSucceed(() => false));
+  return exists ? helperPath : executablePath;
+});
+
 export const resolveNodeExecutable = Effect.fn("nodeRuntime.resolveNodeExecutable")(function* (
   feature: typeof NodeRuntimeFeature.Type,
   environment?: NodeJS.ProcessEnv,
 ) {
   const executablePath = yield* HostProcess.ExecutablePath;
-  if (!(yield* HostProcess.IsExecutable)) return executablePath;
+  if (!(yield* HostProcess.IsExecutable)) return yield* macBackgroundRuntime(executablePath);
 
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

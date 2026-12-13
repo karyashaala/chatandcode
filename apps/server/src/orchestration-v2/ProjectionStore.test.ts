@@ -3769,6 +3769,82 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       }),
   );
 
+  it.effect("names the surface the active run drove until that run ends", () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const { threadId, run, now } = yield* seedActivityCounts("tool-surface");
+      const activeRun = {
+        ...run,
+        id: RunId.make("run:tool-surface:active"),
+        ordinal: 3,
+        status: "running" as const,
+        completedAt: null,
+      };
+      yield* store.apply({
+        id: EventId.make("event:tool-surface:active-run"),
+        type: "run.created",
+        threadId,
+        runId: activeRun.id,
+        occurredAt: now,
+        payload: activeRun,
+      });
+      const surfaces = Effect.gen(function* () {
+        const memoryShell = ProjectionStore.threadShellFromProjection(
+          yield* store.getThreadProjection(threadId),
+        );
+        const singleShell = yield* store.getThreadShell(threadId);
+        const listedShell = (yield* store.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        );
+        return [memoryShell, singleShell, listedShell].map((shell) => shell?.activeRunToolSurface);
+      });
+      const driveTool = (ordinal: number, toolSurface?: "browser" | "computer") =>
+        store.apply({
+          id: EventId.make(`event:tool-surface:item:${ordinal}`),
+          type: "turn-item.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            id: TurnItemId.make(`item:tool-surface:${ordinal}`),
+            threadId,
+            runId: activeRun.id,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal,
+            status: "completed",
+            title: null,
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+            type: "dynamic_tool",
+            toolName: "navigate_page",
+            input: {},
+            ...(toolSurface === undefined ? {} : { toolSurface }),
+          },
+        });
+
+      yield* driveTool(20);
+      assert.deepEqual(yield* surfaces, [null, null, null]);
+      yield* driveTool(21, "browser");
+      assert.deepEqual(yield* surfaces, ["browser", "browser", "browser"]);
+      yield* driveTool(22, "computer");
+      yield* driveTool(23, "browser");
+      assert.deepEqual(yield* surfaces, ["computer", "computer", "computer"]);
+      yield* store.apply({
+        id: EventId.make("event:tool-surface:active-run-completed"),
+        type: "run.updated",
+        threadId,
+        runId: activeRun.id,
+        occurredAt: now,
+        payload: { ...activeRun, status: "completed", completedAt: now },
+      });
+      assert.deepEqual(yield* surfaces, [null, null, null]);
+    }),
+  );
+
   it.effect("resets tool counts for a new run while preserving thread message counts", () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;

@@ -16,6 +16,7 @@ import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { useCloseAppModal } from "./sidebar/mainAppLocation";
 import { GlobalVoiceInputIndicator } from "./chat/GlobalVoiceInputIndicator";
+import { ComputerUseIndicator } from "./ComputerUseIndicator";
 import { Button } from "./ui/button";
 import { DialogBackdrop } from "./ui/dialog";
 import { closeOpenPopups } from "./ui/open-popups";
@@ -161,6 +162,8 @@ export function AppRouteModal({
             />
             {children}
             <GlobalVoiceInputIndicator />
+            {/* Under the modal's h-12 header, which narrow screens push down by the top inset. */}
+            <ComputerUseIndicator className="absolute top-14 max-sm:top-[calc(var(--app-modal-top-inset)+3.5rem)]" />
           </DialogPrimitive.Popup>
         </DialogPrimitive.Viewport>
       </DialogPrimitive.Portal>

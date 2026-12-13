@@ -49,8 +49,13 @@ const emptyShellSnapshot = {
 } as OrchestrationV2ShellSnapshot;
 
 describe("subagent shell events", () => {
-  const stored = (threadId: string, type: string, itemType = "command_execution") =>
-    ({ event: { threadId, type, payload: { type: itemType } } }) as ApplicationStoredEvent;
+  const stored = (
+    threadId: string,
+    type: string,
+    itemType = "command_execution",
+    item: Record<string, unknown> = {},
+  ) =>
+    ({ event: { threadId, type, payload: { type: itemType, ...item } } }) as ApplicationStoredEvent;
 
   it("keeps regular threads and subagent state changes while omitting subagent transcript updates", () => {
     const subagents = new Set(["child"]);
@@ -68,6 +73,12 @@ describe("subagent shell events", () => {
         ),
       ).toBe(true);
     }
+    expect(
+      shouldPublishShellApplicationEvent(
+        stored("child", "turn-item.updated", "dynamic_tool", { toolSurface: "browser" }),
+        subagents,
+      ),
+    ).toBe(true);
     expect(shouldPublishShellApplicationEvent(stored("child", "node.updated"), subagents)).toBe(
       false,
     );

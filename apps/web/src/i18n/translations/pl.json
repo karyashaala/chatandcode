@@ -7453,6 +7453,7 @@
   "271a3606de81e9f3": "Wiadomości z aplikacji wymagają uruchomionego wątku.",
   "94dd8557c6472b2a": "Nie udało się wysłać wiadomości aplikacji.",
   "30befc98db5c22b7": "Używa Twojego komputera",
+  "687c913d94647971": "Używa Twojej przeglądarki",
   "a3bf0c85c10be78d": "Czaty boczne nie mogą uruchamiać czatów bocznych.",
   "809d0e3585ae77f9": "Wątki subagentów nie mogą uruchamiać czatów bocznych.",
   "2bf8fbd744403f7e": "Czaty boczne nie są jeszcze gotowe. Spróbuj ponownie za chwilę.",
@@ -7668,6 +7669,19 @@
   "2f385da7651ca4b1": ["Uprawnienia: ", ["label"]],
   "f0d4573b2e03e2a7": "Uprawnienia",
   "6443f220f6574402": ["Podgląd ", ["path"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "one": [["count"], " wątek"],
+        "other": [["count"], " wątków"]
+      }
+    ]
+  ],
+  "acb2dde56f6e0bf1": "Ukryj",
   "32fc3d65c651252d": "Potwierdź działanie",
   "ba27d9c3929e12cb": "To działanie wymaga Twojego potwierdzenia.",
   "e74139c17fab1fa1": "Potwierdź",
@@ -14462,7 +14476,6 @@
     ]
   ],
   "c58ba8b3cb30b7ea": "Zaimportuj projekty i ich wątki",
-  "acb2dde56f6e0bf1": "Ukryj",
   "cd12ee95288b3b73": [
     [
       "count",

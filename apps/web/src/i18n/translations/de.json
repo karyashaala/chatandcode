@@ -6806,6 +6806,7 @@
   "271a3606de81e9f3": "Nachrichten von Apps brauchen einen gestarteten Thread.",
   "94dd8557c6472b2a": "Die Nachricht der App konnte nicht gesendet werden.",
   "30befc98db5c22b7": "Verwendet deinen Computer",
+  "687c913d94647971": "Verwendet deinen Browser",
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
@@ -7015,6 +7016,17 @@
   "2f385da7651ca4b1": ["Berechtigungen: ", ["label"]],
   "f0d4573b2e03e2a7": "Berechtigungen",
   "6443f220f6574402": ["Vorschau von ", ["path"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
+      }
+    ]
+  ],
+  "acb2dde56f6e0bf1": "Ausblenden",
   "32fc3d65c651252d": "Aktion bestätigen",
   "ba27d9c3929e12cb": "Diese Aktion erfordert deine Bestätigung.",
   "e74139c17fab1fa1": "Bestätigen",
@@ -13521,7 +13533,6 @@
     ]
   ],
   "c58ba8b3cb30b7ea": "Projekte mit ihren Threads importieren",
-  "acb2dde56f6e0bf1": "Ausblenden",
   "cd12ee95288b3b73": [
     [
       "count",

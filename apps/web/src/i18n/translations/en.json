@@ -6597,6 +6597,7 @@
   "271a3606de81e9f3": "Messages from apps need a started thread.",
   "94dd8557c6472b2a": "Could not send the app's message.",
   "30befc98db5c22b7": "Using your computer",
+  "687c913d94647971": "Using your browser",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
   "809d0e3585ae77f9": "Subagent threads cannot start side chats.",
   "2bf8fbd744403f7e": "Side chats are not ready yet. Try again in a moment.",
@@ -6806,6 +6807,17 @@
   "2f385da7651ca4b1": ["Permissions: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissions",
   "6443f220f6574402": ["Preview ", ["path"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "acb2dde56f6e0bf1": "Hide",
   "32fc3d65c651252d": "Confirm action",
   "ba27d9c3929e12cb": "This action requires your confirmation.",
   "e74139c17fab1fa1": "Confirm",
@@ -13165,7 +13177,6 @@
     ]
   ],
   "c58ba8b3cb30b7ea": "Import projects and their threads",
-  "acb2dde56f6e0bf1": "Hide",
   "cd12ee95288b3b73": [
     [
       "count",

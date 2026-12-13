@@ -6776,6 +6776,7 @@
   "271a3606de81e9f3": "Les messages des apps nécessitent un fil démarré.",
   "94dd8557c6472b2a": "Impossible d’envoyer le message de l’app.",
   "30befc98db5c22b7": "Utilise votre ordinateur",
+  "687c913d94647971": "Utilise votre navigateur",
   "a3bf0c85c10be78d": "Les discussions annexes ne peuvent pas lancer de discussions annexes.",
   "809d0e3585ae77f9": "Les fils de sous-agents ne peuvent pas lancer de discussions annexes.",
   "2bf8fbd744403f7e": "Les discussions annexes ne sont pas encore prêtes. Réessayez dans un instant.",
@@ -6985,6 +6986,17 @@
   "2f385da7651ca4b1": ["Autorisations : ", ["label"]],
   "f0d4573b2e03e2a7": "Autorisations",
   "6443f220f6574402": ["Aperçu de ", ["path"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "acb2dde56f6e0bf1": "Masquer",
   "32fc3d65c651252d": "Confirmer l’action",
   "ba27d9c3929e12cb": "Cette action nécessite votre confirmation.",
   "e74139c17fab1fa1": "Confirmer",
@@ -13454,7 +13466,6 @@
     ]
   ],
   "c58ba8b3cb30b7ea": "Importer les projets et leurs fils",
-  "acb2dde56f6e0bf1": "Masquer",
   "cd12ee95288b3b73": [
     [
       "count",

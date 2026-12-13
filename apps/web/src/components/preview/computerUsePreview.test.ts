@@ -1,7 +1,7 @@
-import type { OrchestrationV2TurnItem, RunId } from "@cctools/contracts";
+import type { OrchestrationV2TurnItem } from "@cctools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { isRunUsingComputer, selectLatestComputerUse } from "./computerUsePreview";
+import { selectLatestComputerUse } from "./computerUsePreview";
 
 const tool = (
   id: string,
@@ -43,24 +43,5 @@ describe("selectLatestComputerUse", () => {
 
   it("finds nothing in a thread without computer use", () => {
     expect(selectLatestComputerUse([tool("plain", "completed")])).toBeNull();
-  });
-});
-
-describe("isRunUsingComputer", () => {
-  const run = "run-1" as RunId;
-  it("is true only once the running run has made a computer use call", () => {
-    const earlier = tool("earlier", "completed", {
-      runId: "run-0" as RunId,
-      toolSurface: "computer",
-    });
-    const plain = tool("plain", "completed", { runId: run });
-    expect(isRunUsingComputer([earlier, plain], run)).toBe(false);
-    expect(
-      isRunUsingComputer(
-        [earlier, plain, tool("click", "completed", { runId: run, toolSurface: "computer" })],
-        run,
-      ),
-    ).toBe(true);
-    expect(isRunUsingComputer([earlier], null)).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { forkMigrationManifest, moveForkMigrationsToOwnLedger } from "./ForkMigr
 import Feedback from "./ForkMigrations/001_Feedback.ts";
 import PerfReports from "./ForkMigrations/002_PerfReports.ts";
 import ChatListMessageIndex from "./ForkMigrations/003_ChatListMessageIndex.ts";
+import TurnItemToolSurface from "./ForkMigrations/004_TurnItemToolSurface.ts";
 import { hasPendingMigrations, migrationManifest, runMigrations } from "./Migrations.ts";
 
 interface LedgerRow {
@@ -56,11 +57,15 @@ describe("fork migration ledger", () => {
         migrationManifest,
       );
       assert.deepStrictEqual(migrated.upstream.slice(0, 60), upstreamHistory);
-      assert.deepStrictEqual(migrated.fork, [
+      assert.deepStrictEqual(migrated.fork.slice(0, 3), [
         { migration_id: 1, name: "Feedback", created_at: "2026-10-10 00:00:61" },
         { migration_id: 2, name: "PerfReports", created_at: "2026-10-10 00:00:62" },
         { migration_id: 3, name: "ChatListMessageIndex", created_at: "2026-10-19 00:00:63" },
       ]);
+      assert.deepStrictEqual(
+        migrated.fork.map((row) => [row.migration_id, row.name] as const),
+        forkMigrationManifest,
+      );
       assert.deepStrictEqual(yield* sql`SELECT * FROM feedback`, feedback);
 
       assert.deepStrictEqual(yield* runMigrations(), []);
@@ -91,9 +96,52 @@ describe("fork migration ledger", () => {
       );
       // Startup migrates as the database owner only when something is pending.
       assert.isFalse(yield* hasPendingMigrations());
-      yield* sql`DELETE FROM chatandcode_migrations WHERE migration_id = 3`;
+      yield* sql`
+        DELETE FROM chatandcode_migrations
+        WHERE migration_id = (SELECT MAX(migration_id) FROM chatandcode_migrations)
+      `;
       assert.isTrue(yield* hasPendingMigrations());
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect(
+    "fills the tool surface of stored items and keeps it through later upstream migrations",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        // Upstream's latest when the column was added. An upstream migration that rebuilds the table
+        // runs after it on existing databases and drops the column; re-add it in a fork migration.
+        yield* runMigrations({ toMigrationInclusive: 133 });
+        const items = [
+          ["item:browser", "dynamic_tool", { type: "dynamic_tool", toolSurface: "browser" }],
+          ["item:plain", "dynamic_tool", { type: "dynamic_tool", toolName: "lookup" }],
+          ["item:message", "assistant_message", { type: "assistant_message", text: "toolSurface" }],
+        ] as const;
+        for (const [ordinal, [id, type, payload]] of items.entries()) {
+          yield* sql`
+          INSERT INTO orchestration_v2_projection_turn_items (
+            turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json
+          )
+          VALUES (
+            ${id}, 'thread:surface', 'run:surface', ${ordinal}, ${type}, 'completed',
+            '2026-12-12T00:00:00.000Z', ${JSON.stringify(payload)}
+          )
+        `;
+        }
+        yield* TurnItemToolSurface;
+        const surfaces = sql`
+        SELECT turn_item_id, tool_surface FROM orchestration_v2_projection_turn_items
+        ORDER BY ordinal
+      `;
+        const expected = [
+          { turn_item_id: "item:browser", tool_surface: "browser" },
+          { turn_item_id: "item:plain", tool_surface: null },
+          { turn_item_id: "item:message", tool_surface: null },
+        ];
+        assert.deepStrictEqual(yield* surfaces, expected);
+        yield* runMigrations({ toMigrationInclusive: migrationManifest.at(-1)![0] });
+        assert.deepStrictEqual(yield* surfaces, expected);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("leaves upstream's own migrations 61-63 in upstream's ledger", () =>

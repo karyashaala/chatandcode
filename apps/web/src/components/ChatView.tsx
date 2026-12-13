@@ -230,7 +230,7 @@ import {
   resolveChatCanvasModel,
   selectCanvasMeasurements,
 } from "./chat/canvasStore";
-import { isRunUsingComputer, selectLatestComputerUse } from "./preview/computerUsePreview";
+import { selectLatestComputerUse } from "./preview/computerUsePreview";
 import { usePreviewSession } from "./preview/usePreviewSession";
 
 import {
@@ -255,7 +255,7 @@ import { hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@cctools/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
-import { MonitorIcon } from "lucide-react";
+import { GlobeIcon, MonitorIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
@@ -3092,14 +3092,14 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
-  const usingComputer = isRunUsingComputer(serverProjection?.turnItems ?? [], activeRunningTurnId);
-  const computerUseBannerItems: ComposerBannerStackItem[] = usingComputer
+  const runSurface = activeThreadShell?.source.activeRunToolSurface ?? null;
+  const computerUseBannerItems: ComposerBannerStackItem[] = runSurface
     ? [
         {
           id: "computer-use",
           variant: "info",
-          icon: <MonitorIcon />,
-          title: gt`Using your computer`,
+          icon: runSurface === "computer" ? <MonitorIcon /> : <GlobeIcon />,
+          title: runSurface === "computer" ? gt`Using your computer` : gt`Using your browser`,
           actions: (
             <Button size="xs" variant="ghost" onClick={() => void onInterrupt()}>
               <T context="verb, stops the agent using the computer">Stop</T>

@@ -53,6 +53,11 @@ stops the capture until the agent's next action. If the host cannot capture
 its screen, for example because Screen Recording is off on a Mac, the card
 says why.
 
+While an agent uses your computer or your browser tabs, the composer says so
+beside **Stop**, and on the web and desktop a bubble at the top of the window
+names the thread from any screen. Choose it to open that thread. Swipe the
+bubble up to tuck it away; the arrow it leaves brings it back.
+
 ## Use your browser tabs
 
 **Agent browser tabs** lets agents work in the Chromium browser you already

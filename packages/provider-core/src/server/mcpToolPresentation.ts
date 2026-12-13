@@ -11,6 +11,7 @@ import {
   isCuaServerName,
   rememberCuaToolResult,
 } from "./cuaToolPresentation.ts";
+import { BROWSER_TABS_MCP_SERVER_NAME } from "./mcpSession.ts";
 
 export function normalizeMcpText(value: unknown, maxLength = 160): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -87,8 +88,11 @@ export function mcpToolPresentation(input: {
   const icon = logoUrl
     ? { _tag: "themed-logo" as const, logoUrl, ...(logoUrlDark ? { logoUrlDark } : {}) }
     : undefined;
+  // Browser tab calls drive the user's own browser and sign-ins, so they read as browser use.
+  const browserTabs = server.toLowerCase().replace(/_/gu, "-") === BROWSER_TABS_MCP_SERVER_NAME;
   return {
     ...(title ? { title } : {}),
+    ...(browserTabs ? { toolSurface: "browser" as const } : {}),
     ...(icon ? { toolIcon: icon } : {}),
     toolSource: {
       key: `mcp:${server.toLowerCase()}`,

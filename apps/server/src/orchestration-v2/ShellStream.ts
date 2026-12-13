@@ -586,12 +586,13 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
 
 /**
  * Transcript updates a subagent's shell row skips; a focused subagent receives them through its
- * thread subscription. `ShellChangeLog` applies the same rule to long-gap resumes.
+ * thread subscription. `ShellChangeLog` applies the same rule to long-gap resumes. Items that
+ * drive the browser or computer stay: the shell names that surface for the app-wide indicator.
  */
 export function isSubagentTranscriptEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
   switch (event.type) {
     case "turn-item.updated":
-      return !turnItemCanChangeUserWait(event.payload);
+      return !turnItemCanChangeUserWait(event.payload) && event.payload.toolSurface === undefined;
     case "node.updated":
     case "provider-turn.updated":
     case "message.updated":

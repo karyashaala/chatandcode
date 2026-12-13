@@ -6664,6 +6664,7 @@
   "271a3606de81e9f3": "Meddelanden från appar kräver en startad tråd.",
   "94dd8557c6472b2a": "Kunde inte skicka appens meddelande.",
   "30befc98db5c22b7": "Använder din dator",
+  "687c913d94647971": "Använder din webbläsare",
   "a3bf0c85c10be78d": "Sidochattar kan inte starta sidochattar.",
   "809d0e3585ae77f9": "Subagenttrådar kan inte starta sidochattar.",
   "2bf8fbd744403f7e": "Sidochattar är inte redo än. Försök igen om en stund.",
@@ -6873,6 +6874,17 @@
   "2f385da7651ca4b1": ["Behörigheter: ", ["label"]],
   "f0d4573b2e03e2a7": "Behörigheter",
   "6443f220f6574402": ["Förhandsvisa ", ["path"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
+      }
+    ]
+  ],
+  "acb2dde56f6e0bf1": "Dölj",
   "32fc3d65c651252d": "Bekräfta åtgärd",
   "ba27d9c3929e12cb": "Den här åtgärden kräver din bekräftelse.",
   "e74139c17fab1fa1": "Bekräfta",
@@ -13309,7 +13321,6 @@
     ]
   ],
   "c58ba8b3cb30b7ea": "Importera projekt och deras trådar",
-  "acb2dde56f6e0bf1": "Dölj",
   "cd12ee95288b3b73": [
     [
       "count",

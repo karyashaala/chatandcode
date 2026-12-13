@@ -6731,6 +6731,7 @@
   "271a3606de81e9f3": "Mensagens de apps precisam de uma thread iniciada.",
   "94dd8557c6472b2a": "Não foi possível enviar a mensagem do app.",
   "30befc98db5c22b7": "Usando seu computador",
+  "687c913d94647971": "Usando seu navegador",
   "a3bf0c85c10be78d": "Chats paralelos não podem iniciar chats paralelos.",
   "809d0e3585ae77f9": "Threads de subagentes não podem iniciar chats paralelos.",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
@@ -6940,6 +6941,17 @@
   "2f385da7651ca4b1": ["Permissões: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissões",
   "6443f220f6574402": ["Pré-visualizar ", ["path"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "acb2dde56f6e0bf1": "Ocultar",
   "32fc3d65c651252d": "Confirmar ação",
   "ba27d9c3929e12cb": "Esta ação exige sua confirmação.",
   "e74139c17fab1fa1": "Confirmar",
@@ -13412,7 +13424,6 @@
     ]
   ],
   "c58ba8b3cb30b7ea": "Importar projetos e suas threads",
-  "acb2dde56f6e0bf1": "Ocultar",
   "cd12ee95288b3b73": [
     [
       "count",

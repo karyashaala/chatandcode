@@ -1,5 +1,5 @@
 import type { ThreadStructureTurnItem } from "@cctools/client-runtime/state/shell";
-import type { RunId, ToolActivityNativeAppReference } from "@cctools/contracts";
+import type { ToolActivityNativeAppReference } from "@cctools/contracts";
 
 /** What the floating computer card shows until the live capture's first frame arrives. */
 export interface ComputerUsePreview {
@@ -29,18 +29,4 @@ export function selectLatestComputerUse(
     };
   }
   return null;
-}
-
-/** Whether the running run has used the computer, so the composer can say so beside Stop. */
-export function isRunUsingComputer(
-  turnItems: ReadonlyArray<ThreadStructureTurnItem>,
-  runningRunId: RunId | null,
-): boolean {
-  if (runningRunId === null) return false;
-  return turnItems.some(
-    (item) =>
-      item.runId === runningRunId &&
-      item.type === "dynamic_tool" &&
-      item.toolSurface === "computer",
-  );
 }
