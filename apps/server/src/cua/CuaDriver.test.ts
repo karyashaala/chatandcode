@@ -43,10 +43,9 @@ const mcp: CuaDriverMcpConfiguration = { command: "/driver", args: ["mcp"], envi
 const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
   const start = Promise.withResolvers<EmbeddedDriverConnection>();
   const stop = Promise.withResolvers<void>();
-  const monitor = Promise.withResolvers<never>();
   const started = Promise.withResolvers<void>();
   const stopped = Promise.withResolvers<void>();
-  const watching = Promise.withResolvers<AbortSignal>();
+  let stateFailure: Error | undefined;
   const destroyed = Promise.withResolvers<void>();
   const destroyFailure = new Error("destroy failed");
   let creates = 0;
@@ -71,9 +70,9 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
           stopped.resolve();
           return stop.promise;
         }
-        waitForExit(_generation: string, options?: { signal: AbortSignal }) {
-          watching.resolve(options!.signal);
-          return monitor.promise;
+        state() {
+          if (stateFailure) throw stateFailure;
+          return 2;
         }
         uniffiDestroy() {
           destroys++;
@@ -81,6 +80,7 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
           if (failFirstDestroy && destroys === 1) throw destroyFailure;
         }
       },
+      EmbeddedDriverHostState: { Stopped: 0 },
     }),
   );
   const connection: EmbeddedDriverConnection = {
@@ -97,10 +97,11 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
     destroyFailure,
     start,
     stop,
-    monitor,
+    failState: (cause: Error) => {
+      stateFailure = cause;
+    },
     started,
     stopped,
-    watching,
     destroyed,
     connection,
     counts: () => ({ creates, stops, destroys }),
@@ -142,11 +143,12 @@ describe("Cua Driver failure boundaries", () => {
             stop() {
               return Promise.resolve();
             }
-            waitForExit() {
-              return Promise.reject(cause);
+            state() {
+              return 0;
             }
             uniffiDestroy() {}
           },
+          EmbeddedDriverHostState: { Stopped: 0 },
         }),
       );
       const failure = yield* Effect.flip(factory);
@@ -176,7 +178,7 @@ describe("Cua Driver failure boundaries", () => {
       const host = yield* running.factory;
       running.start.resolve(running.connection);
       yield* host.start;
-      running.monitor.reject(cause);
+      running.failState(cause);
       const exitFailure = yield* Effect.flip(host.waitForExit);
       expect(exitFailure._tag).toBe("CuaDriverExitError");
       expect(exitFailure.message).toBe("Cua Driver exited unexpectedly.");
@@ -196,7 +198,6 @@ describe("standalone Cua Driver ownership", () => {
       f.start.resolve(f.connection);
       yield* host.start;
       f.stop.resolve();
-      f.monitor.reject(new Error("monitor cancelled"));
       const failure = yield* Effect.flip(host.stop);
       expect(failure).toBeInstanceOf(CuaDriver.CuaDriverStopError);
       expect(failure.message).toBe("Could not stop Cua Driver.");
@@ -235,21 +236,21 @@ describe("standalone Cua Driver ownership", () => {
     }),
   );
 
-  it.effect("aborts the monitor and retains ownership after the stop waiter is cancelled", () =>
+  it.effect("ends the exit monitor and retains ownership after the stop waiter is cancelled", () =>
     Effect.gen(function* () {
       const f = yield* standaloneFixture();
       const host = yield* f.factory;
       f.start.resolve(f.connection);
       expect(yield* host.start).toEqual({ ...mcp, socketPath: "/socket" });
-      const signal = yield* Effect.promise(() => f.watching.promise);
+      const watching = yield* host.waitForExit.pipe(Effect.forkChild({ startImmediately: true }));
       const stopping = yield* host.stop.pipe(Effect.forkChild({ startImmediately: true }));
       yield* Effect.promise(() => f.stopped.promise);
-      expect(signal.aborted).toBe(true);
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(watching);
       yield* Fiber.interrupt(stopping);
-      f.stop.resolve();
       expect(Exit.isFailure(yield* Effect.exit(f.factory))).toBe(true);
       expect(f.counts()).toEqual({ creates: 1, stops: 1, destroys: 0 });
-      f.monitor.reject(new Error("monitor cancelled"));
+      f.stop.resolve();
       yield* Effect.promise(() => f.destroyed.promise);
       yield* host.stop;
       expect(f.counts()).toEqual({ creates: 1, stops: 1, destroys: 1 });

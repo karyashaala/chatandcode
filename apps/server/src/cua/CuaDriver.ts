@@ -12,6 +12,7 @@ import type {
   EmbeddedCuaDriverHost,
   EmbeddedDriverConnection,
   EmbeddedDriverHostOptions,
+  EmbeddedDriverHostState,
 } from "@trycua/cua-driver/embedded";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -22,6 +23,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -322,8 +324,9 @@ type StandaloneHostModule = {
   readonly EmbeddedCuaDriverHost: {
     readonly withOptions: (
       options: EmbeddedDriverHostOptions,
-    ) => Pick<EmbeddedCuaDriverHost, "start" | "stop" | "waitForExit" | "uniffiDestroy">;
+    ) => Pick<EmbeddedCuaDriverHost, "start" | "stop" | "state" | "uniffiDestroy">;
   };
+  readonly EmbeddedDriverHostState: Pick<typeof EmbeddedDriverHostState, "Stopped">;
 };
 
 // A Node single-executable cannot `import()` the external SDK from disk, and the SDK exposes
@@ -367,7 +370,7 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
         return yield* new CuaDriverBusyError({});
       }
       const binaryPath = yield* resolveBinary;
-      const { EmbeddedCuaDriverHost } = yield* loadEmbedded;
+      const { EmbeddedCuaDriverHost, EmbeddedDriverHostState } = yield* loadEmbedded;
       const host = yield* Effect.try({
         try: () =>
           EmbeddedCuaDriverHost.withOptions(
@@ -376,10 +379,9 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
         catch: (cause) => new CuaDriverHostCreateError({ binaryPath, cause }),
       });
       occupied = true;
-      // @effect-diagnostics-next-line abortControllerInEffect:off - Stopping the host aborts its start and exit monitor independently of the starting fiber.
+      // @effect-diagnostics-next-line abortControllerInEffect:off - Stopping the host aborts its start independently of the starting fiber.
       const abort = new AbortController();
       let starting: Promise<EmbeddedDriverConnection> | undefined;
-      let monitoring: Promise<unknown> | undefined;
       let releasing: Promise<void> | undefined;
       let retired = false;
       const stop = Effect.tryPromise({
@@ -397,11 +399,6 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
                 await host.stop();
               } catch {
                 /* Destruction must still run. */
-              }
-              try {
-                await monitoring;
-              } catch {
-                /* Cancellation ends the monitor. */
               }
               try {
                 host.uniffiDestroy();
@@ -422,8 +419,6 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
             starting ??= (async () => {
               const connection = await host.start({ signal: abort.signal });
               if (retired) throw new Error("Cua Driver start was revoked.");
-              monitoring = host.waitForExit(connection.generation, { signal: abort.signal });
-              void monitoring.catch(() => undefined);
               return connection;
             })();
             const connection = await starting;
@@ -432,12 +427,15 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
           catch: (cause) => new CuaDriverStartError({ binaryPath, cause }),
         }),
         stop,
-        waitForExit: Effect.tryPromise({
-          try: async () => {
-            await monitoring;
-          },
+        // Not the SDK's `waitForExit`: its runtime polls that native future about ten times a
+        // second and leaks a callback on every poll (~6 KB). `state()` is a synchronous call.
+        waitForExit: Effect.try({
+          try: () => retired || host.state() === EmbeddedDriverHostState.Stopped,
           catch: (cause) => new CuaDriverExitError({ binaryPath, cause }),
-        }),
+        }).pipe(
+          Effect.repeat({ until: (done) => done, schedule: Schedule.spaced("1 second") }),
+          Effect.asVoid,
+        ),
       } satisfies CuaDriverHost;
     }),
   );

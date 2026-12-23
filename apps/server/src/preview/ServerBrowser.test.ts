@@ -122,6 +122,7 @@ function makeSession(
   const events = new NodeEvents.EventEmitter();
   return {
     on: vi.fn((name: string, callback: (...args: unknown[]) => void) => events.on(name, callback)),
+    off: (name: string, callback: (...args: unknown[]) => void) => events.off(name, callback),
     emit: (name: string, ...args: unknown[]) => events.emit(name, ...args),
     emitAsync: (name: string, ...args: unknown[]) =>
       Promise.all(events.listeners(name).map((listener) => listener(...args))),
@@ -271,9 +272,23 @@ function makeContext(onClose?: (context: BrowserContext) => void, initialUrl = "
     removed: false,
     pagehideBinding: null as (() => void) | null,
     pagehideWatched: Promise.withResolvers<void>(),
-    exposeFunction: vi.fn(async (_name: string, callback: () => void) => {
-      page.pagehideBinding = callback;
-      page.pagehideWatched.resolve();
+    // Set to have a desktop window reload destroy the webview as the server starts watching
+    // for its unload.
+    destroyedWhileWatchingUnload: false,
+    destroy: () => {
+      if (closed) return;
+      closed = true;
+      events.emit("close");
+    },
+    // Playwright 1.64 creates an exposed function's child object even after the client dropped
+    // the page, and that throws uncaught (microsoft/playwright#44506).
+    exposeFunction: vi.fn(async () => {
+      if (!page.destroyedWhileWatchingUnload) return;
+      page.destroy();
+      setImmediate(() => {
+        throw new Error("Cannot find parent object page@1 to create disposable@2");
+      });
+      throw new Error("Target page, context or browser has been closed");
     }),
     close: vi.fn(async (options?: { runBeforeUnload?: boolean }) => {
       if (closed) return;
@@ -314,6 +329,24 @@ function makeContext(onClose?: (context: BrowserContext) => void, initialUrl = "
         target === page ? undefined : (target as ReturnType<typeof makeFrame>),
         cssViewport,
       );
+      if (target === page) {
+        const send = session.send.getMockImplementation()!;
+        // A desktop close listens for `pagehide` through a binding on this session, and a page
+        // that is already gone rejects it.
+        session.send.mockImplementation(async (method, input) => {
+          if (method === "Runtime.addBinding" && page.destroyedWhileWatchingUnload) {
+            page.destroy();
+            throw new Error("Target page, context or browser has been closed");
+          }
+          const binding = (input as { expression?: string } | undefined)?.expression?.match(
+            /pagehide", \(\) => (\w+)\(/,
+          )?.[1];
+          if (method !== "Runtime.evaluate" || !binding) return send(method, input);
+          page.pagehideBinding = () => session.emit("Runtime.bindingCalled", { name: binding });
+          page.pagehideWatched.resolve();
+          return { result: { type: "undefined" } };
+        });
+      }
       sessions.push(session);
       return session;
     },
@@ -2776,6 +2809,28 @@ it.effect("closing a tab with an unsaved-changes guard still closes it", () =>
       expect(page.beforeUnloadDialog!.accept).toHaveBeenCalledTimes(1);
       expect(page.isClosed()).toBe(true);
       expect(page.unloadEvents).toEqual(["beforeunload", "pagehide", "visibilitychange"]);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("closing a desktop tab while a window reload destroys its page still closes it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { broker } = yield* ready;
+      const manager = yield* Manager.PreviewManager;
+      desktopRendersNext = true;
+      const opened = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "open",
+        input: { reuseExistingTab: false, show: false },
+      });
+      const tabId = PreviewTabId.make(opened.tabId!);
+      const { page } = desktopConnections.at(-1)!.context;
+      page.destroyedWhileWatchingUnload = true;
+      yield* broker.invoke({ scope, tabId, operation: "close", input: {} });
+      expect(page.isClosed()).toBe(true);
+      const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
+      expect(sessions.some((session) => session.tabId === tabId)).toBe(false);
     }),
   ).pipe(Effect.provide(layer)),
 );

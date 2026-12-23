@@ -4,6 +4,7 @@ import type {
   EmbeddedCuaDriverHost,
   EmbeddedDriverConnection,
   EmbeddedDriverHostOptions,
+  EmbeddedDriverHostState,
 } from "@trycua/cua-driver/embedded";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -11,6 +12,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -19,13 +21,14 @@ import * as Stream from "effect/Stream";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
 
+type HostHandle = Pick<EmbeddedCuaDriverHost, "start" | "stop" | "state" | "uniffiDestroy">;
+
 export interface DesktopCuaDriverDependencies {
   readonly loadEmbedded: () => Promise<{
     readonly EmbeddedCuaDriverHost: {
-      readonly withOptions: (
-        options: EmbeddedDriverHostOptions,
-      ) => Pick<EmbeddedCuaDriverHost, "start" | "stop" | "waitForExit" | "uniffiDestroy">;
+      readonly withOptions: (options: EmbeddedDriverHostOptions) => HostHandle;
     };
+    readonly EmbeddedDriverHostState: Pick<typeof EmbeddedDriverHostState, "Stopped">;
   }>;
   readonly loadElectron: () => Promise<
     Pick<
@@ -60,6 +63,7 @@ const defaultDependencies: DesktopCuaDriverDependencies = {
           return host;
         },
       },
+      EmbeddedDriverHostState: module.EmbeddedDriverHostState,
     };
   },
   loadElectron: () => import("@trycua/cua-driver/electron"),
@@ -88,12 +92,23 @@ const resolveEmbeddedDriverPath = (
       );
 
 interface OwnedHost {
-  readonly host: Pick<EmbeddedCuaDriverHost, "start" | "stop" | "waitForExit" | "uniffiDestroy">;
+  readonly host: HostHandle;
   readonly abort: AbortController;
   startPromise?: Promise<EmbeddedDriverConnection>;
-  monitorPromise?: Promise<unknown>;
   releasePromise?: Promise<void>;
 }
+
+// Not `waitForExit`: the SDK polls that native future about ten times a second, and its
+// bundled N-API runtime leaks a callback on every poll (~6 KB), which ran Electron's main
+// process out of memory after about 3.5 days. `state()` is a synchronous call.
+const untilHostStopped = (owned: OwnedHost, stopped: EmbeddedDriverHostState) =>
+  Effect.try({
+    try: () => owned.abort.signal.aborted || owned.host.state() === stopped,
+    catch: hostStep("monitor"),
+  }).pipe(
+    Effect.repeat({ until: (done) => done, schedule: Schedule.spaced("1 second") }),
+    Effect.ignore,
+  );
 
 interface HostedDriver {
   readonly owned: OwnedHost;
@@ -142,11 +157,6 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
             await owned.host.stop();
           } catch {
             /* Destruction must still run. */
-          }
-          try {
-            await owned.monitorPromise;
-          } catch {
-            /* Cancellation ends the monitor. */
           }
           try {
             owned.host.uniffiDestroy();
@@ -280,15 +290,6 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
         ...connection.mcp,
         socketPath: connection.socketPath,
       });
-      yield* Effect.try({
-        try: () => {
-          owned.monitorPromise = owned.host.waitForExit(connection.generation, {
-            signal: owned.abort.signal,
-          });
-          void owned.monitorPromise.catch(() => undefined);
-        },
-        catch: hostStep("monitor"),
-      });
       const hosted: HostedDriver = { owned, connection, requestId: request.requestId };
       active = hosted;
       yield* publisher.publishCuaReport({
@@ -298,11 +299,7 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
         status: "ready",
         mcp,
       });
-      yield* Effect.tryPromise({
-        try: () => owned.monitorPromise!,
-        catch: hostStep("monitor"),
-      }).pipe(
-        Effect.ignore,
+      yield* untilHostStopped(owned, module.EmbeddedDriverHostState.Stopped).pipe(
         Effect.andThen(
           mutex.withPermits(1)(
             Effect.suspend(() => {

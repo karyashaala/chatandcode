@@ -48,7 +48,7 @@ const fixture = Effect.fn(function* (
 ) {
   const requests = yield* Queue.unbounded<DesktopCuaDriverRequest>();
   const reports = yield* Queue.unbounded<DesktopCuaDriverReport>();
-  const exits: Array<() => void> = [];
+  const crashes: Array<() => void> = [];
   const starting = yield* Queue.unbounded<void>();
   const stopping = yield* Queue.unbounded<void>();
   const destroyed = yield* Queue.unbounded<void>();
@@ -67,11 +67,16 @@ const fixture = Effect.fn(function* (
         static withOptions() {
           return new this();
         }
+        running = false;
         async start() {
           starts++;
           Queue.offerUnsafe(starting, undefined);
           if (control.holdStart) await startGate.promise;
           if (failStart) throw new Error("private host details");
+          this.running = true;
+          crashes.push(() => {
+            this.running = false;
+          });
           return {
             socketPath: "/socket",
             pid: 100,
@@ -91,17 +96,11 @@ const fixture = Effect.fn(function* (
           destroys++;
           Queue.offerUnsafe(destroyed, undefined);
         }
-        waitForExit(generation: string, options?: { signal: AbortSignal }) {
-          return new Promise<{ generation: string; success: boolean }>((resolve) => {
-            exits.push(() => resolve({ generation, success: false }));
-            options?.signal.addEventListener(
-              "abort",
-              () => resolve({ generation, success: false }),
-              { once: true },
-            );
-          });
+        state() {
+          return this.running ? 2 : 0;
         }
       },
+      EmbeddedDriverHostState: { Stopped: 0 },
     }),
   };
   const publisher = DesktopTelemetryPublisher.of({
@@ -133,7 +132,7 @@ const fixture = Effect.fn(function* (
     destroyed: Queue.take(destroyed),
     releaseStart: Effect.sync(() => startGate.resolve()),
     releaseStop: Effect.sync(() => stopGate.resolve()),
-    exits,
+    crashes,
     counts: () => ({ starts, stops, destroys }),
   };
 });
@@ -194,7 +193,8 @@ describe("DesktopCuaDriver", () => {
         yield* test.next;
         yield* test.request("current", true);
         yield* test.next;
-        yield* Effect.sync(() => test.exits[0]!());
+        yield* Effect.sync(() => test.crashes[0]!());
+        yield* TestClock.adjust("1 second");
         const report = yield* test.next;
         assert.equal(report.status, "unavailable");
         assert.equal(report.requestId, "current");
