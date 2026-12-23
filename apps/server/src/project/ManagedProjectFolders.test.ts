@@ -533,7 +533,7 @@ it.effect("creates the Chats project with the Claude default model", () =>
       assert.equal(project.title, "Chats");
       assert.equal(project.workspaceRoot, folders.chatsRoot);
       // The Claude default is pinned on purpose.
-      const defaultModel = "claude-opus-5-5";
+      const defaultModel = "claude-opus-5-6";
       assert.isDefined(defaultModel);
       assert.deepEqual(project.defaultModelSelection, {
         instanceId: ProviderInstanceId.make("claudeAgent"),
