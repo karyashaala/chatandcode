@@ -2,8 +2,8 @@
 import type {
   ProviderInstanceConfigMap,
   ProviderInstanceId,
-  SecretReference,
-} from "@cctools/contracts";
+} from "@cctools/contracts/providerInstance";
+import type { SecretReference } from "@cctools/contracts/secretReference";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

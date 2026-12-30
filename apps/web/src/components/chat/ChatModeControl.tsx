@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type RuntimeMode } from "@cctools/contracts";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import { type RuntimeMode } from "@cctools/contracts/providerPolicy";
 import { T, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 

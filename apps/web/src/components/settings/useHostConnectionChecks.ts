@@ -1,8 +1,8 @@
-import { AuthSettingsWriteScope } from "@cctools/contracts";
+import { AuthSettingsWriteScope } from "@cctools/contracts/auth";
+import type { SshDeviceHostConfig } from "@cctools/contracts/device";
 import { readEnvironmentScope } from "../../state/session";
 import { useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
-import type { SshDeviceHostConfig } from "@cctools/contracts";
 import { deviceEnvironment } from "../../state/device";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -11,10 +11,10 @@ import {
   type DeviceHostCheck,
   type DeviceHostCheckTarget,
 } from "./deviceHostConnectionChecks";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { useMessages, msg } from "gt-react";
 
 export function useHostConnectionChecks(targets: ReadonlyArray<DeviceHostCheckTarget>) {
+  const m = useMessages();
   const test = useAtomCommand(deviceEnvironment.testHost, { reportFailure: false });
   const [checks, setChecks] = useState<Record<string, Record<string, DeviceHostCheck>>>({});
   const running = useRef(new Set<string>());

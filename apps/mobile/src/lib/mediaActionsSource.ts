@@ -1,5 +1,6 @@
 import type { MediaReference } from "@cctools/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@cctools/contracts";
+import type { AssetResource } from "@cctools/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
 
 export type AttachPreviewFile = (

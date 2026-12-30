@@ -1,6 +1,6 @@
-import type { UsageProviderKind } from "@cctools/contracts";
-
-import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@cctools/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@cctools/contracts/model";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { UsageProviderKind } from "@cctools/contracts/usage";
 
 import type { UsageMetric } from "./usageShortcuts";
 

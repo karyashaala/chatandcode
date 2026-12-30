@@ -1,11 +1,10 @@
-import type {
-  BranchNamingOptions,
-  ChatAttachment,
-  ModelSelection,
-  ProjectId,
-  PullRequestReviewGuide,
-  TextGenerationError,
-} from "@cctools/contracts";
+import type { ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ChatAttachment } from "@cctools/contracts/chatAttachment";
+import type { TextGenerationError } from "@cctools/contracts/git";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { PullRequestReviewGuide } from "@cctools/contracts/pullRequestReviewGuide";
+import type { BranchNamingOptions } from "@cctools/contracts/settings";
+import type { ThreadSummaryContent } from "@cctools/contracts/threadSummary";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
@@ -56,7 +55,7 @@ export interface BranchNameGenerationInput {
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
-  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
+  /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;
 }
 
@@ -82,6 +81,25 @@ export interface ThreadTitleGenerationResult {
   title: string;
   needsRefinement?: boolean | undefined;
 }
+
+export interface ThreadSummaryGenerationInput {
+  cwd: string;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+  facts: {
+    title: string;
+    projectTitle: string;
+    branch: string | null;
+    pullRequests: ReadonlyArray<string>;
+  };
+  previous: ThreadSummaryContent | null;
+  turns: ReadonlyArray<{
+    ordinal: number;
+    messages: ReadonlyArray<{ from: "user" | "agent" | "error"; text: string }>;
+  }>;
+}
+
+export type ThreadSummaryGenerationResult = ThreadSummaryContent;
 
 export interface ReviewGuideStackLayer {
   readonly number: number;
@@ -146,4 +164,8 @@ export interface ProviderTextGeneration {
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,
   ) => Effect.Effect<ReviewGuideGenerationResult, TextGenerationError>;
+
+  readonly generateThreadSummary: (
+    input: ThreadSummaryGenerationInput,
+  ) => Effect.Effect<ThreadSummaryGenerationResult, TextGenerationError>;
 }

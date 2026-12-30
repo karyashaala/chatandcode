@@ -1,10 +1,8 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@cctools/contracts";
+import { ProjectId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@cctools/contracts/settings";
+import { isAgentMcpServerOff } from "@cctools/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 
 import { listAgentTools, resolveAgentTools } from "./resolveAgentTools.ts";
@@ -89,5 +87,19 @@ describe("listAgentTools", () => {
     expect(
       resolveAgentTools(settings, projectId, overrides).servers.map((server) => server.name),
     ).toEqual(["github", "tracker"]);
+  });
+});
+
+describe("resolveAgentTools", () => {
+  it("turns off only the agents' own servers, never one ChatAndCode gives them", () => {
+    const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
+    const tools = resolveAgentTools(off, projectId);
+    expect(tools.disabledAgentMcpServers).toEqual(["figma"]);
+    expect(tools.servers.map((server) => server.name)).toEqual(["docs", "tracker"]);
+    // The notice and every project agree: a name ChatAndCode defines in a project is never "turned off".
+    expect(resolveAgentTools(off, null).disabledAgentMcpServers).toEqual(["figma"]);
+    expect(["figma", "docs", "tracker"].filter((name) => isAgentMcpServerOff(off, name))).toEqual([
+      "figma",
+    ]);
   });
 });

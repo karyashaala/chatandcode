@@ -1,20 +1,21 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- writes to a raw file descriptor and edits Node's default TLS CA list; neither has an Effect service
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";
 
 import * as NodeStream from "@effect/platform-node/NodeStream";
+import type { DesktopCuaDriverReport } from "@cctools/contracts/cua";
+import type { DesktopUpdateChannel } from "@cctools/contracts/ipc";
 import {
   DesktopHostTelemetryMessage,
-  type DesktopCuaDriverReport,
+  DesktopTelemetryControlMessage,
   type DesktopHostTelemetryMessage as DesktopHostTelemetryMessageValue,
   type DesktopHostTelemetrySnapshot,
   type DesktopShellEnvironmentSnapshot,
-  DesktopTelemetryControlMessage,
-  type DesktopUpdateChannel,
+  type DesktopRendererGoneReport,
   type DesktopUpdateStatusReport,
   type ResourceTelemetrySourceStatus,
-} from "@cctools/contracts";
+} from "@cctools/contracts/resourceTelemetry";
 import { resolveServerBackgroundActivitySettings } from "@cctools/shared/backgroundActivitySettings";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { applyShellEnvironment } from "@cctools/shared/shell";
@@ -157,9 +158,9 @@ export interface DesktopTelemetryReceiverHealth {
   readonly lastError: Option.Option<string>;
 }
 
-/** Moves the desktop app to `channel` and installs only `targetVersion`. */
-export interface DesktopTrackSwitch {
-  readonly channel: DesktopUpdateChannel;
+/** Only an explicit track switch changes the desktop's saved channel. */
+export interface DesktopUpdateTarget {
+  readonly channel?: DesktopUpdateChannel;
   readonly targetVersion: string;
 }
 
@@ -199,7 +200,7 @@ export class DesktopTelemetryReceiver extends Context.Service<
     readonly announceServerReady: Effect.Effect<void, DesktopTelemetryControlError>;
     readonly requestDesktopUpdate: (
       requestId: string,
-      trackSwitch?: DesktopTrackSwitch,
+      target?: DesktopUpdateTarget,
     ) => Effect.Effect<void, DesktopTelemetryControlError>;
     readonly commitDesktopUpdate: (
       requestId: string,
@@ -219,6 +220,8 @@ export class DesktopTelemetryReceiver extends Context.Service<
       never,
       Scope.Scope
     >;
+    /** The reason each time the desktop app's main window renderer process dies. */
+    readonly rendererGone: Stream.Stream<DesktopRendererGoneReport["reason"]>;
   }
 >()("chatandcode/resourceTelemetry/DesktopTelemetryReceiver") {}
 
@@ -282,7 +285,8 @@ export function makeApplyDesktopShellEnvironmentSnapshot(
         ),
       );
     }
-    if (message.discovered) delete environment.CHATANDCODE_DESKTOP_SHELL_DISCOVERY_PENDING;
+    // Only the user's own login shell rules out a profile opt-out. A cache or a fallback cannot.
+    if (message.profileKnown) delete environment.CHATANDCODE_DESKTOP_SHELL_DISCOVERY_PENDING;
   });
 }
 
@@ -454,6 +458,7 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
   const latestUpdateReport = yield* Ref.make(Option.none<DesktopUpdateStatusReport>());
   const cuaReports = yield* PubSub.unbounded<DesktopCuaDriverReport>();
   const updateReportChanges = yield* PubSub.sliding<DesktopUpdateStatusReport>(16);
+  const rendererGoneChanges = yield* PubSub.sliding<DesktopRendererGoneReport["reason"]>(16);
   const controlMutex = yield* Semaphore.make(1);
   const snapshotMutex = yield* Semaphore.make(1);
   const health = yield* Ref.make<DesktopTelemetryReceiverHealth>({
@@ -640,6 +645,12 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
             Effect.asVoid,
           );
         }
+        if (message.type === "desktopRendererGone") {
+          return recordContact.pipe(
+            Effect.andThen(PubSub.publish(rendererGoneChanges, message.reason)),
+            Effect.asVoid,
+          );
+        }
 
         if (message.type === "desktopUpdateStatus") {
           return recordContact.pipe(
@@ -769,12 +780,12 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
       Effect.withSpan("DesktopTelemetryReceiver.announceServerReady"),
     ),
     requestDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.requestDesktopUpdate")(
-      function (requestId, trackSwitch) {
+      function (requestId, target) {
         return sendControlMessage({
           version: 1,
           type: "requestDesktopUpdate",
           requestId,
-          ...trackSwitch,
+          ...target,
         });
       },
     ),
@@ -801,6 +812,7 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
         changes: Stream.fromSubscription(subscription),
       };
     }),
+    rendererGone: Stream.fromPubSub(rendererGoneChanges),
   });
 });
 
@@ -867,6 +879,7 @@ export const layerTest = (
           latest: Option.none<DesktopUpdateStatusReport>(),
           changes: Stream.empty,
         }),
+      rendererGone: Stream.empty,
       ...overrides,
     }),
   );

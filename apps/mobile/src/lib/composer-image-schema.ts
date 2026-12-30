@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
-import { EnvironmentId, PastedTextAttachmentSource } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { PastedTextAttachmentSource } from "@cctools/contracts/chatAttachment";
 
 export const DraftComposerImageAttachmentSchema = Schema.Struct({
   id: Schema.String,

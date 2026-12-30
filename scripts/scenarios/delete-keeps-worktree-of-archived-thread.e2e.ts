@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { CommandId, ProjectId, ProviderInstanceId, ThreadId } from "@cctools/contracts";
+import { CommandId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { expect } from "e2e";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

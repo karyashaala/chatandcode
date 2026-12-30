@@ -1,13 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthRelayReadScope,
-  type EnvironmentCloudLinkStateResult,
-  type EnvironmentId,
-} from "@cctools/contracts";
+import { AuthRelayReadScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { EnvironmentCloudLinkStateResult } from "@cctools/contracts/environmentHttp";
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
 import * as Cause from "effect/Cause";
 import { useGT, useMessages } from "gt-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { usePrimaryEnvironmentId } from "../state/environments";

@@ -1,8 +1,6 @@
-import {
-  MessageId,
-  ProviderInstanceId,
-  type OrchestrationV2ThreadProjection,
-} from "@cctools/contracts";
+import { MessageId } from "@cctools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@cctools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { modelSwitchSince } from "./modelSwitch.ts";

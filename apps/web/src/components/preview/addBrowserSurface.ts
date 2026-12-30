@@ -2,7 +2,8 @@ import {
   mapAtomCommandResult,
   type AtomCommandResult,
 } from "@cctools/client-runtime/state/runtime";
-import type { PreviewSessionSnapshot, ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { PreviewSessionSnapshot } from "@cctools/contracts/preview";
 
 import type { BrowserSettingsReadError, OpenPreviewMutation } from "~/browser/openFileInPreview";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";

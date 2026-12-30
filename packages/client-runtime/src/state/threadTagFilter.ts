@@ -1,10 +1,9 @@
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import {
-  type EnvironmentId,
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@cctools/contracts";
+} from "@cctools/contracts/orchestrationV2";
 
 import { threadKey } from "./entities.ts";
 

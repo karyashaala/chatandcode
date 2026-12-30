@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@cctools/contracts";
+import type { ProjectIconColor } from "@cctools/contracts/project";
 import { projectIconColorClassName } from "../projectIconColors";
 import { cn } from "~/lib/utils";
 

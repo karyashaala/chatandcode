@@ -4,7 +4,7 @@ import type {
   CuaDriverMcpConfiguration,
   CuaHostStatus,
   DesktopCuaDriverReport,
-} from "@cctools/contracts";
+} from "@cctools/contracts/cua";
 import { BRAND } from "@cctools/shared/brand";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { cuaDriverHostOptions } from "@cctools/shared/cuaDriverHostOptions";
@@ -379,7 +379,7 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
         catch: (cause) => new CuaDriverHostCreateError({ binaryPath, cause }),
       });
       occupied = true;
-      // @effect-diagnostics-next-line abortControllerInEffect:off - Stopping the host aborts its start independently of the starting fiber.
+      // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Stopping the host aborts its start independently of the starting fiber.
       const abort = new AbortController();
       let starting: Promise<EmbeddedDriverConnection> | undefined;
       let releasing: Promise<void> | undefined;

@@ -1,6 +1,6 @@
 import { bootstrapRemoteBearerSession } from "@cctools/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@cctools/client-runtime/rpc";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@cctools/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@cctools/contracts/ipc";
 import { currentDesktopBootstrapToken } from "@cctools/shared/desktopBootstrapToken";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

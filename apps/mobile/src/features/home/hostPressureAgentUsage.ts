@@ -1,4 +1,4 @@
-import type { HostPressureAgent } from "@cctools/contracts";
+import type { HostPressureAgent } from "@cctools/contracts/resourceTelemetry";
 import { formatBytes } from "@cctools/shared/formatBytes";
 import { part, plural, type useGT } from "gt-react-native";
 

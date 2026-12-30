@@ -1,4 +1,4 @@
-import type { ProviderOptionSelection } from "@cctools/contracts";
+import type { ProviderOptionSelection } from "@cctools/contracts/model";
 import { appAtomRegistry } from "./atom-registry";
 import {
   modelOptionMemoryAtom,

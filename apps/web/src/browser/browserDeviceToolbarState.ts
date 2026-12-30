@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting } from "@cctools/contracts";
+import type { PreviewViewportSetting } from "@cctools/contracts/preview";
 
 export async function commitViewportAndAspectRatio(
   setting: PreviewViewportSetting,

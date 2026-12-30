@@ -1,8 +1,8 @@
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@cctools/contracts";
+} from "@cctools/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

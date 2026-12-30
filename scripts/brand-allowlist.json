@@ -1603,7 +1603,7 @@
   {
     "path": "scripts/mobile-native-client.ts",
     "pattern": "com\\.t\u0033tools\\.nitrotrial(?:\\.dev)?",
-    "reason": "Upstream's Nitro UI trial client ids; ChatAndCode leaves apps/mobile-nitro out but keeps this script in step with upstream."
+    "reason": "Upstream's Nitro UI Android package id. ChatAndCode ships only the iOS Nitro app, under its own ids (ca.chatcode.nitrotrial)."
   },
   {
     "path": "apps/server/src/mcpApps/McpSignIn.ts",
@@ -1614,5 +1614,110 @@
     "path": "{apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts,apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx}",
     "pattern": "\"t\u0033\"",
     "reason": "Local discriminator for the environment's own data directory; not shown to users."
+  },
+  {
+    "path": "packages/client-runtime/src/work-log/entryIcon.ts",
+    "pattern": "\"t\u0033-code\"",
+    "reason": "Icon token shared by the web and mobile icon tables; not shown to users."
+  },
+  {
+    "path": "apps/mobile-nitro/src/{features/terminal/terminalTheme,state/preferences.logic,features/thread/Timeline}.{ts,tsx}",
+    "pattern": "\"t\u0033-code\"",
+    "reason": "Persisted palette ID and icon token, as in apps/mobile."
+  },
+  {
+    "path": "apps/web/src/components/files/{epubPage.css,EpubNarration.tsx}",
+    "pattern": "\\.?t\u0033-epub-[a-z-]+",
+    "reason": "Internal CSS class name for book narration; not shown to users."
+  },
+  {
+    "path": "apps/docs/{theme.css,Sidebar.astro}",
+    "pattern": "\\.?t\u0033-nav-more",
+    "reason": "Internal CSS class name; not shown to users."
+  },
+  {
+    "path": "apps/server/benchmarks/TransferBudgetV2Fixture.integration.ts",
+    "pattern": "refs/t\u0033/",
+    "reason": "Checkpoint git refs keep the ref namespace the server writes."
+  },
+  {
+    "path": "apps/mobile-nitro/src/cloud/config.ts",
+    "pattern": "\"t\u0033-relay\"",
+    "reason": "Clerk JWT template name shared with the deployed sign-in setup."
+  },
+  {
+    "path": ".github/workflows/{sign-audio-cpp,mobile-nitro-cd}.yml",
+    "pattern": "github\\.repository == 'pingdotgg/t\u0033code'",
+    "reason": "Keeps these upstream-only jobs from running in the fork."
+  },
+  {
+    "path": "patches/app-builder-lib@26.16.1.patch",
+    "pattern": "t\u0033code-tools",
+    "reason": "The patch content hash is locked in pnpm-lock.yaml."
+  },
+  {
+    "path": "packages/shared/src/themeColors.ts",
+    "pattern": "T\u0033_CHAT_THEME",
+    "reason": "Names the existing T\u0033 Chat palette, as in the other theme files."
+  },
+  {
+    "path": "infra/state-key/**",
+    "pattern": "pingdotgg/t\u0033code|T\u0033CodeRelay|t\u0033code",
+    "reason": "Unused upstream infrastructure, kept verbatim; the fork does not deploy it."
+  },
+  {
+    "path": "apps/mobile-nitro/**",
+    "pattern": ".*t\u0033tools.*",
+    "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
+  },
+  {
+    "path": ".agents/skills/test-t\u0033-mobile/SKILL.md",
+    "pattern": ".*t\u0033tools.*",
+    "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
+  },
+  {
+    "path": ".github/actions/build-nitro-android/action.yml",
+    "pattern": ".*t\u0033tools.*",
+    "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
+  },
+  {
+    "path": ".github/scripts/asc-next-build-number*.mjs",
+    "pattern": ".*t\u0033tools.*",
+    "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
+  },
+  {
+    "path": ".github/workflows/mobile-nitro-cd.yml",
+    "pattern": ".*t\u0033tools.*",
+    "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
+  },
+  {
+    "path": "apps/web/public/.well-known/assetlinks.json",
+    "pattern": ".*t\u0033tools.*",
+    "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
+  },
+  {
+    "path": "{apps/mobile-nitro/src/features/settings/ServerSettingsScreen.tsx,apps/mobile-nitro/src/features/shortcuts/appShortcuts.test.ts,apps/mobile/src/features/threads/use-composer-command-menu.select.test.tsx,apps/server/src/orchestration-v2/BackgroundCompaction.test.ts}",
+    "pattern": "\"t\u0033\"",
+    "reason": "Example branch prefix, or the third thread or turn id in a test."
+  },
+  {
+    "path": "{apps/server/src/environment/PrivateNetworkListener.test.ts,apps/server/src/orchestration-v2/Adapters/AcpAdapter.test.ts,apps/server/src/resourceTelemetry/ResourceTelemetryHistory.test.ts,apps/server/benchmarks/TransferBudgetV2Fixture.integration.ts,packages/client-runtime/src/mcpServerForm.test.ts,packages/shared/src/telemetryScrub.test.ts,apps/server/src/policy/fixtures/v0.1.14.json}",
+    "pattern": "\"t\u0033\"",
+    "reason": "Opaque sample value in a test fixture; no product name is shown."
+  },
+  {
+    "path": "{apps/server/src/orchestration-v2/DelegateLaunches.ts,packages/client-runtime/src/hostStorage.ts}",
+    "pattern": "\"t\u0033\"",
+    "reason": "Internal ownership or source value shared with upstream's stored and wire formats."
+  },
+  {
+    "path": "apps/server/src/pullRequest/PullRequestWatchService.test.ts",
+    "pattern": "t\u0033tools",
+    "reason": "Sample repository names in a rename test."
+  },
+  {
+    "path": "packages/provider-pi/src/server/mcpExtension{Source,Source.test}.ts",
+    "pattern": "t\u0033_?code",
+    "reason": "Pi prompt section key and session alias prefix kept for saved sessions."
   }
 ]

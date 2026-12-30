@@ -1,5 +1,5 @@
 import { usesChatGptSharing } from "@cctools/shared/usageLimits";
-import type { ServerProvider } from "@cctools/contracts";
+import type { ServerProvider } from "@cctools/contracts/server";
 import { T, useGT } from "gt-react";
 import { useId } from "react";
 import { OpenAI } from "../Icons";

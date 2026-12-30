@@ -1,5 +1,6 @@
 import { stageScheme } from "./brand.ts";
-import { EnvironmentId, ProviderInstanceId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { oauthCallbackUrl } from "./oauthCallback.ts";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";

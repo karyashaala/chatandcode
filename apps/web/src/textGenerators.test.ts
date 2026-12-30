@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { nextTextGeneratorId } from "./textGenerators";

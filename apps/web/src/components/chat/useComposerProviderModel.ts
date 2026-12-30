@@ -4,13 +4,11 @@ import {
   useComposerDraftModelState,
 } from "../../composerDraftStore";
 import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
-import {
-  type ModelSelection,
-  type ProjectId,
-  ProviderDriverKind,
-  type ScopedThreadRef,
-  type ServerProvider,
-} from "@cctools/contracts";
+import type { ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,

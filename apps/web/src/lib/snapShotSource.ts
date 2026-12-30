@@ -1,4 +1,4 @@
-import type { SnapShotAccessibilityNode, SnapShotSource } from "@cctools/contracts";
+import type { SnapShotAccessibilityNode, SnapShotSource } from "@cctools/contracts/chatAttachment";
 
 export function resizeSnapShotSource(
   source: SnapShotSource,

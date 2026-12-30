@@ -1,9 +1,10 @@
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@cctools/contracts/chatAttachment";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
-} from "@cctools/contracts";
+} from "@cctools/contracts/environment";
+import { findVoiceDecoder } from "@cctools/shared/m4a";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@cctools/shared/socketFrameParts";
 import * as Context from "effect/Context";
@@ -29,6 +30,7 @@ import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
+import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
 
@@ -160,12 +162,8 @@ const makeIdentity = Effect.gen(function* () {
     ),
   );
 
-  const environmentIdRaw = yield* Effect.gen(function* () {
-    const persisted = yield* readPersistedEnvironmentId;
-    if (persisted) {
-      return persisted;
-    }
-
+  let environmentIdRaw = yield* readPersistedEnvironmentId;
+  if (!environmentIdRaw) {
     const generated = yield* random.uuidV4();
     yield* persistEnvironmentId(generated, "create");
     let winner = yield* readPersistedEnvironmentId;
@@ -179,8 +177,8 @@ const makeIdentity = Effect.gen(function* () {
         environmentIdPath: serverConfig.environmentIdPath,
       });
     }
-    return winner;
-  });
+    environmentIdRaw = winner;
+  }
 
   const environmentId = EnvironmentId.make(environmentIdRaw);
   return ServerEnvironmentIdentity.of({
@@ -221,6 +219,7 @@ export const make = Effect.gen(function* () {
     serverConfig.desktopTelemetryControlFd !== undefined;
 
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
+  const windowsDrivePaths = yield* opensWindowsDrivePaths();
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
     serverVersion: packageJson.version,
@@ -239,17 +238,24 @@ export const make = Effect.gen(function* () {
       issues: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
+      gitLabIssueSummaries: true,
+      reviewFileGroups: true,
       issueTrackerAccounts: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,
       requiredWorktreeBootstrap: true,
+      worktreeLaunchWithoutBaseRef: true,
       threadSettlement: true,
       threadAutoSettlement: true,
       storageCleanup: true,
       storageCleanupRun: true,
+      deleteOldToolCalls: true,
       databaseStorage: true,
       otlpEndpointCheck: true,
+      textGeneratorUpdates: true,
+      agentMcpServerUpdates: true,
+      projectMcpServerEdits: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
@@ -294,13 +300,18 @@ export const make = Effect.gen(function* () {
       projectOrganization: true,
       ignoredFileListing: true,
       ignoredFileSearch: true,
+      windowsDrivePaths,
       triage: true,
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,
+      scheduledTaskSendMode: true,
+      scheduledTaskGateScripts: true,
       npmReleaseLookup: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
+      voicePcm16: true,
+      voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),
       ...(serverSelfUpdate === "boot-service" || desktopAppUpdate
@@ -310,7 +321,9 @@ export const make = Effect.gen(function* () {
       ...(desktopAppUpdate ? { desktopAppUpdate: true, desktopAppChannelSwitch: true } : {}),
       serverBrowser: true,
       peerLinks: true,
+      threadHandoffBlocked: true,
       threadGroups: true,
+      threadSummaries: true,
       mcpModeLimitHeader: true,
       linkFence: true,
       linkThreadStream: true,
@@ -325,6 +338,8 @@ export const make = Effect.gen(function* () {
       shellOlderSettled: true,
       htmlPreviewTheme: true,
       agentFeedback: true,
+      cloudMintKeyManifests: true,
+      telemetryTiers: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

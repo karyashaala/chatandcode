@@ -5,17 +5,23 @@ import {
   EventId,
   MessageId,
   ThreadId,
-  type ScopedThreadRef,
   NodeId,
   ProviderSessionId,
   RuntimeRequestId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-} from "@cctools/contracts";
+} from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@cctools/contracts/orchestrationV2";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
+import { togglePendingUserInputOptionSelection } from "./pendingUserInput.ts";
+import {
+  applyOrchestrationV2ProjectionEvent,
+  getProjectionArrayReplacementIndex,
+} from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
   createQuestionHistoryProjector,
@@ -24,11 +30,15 @@ import {
   derivePendingThreadRequests,
   approvalTextParts,
   declinePendingApprovals,
+  runCommandCard,
   sendApprovalFeedback,
   makeThreadRequestsResolvedAnnouncer,
   onThreadRequestsResolved,
+  appendUnsentAnswers,
+  displacedCustomAnswer,
   pruneResolvedUserInputDrafts,
   seedUserInputDraftAnswers,
+  unsentCustomAnswers,
   userInputDraftKey,
   type ApprovalResponder,
   type ThreadRequestsResolved,
@@ -114,6 +124,66 @@ describe("declining approvals before sending", () => {
   });
 });
 
+describe("running a command card", () => {
+  const failure = AsyncResult.failure(Cause.fail(new Error("not connected")));
+
+  function setup(options: { readonly startTurnFails?: boolean } = {}) {
+    const calls: Array<{ readonly command: string; readonly input?: unknown }> = [];
+    const base = {
+      thread: {
+        environmentId: EnvironmentId.make("env"),
+        id: ThreadId.make("target"),
+        runtimeMode: "approval-required",
+        interactionMode: "plan",
+      },
+      text: "/plan amend",
+      messageId: MessageId.make("command-message"),
+      startTurn: async (request: { readonly input: unknown }) => {
+        calls.push({ command: "startTurn", input: request.input });
+        return options.startTurnFails ? failure : AsyncResult.success(undefined);
+      },
+      dismiss: async () => {
+        calls.push({ command: "dismiss" });
+      },
+    } as const;
+    return { calls, base };
+  }
+
+  it("sends the command alone to the target chat behind its running turn, then dismisses", async () => {
+    const { calls, base } = setup();
+    const result = await runCommandCard(base);
+
+    expect(result._tag).toBe("Success");
+    expect(calls).toEqual([
+      {
+        command: "startTurn",
+        input: {
+          commandId: "command-message",
+          threadId: "target",
+          message: {
+            messageId: "command-message",
+            role: "user",
+            text: "/plan amend",
+            attachments: [],
+          },
+          runtimeMode: "approval-required",
+          interactionMode: "plan",
+          dispatchMode: "queue",
+        },
+      },
+      { command: "dismiss" },
+    ]);
+  });
+
+  it("dismisses nothing and returns the failure when the send fails", async () => {
+    const { calls, base } = setup({ startTurnFails: true });
+    const result = await runCommandCard(base);
+
+    expect(result).toBe(failure);
+    expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
+  });
+});
+
 describe("pruning resolved user input drafts", () => {
   const answered = userInputDraftKey("env", "thread", "answered");
   const pending = userInputDraftKey("env", "thread", "pending");
@@ -132,6 +202,48 @@ describe("pruning resolved user input drafts", () => {
       [otherThread]: 3,
       [otherEnvironment]: 4,
     });
+  });
+});
+
+describe("returning unsent answers", () => {
+  it("takes only the typed answers of the unanswered requests on that thread", () => {
+    const drafts = {
+      [userInputDraftKey("env", "thread", "stopped")]: {
+        color: { customAnswer: "  Deep teal " },
+        size: { selectedOptionValues: ["Large"] },
+      },
+      [userInputDraftKey("env", "thread", "answered")]: { color: { customAnswer: "Red" } },
+      [userInputDraftKey("env", "thread-2", "stopped")]: { color: { customAnswer: "Blue" } },
+    };
+    expect(unsentCustomAnswers(drafts, "env", "thread", ["stopped"])).toEqual(["Deep teal"]);
+  });
+
+  it("puts them after the composer's own text", () => {
+    expect(appendUnsentAnswers("", ["Deep teal"])).toBe("Deep teal");
+    expect(appendUnsentAnswers("my draft\n", ["Deep teal", "Large"])).toBe(
+      "my draft\n\nDeep teal\n\nLarge",
+    );
+  });
+});
+
+describe("displacedCustomAnswer", () => {
+  const question = { id: "color", options: [{ label: "Red" }, { label: "Green" }] };
+
+  it("hands back typed text an option replaced", () => {
+    const draft = { customAnswer: "Neither. Use a deep teal gradient. " };
+    const next = togglePendingUserInputOptionSelection(question, draft, "Green");
+    expect(displacedCustomAnswer(draft, next)).toBe("Neither. Use a deep teal gradient.");
+  });
+
+  it("hands back nothing when the option was not taken or nothing was typed", () => {
+    const draft = { customAnswer: "teal" };
+    expect(
+      displacedCustomAnswer(draft, togglePendingUserInputOptionSelection(question, draft, "Blue")),
+    ).toBe("");
+    const blank = { customAnswer: "  " };
+    expect(
+      displacedCustomAnswer(blank, togglePendingUserInputOptionSelection(question, blank, "Red")),
+    ).toBe("");
   });
 });
 
@@ -158,7 +270,7 @@ describe("announcing resolved thread requests", () => {
     announce([{ id: first, status: "cancelled" }, pending(second)]);
     announce([
       { id: first, status: "cancelled" },
-      { id: second, status: "resolved" },
+      { id: second, status: "resolved", answers: { color: "Red" } },
     ]);
 
     expect(recorder.events).toEqual([
@@ -166,6 +278,25 @@ describe("announcing resolved thread requests", () => {
       { environmentId, threadId, pendingRequestIds: [second], unansweredRequestIds: [first] },
       { environmentId, threadId, pendingRequestIds: [], unansweredRequestIds: [first] },
     ]);
+  });
+
+  it("counts a question that settles without answers as unanswered", () => {
+    using recorder = record();
+    const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
+    const answered = { id: second, status: "resolved" as const, answers: { color: "Red" } };
+
+    announce([
+      { id: first, status: "pending" },
+      { id: second, status: "pending" },
+    ]);
+    announce([{ id: first, status: "resolved" }, answered]);
+
+    expect(recorder.events.at(-1)).toEqual({
+      environmentId,
+      threadId,
+      pendingRequestIds: [],
+      unansweredRequestIds: [first],
+    });
   });
 });
 
@@ -267,6 +398,46 @@ describe("pending v2 questions", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("carries an ask card's title, when and progress, and keeps later and optional cards quiet", () => {
+    const question = projection.turnItems[0] as QuestionItem;
+    const asks = (["now", "later", "optional"] as const).map((when, index) => ({
+      request: {
+        ...projection.runtimeRequests[0]!,
+        id: RuntimeRequestId.make(`ask-${when}`),
+        when,
+      },
+      item: {
+        ...question,
+        id: TurnItemId.make(`ask-${when}-item`),
+        ordinal: index,
+        requestId: RuntimeRequestId.make(`ask-${when}`),
+        title: `Card ${when}`,
+        ...(when === "now" ? { progress: { at: 1, of: 4 } } : {}),
+      },
+    }));
+    const pending = derivePendingThreadRequests({
+      runtimeRequests: asks.map((ask) => ask.request),
+      turnItems: asks.map((ask) => ask.item),
+    });
+
+    expect(
+      pending.userInputs.map(({ requestId, when, title, progress }) => ({
+        requestId,
+        when,
+        title,
+        progress,
+      })),
+    ).toEqual([
+      { requestId: "ask-now", when: "now", title: "Card now", progress: { at: 1, of: 4 } },
+    ]);
+    expect(
+      pending.quietUserInputs.map(({ requestId, when, title }) => ({ requestId, when, title })),
+    ).toEqual([
+      { requestId: "ask-later", when: "later", title: "Card later" },
+      { requestId: "ask-optional", when: "optional", title: "Card optional" },
     ]);
   });
 });
@@ -390,6 +561,7 @@ describe("question history through exact row replacements", () => {
     const whileOverlaid = step(updated(current, assistantItem(2, "Hello there")));
     expect(whileOverlaid[0]).toBe(answered[0]);
     expect(whileOverlaid[3]).toBe(answered[3]);
+    expect(getProjectionArrayReplacementIndex(answered, whileOverlaid)).toBe(2);
 
     const changedAnswer = step({
       ...current,
@@ -442,6 +614,7 @@ it("loads only child approvals and retains their destination across environments
         },
       ],
       userInputs: [],
+      quietUserInputs: [],
     }),
   );
   const readDetails = vi.fn((ref: ScopedThreadRef) => details(threadKey(ref)));
@@ -459,6 +632,7 @@ it("loads only child approvals and retains their destination across environments
   registry.set(details(threadKey({ environmentId: remote, threadId: childId })), {
     approvals: [],
     userInputs: [],
+    quietUserInputs: [],
   });
   expect(registry.get(approvalsAtom(parent))).toEqual([pending[0]]);
   readDetails.mockClear();

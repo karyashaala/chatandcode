@@ -1,10 +1,7 @@
 import { elevenLabsIcon, openRouterIcon, xaiIcon } from "@cctools/client-runtime/provider-clients";
-import {
-  CLOUD_SPEECH_LABELS,
-  ProviderDriverKind,
-  type CloudSpeechProvider,
-  type ReadAloudSettings,
-} from "@cctools/contracts";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ReadAloudSettings } from "@cctools/contracts/readAloud";
+import { CLOUD_SPEECH_LABELS, type CloudSpeechProvider } from "@cctools/contracts/speech";
 import { CpuIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";

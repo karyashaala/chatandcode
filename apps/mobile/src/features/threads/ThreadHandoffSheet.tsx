@@ -3,7 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@cctools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

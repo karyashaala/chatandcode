@@ -1,4 +1,4 @@
-import { trimUnescapedCliArgEdges } from "@cctools/contracts";
+import { trimUnescapedCliArgEdges } from "@cctools/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@cctools/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

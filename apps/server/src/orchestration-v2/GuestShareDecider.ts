@@ -1,15 +1,19 @@
+import type { GuestMessageId } from "@cctools/contracts/baseSchemas";
+import type {
+  GuestMessageAttribution,
+  OrchestrationMessageContext,
+} from "@cctools/contracts/composerContext";
 import {
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
-  type GuestMessageAttribution,
-  type GuestMessageId,
-  type OrchestrationMessageContext,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ServerCommand,
   type ThreadGuestMessage,
   type ThreadGuestShare,
-} from "@cctools/contracts";
+} from "@cctools/contracts/guestShare";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ServerCommand,
+} from "@cctools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 
@@ -128,7 +132,13 @@ export function decideGuestShareCommand(input: {
     case "thread.guest-share.close":
       return share === null ? Result.succeed(thread) : withShare(null);
     case "thread.guest-share.redeem": {
-      if (share === null || share.id !== command.shareId || isExpired(share, now)) {
+      if (
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
+        share === null ||
+        share.id !== command.shareId ||
+        isExpired(share, now)
+      ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
       if (share.guestName !== null) return Result.fail(GUEST_FAILURE.used);
@@ -136,6 +146,8 @@ export function decideGuestShareCommand(input: {
     }
     case "thread.guest-message.submit": {
       if (
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
         share === null ||
         share.id !== command.shareId ||
         share.guestName === null ||

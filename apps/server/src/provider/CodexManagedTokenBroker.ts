@@ -1,10 +1,11 @@
-// @effect-diagnostics nodeBuiltinImport:off - Server-owned private pipe/Unix socket, never a public listener.
+// oxlint-disable effecttsgo/node-builtin-import -- Server-owned private pipe/Unix socket, never a public listener.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
-import { EnvironmentId, ProviderInstanceId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

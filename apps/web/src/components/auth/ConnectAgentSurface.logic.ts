@@ -2,9 +2,9 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
   parseMcpApprovalCode,
-} from "@cctools/contracts";
+} from "@cctools/contracts/auth";
+import { isRuntimeModeAbove } from "@cctools/contracts/providerPolicy";
 import { isLoopbackHost } from "@cctools/shared/preview";
 
 /**

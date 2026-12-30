@@ -4,7 +4,7 @@ import {
   type IssueComment,
   type IssueEvent,
   type IssueState,
-} from "@cctools/contracts";
+} from "@cctools/contracts/issue";
 import {
   IssueTrackerError,
   type IssueScopeTarget,

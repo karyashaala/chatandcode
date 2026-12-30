@@ -1,5 +1,7 @@
-import { scopedThreadKey } from "@cctools/client-runtime/environment";
-import type { DevicePlatform, ScopedThreadRef } from "@cctools/contracts";
+import { scopedThreadKey, scopeThreadRef } from "@cctools/client-runtime/environment";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
+import type { DevicePlatform } from "@cctools/contracts/device";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { create } from "zustand";
 
 export interface PreviewMiniPlayerPosition {
@@ -13,7 +15,12 @@ export interface PreviewMiniPlayerSize {
 }
 
 export type PreviewMiniPlayerSource =
-  | { readonly kind: "browser"; readonly tabId: string }
+  | {
+      readonly kind: "browser";
+      readonly tabId: string;
+      /** A side chat's tab floating over the chat whose panel hosts that side chat. */
+      readonly threadId?: ThreadId;
+    }
   | {
       readonly kind: "device";
       readonly hostId: string;
@@ -61,10 +68,24 @@ export function previewMiniPlayerSourceKey(source: PreviewMiniPlayerSource): str
 
 export const COMPUTER_MINI_PLAYER_SOURCE: PreviewMiniPlayerSource = { kind: "computer" };
 
-export const browserMiniPlayerSource = (tabId: string): PreviewMiniPlayerSource => ({
+export const browserMiniPlayerSource = (
+  tabId: string,
+  threadId?: ThreadId,
+): PreviewMiniPlayerSource => ({
   kind: "browser",
   tabId,
+  ...(threadId === undefined ? {} : { threadId }),
 });
+
+/** The thread whose preview state backs a floating source shown over `ref`'s chat. */
+export function previewMiniPlayerSourceThreadRef(
+  ref: ScopedThreadRef,
+  source: PreviewMiniPlayerSource,
+): ScopedThreadRef {
+  return source.kind === "browser" && source.threadId !== undefined
+    ? scopeThreadRef(ref.environmentId, source.threadId)
+    : ref;
+}
 
 export const usePreviewMiniPlayerStore = create<PreviewMiniPlayerStoreState>()((set) => ({
   byThreadKey: {},

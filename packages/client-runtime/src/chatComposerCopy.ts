@@ -1,8 +1,8 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** Hero heading, sub-line and composer placeholder for a chat in each mode. */
-export function resolveChatComposerCopy(chatSubMode: "chat" | "work", resolve: M = mFallback) {
+export function resolveChatComposerCopy(chatSubMode: "chat" | "work", resolve: M = mSource) {
   return chatSubMode === "work"
     ? {
         heading: resolve(msg("What should we work on?")),

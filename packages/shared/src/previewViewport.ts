@@ -1,9 +1,9 @@
-import type {
-  PreviewAutomationResizeInput,
-  PreviewViewportPresetId,
-  PreviewViewportSetting,
-} from "@cctools/contracts";
-import { PREVIEW_VIEWPORT_PRESET_IDS } from "@cctools/contracts";
+import {
+  type PreviewViewportPresetId,
+  type PreviewViewportSetting,
+  PREVIEW_VIEWPORT_PRESET_IDS,
+} from "@cctools/contracts/preview";
+import type { PreviewAutomationResizeInput } from "@cctools/contracts/previewAutomation";
 
 export interface PreviewViewportPreset {
   readonly id: PreviewViewportPresetId;

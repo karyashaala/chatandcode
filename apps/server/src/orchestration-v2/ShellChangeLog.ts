@@ -1,4 +1,5 @@
-import type { ApplicationStoredEvent, ThreadId } from "@cctools/contracts";
+import type { ApplicationStoredEvent } from "@cctools/contracts/applicationEvent";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
 
 import {
   isSubagentTranscriptEvent,

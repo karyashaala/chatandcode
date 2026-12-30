@@ -5,7 +5,7 @@ import type {
   ToolActivityNativeAppReference,
   ToolActivitySource,
   ToolActivitySurface,
-} from "@cctools/contracts";
+} from "@cctools/contracts/providerRuntime";
 
 export interface ExtractedToolActivityPresentation {
   readonly viewedImagePath?: string;

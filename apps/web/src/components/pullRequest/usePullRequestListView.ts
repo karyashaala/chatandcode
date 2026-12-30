@@ -1,18 +1,24 @@
 import type { EnvironmentConnectionPhase } from "@cctools/client-runtime/connection";
+import {
+  pullRequestProjectRefKey,
+  type EnvironmentPullRequestEntry,
+  type MergedPullRequestList,
+  pullRequestProjectQueries,
+  type PullRequestHostAvailability,
+} from "@cctools/client-runtime/pull-request-list-merge";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
 import {
   boundPullRequestFilters,
   combinePullRequestFilters,
   parsePullRequestQuery,
 } from "@cctools/client-runtime/pull-request-query";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestInvolvement,
-  type PullRequestListFilters,
-  type PullRequestListResult,
-  type PullRequestListState,
-} from "@cctools/contracts";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type {
+  PullRequestInvolvement,
+  PullRequestListFilters,
+  PullRequestListResult,
+  PullRequestListState,
+} from "@cctools/contracts/pullRequest";
 import { useEffect, useState } from "react";
 
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";
@@ -27,24 +33,17 @@ import {
   pullRequestEntryViewer,
   pullRequestEnvironmentSetKey,
   pullRequestHostActions,
-  pullRequestProjectRefKey,
   resolveProjectScope,
   resolveQueryEnvironmentIds,
   resolveSelectedEnvironmentId,
   sortPullRequestGroups,
   withDiffStat,
-  type EnvironmentPullRequestEntry,
-  type MergedPullRequestList,
   type PullRequestDiffStats,
   type PullRequestGroup,
   type PullRequestListOverride,
 } from "./pullRequestList.logic";
 import type { PullRequestExpectedHost } from "./PullRequestListFilters";
 import type { PullRequestListPreferences, PullRequestListSort } from "./pullRequestListPreferences";
-import {
-  pullRequestProjectQueries,
-  type PullRequestHostAvailability,
-} from "./pullRequestProjectAssignment.logic";
 import { pullRequestFilterProjects } from "@cctools/client-runtime/pull-request-project-filter";
 import { pullRequestListEntryId } from "./pullRequestListGroups.logic";
 

@@ -1,4 +1,5 @@
-import { ServerSettings, SourceControlProviderKind } from "@cctools/contracts";
+import { ServerSettings } from "@cctools/contracts/settings";
+import { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

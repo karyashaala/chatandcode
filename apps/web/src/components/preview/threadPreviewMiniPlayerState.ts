@@ -2,8 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import type { DeviceScreenSize } from "@cctools/client-runtime/device/stream";
 import { scopedThreadKey } from "@cctools/client-runtime/environment";
 import type { PreviewStreamViewport } from "@cctools/client-runtime/preview/server-browser-stream";
-import { FILL_PREVIEW_VIEWPORT, type ScopedThreadRef } from "@cctools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import { FILL_PREVIEW_VIEWPORT } from "@cctools/contracts/preview";
+import * as Atom from "effect/reactivity/Atom";
 import { create } from "zustand";
 
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
@@ -16,6 +17,7 @@ import {
   type PreviewMiniPlayerState,
   browserMiniPlayerSource,
   previewMiniPlayerSourceKey,
+  previewMiniPlayerSourceThreadRef,
 } from "~/previewMiniPlayerStore";
 import { useThreadPreviewState } from "~/previewStateStore";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
@@ -106,7 +108,9 @@ export function useThreadPreviewCanvasSource(
 ): ChatCanvasPreview | null {
   const source = miniPlayer?.source ?? null;
   const browser = useBrowserMiniPlayerSource(
-    threadRef,
+    threadRef && source?.kind === "browser"
+      ? previewMiniPlayerSourceThreadRef(threadRef, source)
+      : null,
     source?.kind === "browser" ? source.tabId : null,
   );
   const sourceKey = source ? previewMiniPlayerSourceKey(source) : null;

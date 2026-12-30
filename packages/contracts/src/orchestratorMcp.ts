@@ -22,6 +22,7 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import {
+  ScheduledTask,
   ScheduledTaskRunStatus,
   ScheduledTaskSchedule,
   ScheduledTaskUpsertSchedule,
@@ -41,10 +42,17 @@ import {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
+  OrchestrationV2FileOperation,
   OrchestrationV2RunStatus,
   OrchestrationV2TurnItemStatus,
+  type OrchestrationV2ThreadHandoff,
+  isProviderNativeSubagentThread,
 } from "./orchestrationV2.ts";
-import { ProviderOptionSelection, ProviderOptionSelectionValue } from "./model.ts";
+import {
+  ProviderOptionSelection,
+  ProviderOptionSelections,
+  ProviderOptionSelectionValue,
+} from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
@@ -97,6 +105,19 @@ export const OrchestratorMcpTargetOptions = Schema.Union([
   OrchestratorMcpTargetOptionsFromRecord,
 ]);
 export type OrchestratorMcpTargetOptions = typeof OrchestratorMcpTargetOptions.Type;
+
+const OrchestratorMcpModelSelectionJsonSchema = Schema.toJsonSchemaDocument(
+  Schema.Struct({
+    instanceId: Schema.String,
+    model: Schema.String,
+    options: Schema.optional(Schema.NullOr(ProviderOptionSelections)),
+  }),
+).schema;
+
+// Advertise the canonical shape, but decode with ModelSelection so legacy `provider` calls still work.
+export const OrchestratorMcpModelSelection = Schema.Any.check(
+  Schema.makeFilter(() => true, { toJsonSchema: () => OrchestratorMcpModelSelectionJsonSchema }),
+).pipe(Schema.decodeTo(ModelSelection, SchemaTransformation.passthrough({ strict: false })));
 
 export const OrchestratorMcpTarget = Schema.Struct({
   providerInstanceId: Schema.optional(
@@ -211,6 +232,54 @@ export const orchestratorMcpQuestionBlocksSend = (
   requestIds: ReadonlyArray<string>,
 ): string =>
   `Nothing was sent: thread ${threadId} is waiting on a question, and a message cannot reach it. Read the question with t3_pending_request action read, threadId ${threadId}, and requestId ${requestIds.join(" or ")}. Answer it with action respond only when the answer follows from the user's instructions; otherwise ask the user. Never guess an answer.`;
+
+/** Why `t3_thread_send` refused a subagent its provider runs. Nothing was sent or claimed. */
+export const orchestratorMcpReadOnlySubagentSend = (input: {
+  readonly threadId: string;
+  readonly parentThreadId: string | null;
+  readonly callerIsParent: boolean;
+}): string => {
+  const next = input.callerIsParent
+    ? " It is your own subagent: use your provider's subagent tool if it can still reach it."
+    : input.parentThreadId === null
+      ? ""
+      : ` To change its work, message its parent thread ${input.parentThreadId}.`;
+  return `Nothing was sent: thread ${input.threadId} is a subagent its provider runs, so it is read-only. Do not send to it again. t3_thread_read shows its work.${next}`;
+};
+
+const OrchestratorMcpThreadReadOnly = Schema.optional(Schema.Literal(true)).annotate({
+  description:
+    "A subagent its provider runs. Read it, but t3_thread_send refuses it; to change its work, message its parent thread. Absent when the thread takes messages.",
+});
+
+/** `readOnly` for a list or read result: set only on provider-run subagents. */
+export const orchestratorMcpThreadReadOnly = (
+  thread: Parameters<typeof isProviderNativeSubagentThread>[0],
+): { readonly readOnly?: true } =>
+  isProviderNativeSubagentThread(thread) ? { readOnly: true } : {};
+
+const OrchestratorMcpThreadMovedTo = Schema.optional(
+  Schema.Struct({ environmentId: EnvironmentId, label: Schema.String, threadId: ThreadId }),
+).annotate({
+  description:
+    "This thread moved to a linked environment and continues there as `threadId`. This is the old copy: its status and settled state are out of date.",
+});
+
+/** `movedTo` for a list or read result: set only on the copy a finished move left behind. */
+export const orchestratorMcpThreadMovedTo = ({
+  handoff,
+}: {
+  readonly handoff?: OrchestrationV2ThreadHandoff | null | undefined;
+}): { readonly movedTo?: typeof OrchestratorMcpThreadMovedTo.Type } =>
+  handoff?.state === "departed"
+    ? {
+        movedTo: {
+          environmentId: handoff.environmentId,
+          label: handoff.label,
+          threadId: handoff.threadId,
+        },
+      }
+    : {};
 
 // Set only on results for still-running tasks whose completion will wake the parent.
 export const ORCHESTRATOR_MCP_RUNNING_TASK_NEXT =
@@ -371,6 +440,7 @@ export const OrchestratorMcpThreadListInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   projectId: OrchestratorMcpProjectTarget,
   allProjects: Schema.optional(Schema.Boolean),
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   statuses: Schema.optional(
     Schema.Array(OrchestratorMcpThreadStatus).check(Schema.isMaxLength(10)),
   ),
@@ -378,6 +448,7 @@ export const OrchestratorMcpThreadListInput = Schema.Struct({
   settled: Schema.optional(Schema.Boolean),
   snoozed: Schema.optional(Schema.Boolean),
   includeSubagents: Schema.optional(Schema.Boolean),
+  archived: Schema.optional(Schema.Boolean),
   cursor: Schema.optional(NonNegativeInt),
   limit: Schema.optional(clampedPositiveInt(100)),
 });
@@ -397,6 +468,8 @@ export type OrchestratorMcpThreadPullRequest = typeof OrchestratorMcpThreadPullR
 /** Background work still open on the thread, as its provider reported it. */
 export const OrchestratorMcpThreadBackgroundTask = Schema.Struct({
   taskId: TrimmedNonEmptyString,
+  /** The run that started this task, when known. It can precede the latest run. */
+  runId: Schema.optional(RunId),
   kind: Schema.Literals(["subagent", "command", "monitor", "background_task"]),
   description: Schema.optional(TrimmedNonEmptyString),
   /** The agent waits on this command or monitor. Other kinds always hold the thread. */
@@ -438,8 +511,12 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   waitingForInput: Schema.optional(Schema.Boolean),
   parentThreadId: Schema.NullOr(ThreadId),
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
+  readOnly: OrchestratorMcpThreadReadOnly,
+  movedTo: OrchestratorMcpThreadMovedTo,
   /** The linked environment's thread that delegated this one; absent otherwise. */
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+  /** Set on archived threads only. */
+  archivedAt: Schema.optional(IsoDateTime),
   itemCount: NonNegativeInt,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -458,7 +535,9 @@ export type OrchestratorMcpThreadListResult = typeof OrchestratorMcpThreadListRe
 
 export const OrchestratorMcpThreadReadInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
-  threadId: ThreadId,
+  threadId: ThreadId.annotate({
+    description: "Thread id (last segment of `t3-thread://v2/<envId>/<threadId>`).",
+  }),
   itemId: Schema.optional(TurnItemId),
   textOffset: Schema.optional(NonNegativeInt),
   view: Schema.optional(Schema.Literals(["messages", "activity"])),
@@ -497,6 +576,8 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   parentThreadId: Schema.NullOr(ThreadId),
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
+  readOnly: OrchestratorMcpThreadReadOnly,
+  movedTo: OrchestratorMcpThreadMovedTo,
   /** The linked environment's thread that delegated this one; absent otherwise. */
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   runCount: NonNegativeInt,
@@ -546,9 +627,16 @@ export const OrchestratorMcpThreadTimelineItem = Schema.Struct({
   creationSource: Schema.NullOr(OrchestrationV2CreationSource),
   senderThreadId: Schema.optional(ThreadId),
   type: Schema.String,
+  fileOperation: Schema.optional(OrchestrationV2FileOperation),
   status: OrchestrationV2TurnItemStatus,
   title: Schema.NullOr(Schema.String),
+  /** A provider description appears on the first text page only. */
+  commandDescription: Schema.optional(Schema.String),
+  commandDescriptionTruncated: Schema.optional(Schema.Literal(true)),
   text: Schema.NullOr(Schema.String),
+  /** Redacted command fragments covered by this text page, without the prompt or separator. */
+  commandInput: Schema.optional(Schema.String),
+  commandOutput: Schema.optional(Schema.String),
   textTruncated: Schema.Boolean,
   nextTextOffset: Schema.optional(Schema.NullOr(NonNegativeInt)),
   updatedAt: IsoDateTime,
@@ -597,6 +685,8 @@ export const OrchestratorMcpThreadSendResult = Schema.Struct({
   taskId: Schema.optional(NodeId),
   status: OrchestrationV2RunStatus,
   delivery: Schema.Literals(["started", "queued", "steered", "restarted"]),
+  /** With `steered`: whether the provider has read the message yet. */
+  read: Schema.optional(Schema.Boolean),
 });
 export type OrchestratorMcpThreadSendResult = typeof OrchestratorMcpThreadSendResult.Type;
 
@@ -623,6 +713,7 @@ export const OrchestratorMcpThreadWaitInput = Schema.Struct({
 export type OrchestratorMcpThreadWaitInput = typeof OrchestratorMcpThreadWaitInput.Type;
 
 export const OrchestratorMcpThreadWaitResult = Schema.Struct({
+  pendingQuestionRequestIds: Schema.optional(Schema.Array(RuntimeRequestId)),
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
   status: OrchestratorMcpThreadStatus,
@@ -677,6 +768,11 @@ export const OrchestratorMcpCapabilitiesInput = Schema.Struct({
       description: "Match model ids and labels. Replaces the short list.",
     }),
   ),
+  refresh: Schema.optional(
+    Schema.Boolean.annotate({
+      description: "Re-probe provider model catalogs.",
+    }),
+  ),
 });
 export type OrchestratorMcpCapabilitiesInput = typeof OrchestratorMcpCapabilitiesInput.Type;
 
@@ -728,7 +824,9 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
     threadId: ThreadId,
     handoffId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
   }),
-  projectId: ProjectId,
+  /** A No project move carries its folder as a pending tar upload instead of a project. */
+  projectId: Schema.optional(ProjectId),
+  scratch: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
   modelSelection: ModelSelection,
   runtimeMode: Schema.optional(RuntimeMode),
@@ -867,13 +965,17 @@ export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
   bindToCurrentThread: Schema.optional(
     Schema.Boolean.annotate({
       description:
-        "Post here, else new thread per run. Unset: true in own project, else false; updates keep it.",
+        "Post here, else new thread per run. Unset: true in own project; updates keep it.",
     }),
   ),
   freshSession: Schema.optional(
     Schema.Boolean.annotate({
-      description:
-        "Runs share one thread but each starts a fresh session. Unbound: the first run makes the thread.",
+      description: "Runs share one thread, each in a fresh session.",
+    }),
+  ),
+  sendMode: Schema.optional(
+    Schema.Literals(["queue", "auto"]).annotate({
+      description: "Use `auto` when the bound thread's agent waits in one long turn.",
     }),
   ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -893,14 +995,18 @@ export type OrchestratorMcpSaveScheduledTaskInput =
 export const OrchestratorMcpScheduledTask = Schema.Struct({
   scheduledTaskId: ScheduledTaskId,
   title: Schema.String,
-  prompt: Schema.String,
+  prompt: Schema.optional(Schema.String).annotate({
+    description: "Lists omit it unless `scheduledTaskId` is given.",
+  }),
   enabled: Schema.Boolean,
   projectId: ProjectId,
   boundThreadId: Schema.NullOr(ThreadId),
   freshSession: Schema.Boolean,
+  sendMode: ScheduledTask.fields.sendMode,
   schedule: ScheduledTaskSchedule,
   nextRunAt: Schema.NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
+  lastRunQueued: ScheduledTask.fields.lastRunQueued,
   webhookUrl: Schema.optional(Schema.String).annotate({
     description:
       "Webhook bearer URL, returned only on task creation to callers allowed to run it. Lists and updates omit it; the user can copy it from Settings. Creation may omit it without ChatAndCode Connect remote access or run permission.",
@@ -942,6 +1048,7 @@ export const OrchestratorMcpUpdateScheduledTaskInput = Schema.Struct({
   enabled: Schema.optional(Schema.Boolean),
   bindToCurrentThread: Schema.optional(Schema.Boolean),
   freshSession: Schema.optional(Schema.Boolean),
+  sendMode: OrchestratorMcpScheduleTaskInput.fields.sendMode,
 });
 export type OrchestratorMcpUpdateScheduledTaskInput =
   typeof OrchestratorMcpUpdateScheduledTaskInput.Type;
@@ -959,6 +1066,9 @@ const RequestSecretFields = Schema.Array(
     secret: Schema.optional(Schema.Boolean).annotate({
       description: "false shows the typed value, e.g. an email.",
     }),
+    optional: Schema.optional(Schema.Boolean).annotate({
+      description: "true: may be left empty, then missing from `files`.",
+    }),
   }),
 )
   .check(Schema.isMinLength(1), Schema.isMaxLength(8))
@@ -969,6 +1079,227 @@ const RequestSecretFields = Schema.Array(
         : "Field names must be unique.",
     ),
   );
+
+const words = (max: number) =>
+  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max), Schema.isPattern(/\S/));
+const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
+const limit = <T>(ok: (value: T) => boolean, message: string) =>
+  Schema.makeFilter((value: T) => ok(value) || message);
+
+const AskOption = Schema.Struct({
+  label: words(60).annotate({ description: "What it says." }),
+  detail: Schema.optional(
+    words(140).annotate({
+      description: "One line under the label: what it means for the user, or its cost.",
+    }),
+  ),
+  reply: Schema.optional(
+    words(300).annotate({ description: "The exact words a tap sends. Default: `label`." }),
+  ),
+  recommended: Schema.optional(Schema.Boolean.annotate({ description: "Your pick. At most one." })),
+}).annotate({ identifier: "AskOption" });
+type AskOption = typeof AskOption.Type;
+
+// One list shape for every block, so the advertised schema carries it once. Per-block counts are
+// checked on the block.
+const Options = Schema.Array(AskOption)
+  .annotate({
+    description:
+      "choice: 2 to 7 options. buttons: 1 to 3 buttons, sent on tap. confirm: 1 or 2 other buttons beside the confirm, or leave it out.",
+  })
+  .check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(7),
+    limit(
+      (list: ReadonlyArray<AskOption>) =>
+        list.filter((option) => option.recommended === true).length <= 1,
+      "Mark at most one option recommended.",
+    ),
+  );
+const sized = (list: ReadonlyArray<AskOption> | undefined, min: number, max: number) =>
+  list === undefined || (list.length >= min && list.length <= max);
+
+const shared = {
+  title: words(140).annotate({ description: "The question, or what you need done, in one line." }),
+  context: Schema.optional(
+    words(400).annotate({
+      description: "Up to 2 short lines of Markdown under the title: why you ask, what you found.",
+    }),
+  ),
+  topic: Schema.optional(
+    words(40).annotate({
+      description:
+        "A short name for the card's top line and the Waiting list. Default: the chat title.",
+    }),
+  ),
+  when: Schema.optional(
+    Schema.Literals(["now", "later", "optional"]).annotate({
+      description:
+        "now (default): you are waiting on the user. Buttons only: later is something they do whenever they're ready, such as stopping a test app; it stays until used and never notifies. optional is an offer they may ignore; it never notifies and goes once they send anything.",
+    }),
+  ),
+  progress: Schema.optional(
+    Schema.Struct({ at: count, of: count })
+      .annotate({ description: "One question in a series: question `at` of `of`." })
+      .check(limit((p: { at: number; of: number }) => p.at <= p.of, "`at` can't be past `of`.")),
+  ),
+  shortcuts: Schema.optional(
+    Schema.Array(words(40)).check(Schema.isMaxLength(3)).annotate({
+      description: 'Up to 3 extra one-tap replies, sent as written, such as "Not sure".',
+    }),
+  ),
+};
+
+const Part = Schema.Struct({
+  title: words(140).annotate({ description: "This part's question." }),
+  options: Options,
+  multiple: Schema.optional(Schema.Boolean),
+}).check(
+  limit(
+    (part: { options: ReadonlyArray<AskOption> }) => sized(part.options, 2, 7),
+    "Each part needs 2 to 7 options.",
+  ),
+);
+
+const AskChoice = Schema.Struct({
+  type: Schema.Literal("choice"),
+  ...shared,
+  options: Schema.optional(Options),
+  multiple: Schema.optional(
+    Schema.Boolean.annotate({ description: "choice: the user may tick several." }),
+  ),
+  parts: Schema.optional(
+    Schema.Array(Part).check(Schema.isMinLength(2), Schema.isMaxLength(4)).annotate({
+      description:
+        "choice, instead of `options`: 2 to 4 questions in one card, sent together. Any may be skipped.",
+    }),
+  ),
+}).check(
+  limit(
+    (ask: {
+      options?: ReadonlyArray<AskOption> | undefined;
+      parts?: ReadonlyArray<unknown> | undefined;
+    }) => (ask.options === undefined) !== (ask.parts === undefined),
+    "A choice needs `options` or `parts`, not both.",
+  ),
+  limit(
+    (ask: { options?: ReadonlyArray<AskOption> | undefined }) => sized(ask.options, 2, 7),
+    "A choice needs 2 to 7 options.",
+  ),
+);
+
+const AskButtons = Schema.Struct({
+  type: Schema.Literal("buttons"),
+  ...shared,
+  options: Options,
+}).check(
+  limit(
+    (ask: { options: ReadonlyArray<AskOption> }) => sized(ask.options, 1, 3),
+    "Buttons are 1 to 3.",
+  ),
+);
+
+const AskConfirm = Schema.Struct({
+  type: Schema.Literal("confirm"),
+  ...shared,
+  done: words(300).annotate({ description: 'confirm: what "done" means once it runs.' }),
+  checked: words(300).annotate({ description: "confirm: what you already checked." }),
+  tryThis: Schema.optional(
+    words(300).annotate({
+      description:
+        'confirm: one thing to try on the real app first. The button stays locked until they tick "I tried it".',
+    }),
+  ),
+  cost: Schema.optional(
+    words(80).annotate({
+      description: 'confirm: what it costs, such as "$0", and the cap you recommend.',
+    }),
+  ),
+  confirm: words(40).annotate({
+    description: 'confirm: the button\'s words, which are also its reply, such as "ship it".',
+  }),
+  hold: Schema.optional(
+    Schema.Boolean.annotate({
+      description: "confirm, for a step that can't be undone: the user presses and holds.",
+    }),
+  ),
+  options: Schema.optional(Options),
+}).check(
+  limit(
+    (ask: { options?: ReadonlyArray<AskOption> | undefined }) => sized(ask.options, 1, 2),
+    "A confirm has at most 2 other buttons.",
+  ),
+);
+
+const Step = Schema.Struct({
+  do: words(200).annotate({ description: "Where to click or what to type. Markdown." }),
+  see: Schema.optional(
+    words(200).annotate({
+      description: 'What they should see after, such as "a purple **Merged** badge".',
+    }),
+  ),
+  url: Schema.optional(
+    Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/)).annotate({
+      description: "A page this step opens.",
+    }),
+  ),
+});
+
+const AskSteps = Schema.Struct({
+  type: Schema.Literal("steps"),
+  ...shared,
+  steps: Schema.Array(Step).check(Schema.isMinLength(1), Schema.isMaxLength(6)).annotate({
+    description:
+      "steps: a task only the user can do, on one screen. The card adds Done, Screenshot and Something looks wrong.",
+  }),
+});
+
+const AskText = Schema.Struct({
+  type: Schema.Literal("text"),
+  ...shared,
+  draft: Schema.optional(
+    words(2000).annotate({
+      description:
+        'text: a draft to approve or edit. "Looks good" sends "looks good"; an edit sends the new text.',
+    }),
+  ),
+});
+
+const AskCommand = Schema.Struct({
+  type: Schema.Literal("command"),
+  ...shared,
+  command: words(200).annotate({
+    description: 'command: the exact text to run, such as "/plan amend". Sent alone, as the user.',
+  }),
+  threadId: Schema.optional(
+    words(200).annotate({ description: "command: the chat to run it in. Default: this chat." }),
+  ),
+});
+
+// Every card accepts `when`, so a quiet value on another card is refused here instead of being dropped by decoding.
+export const OrchestratorMcpAskUserInput = Schema.Union([
+  AskChoice,
+  AskButtons,
+  AskConfirm,
+  AskSteps,
+  AskText,
+  AskCommand,
+]).check(
+  limit(
+    (ask: { type: string; when?: string | undefined }) =>
+      ask.type === "buttons" || ask.when === undefined || ask.when === "now",
+    "Only a buttons card can be later or optional.",
+  ),
+);
+export type OrchestratorMcpAskUserInput = typeof OrchestratorMcpAskUserInput.Type;
+
+export const OrchestratorMcpAskUserResult = Schema.Struct({
+  askId: words(200),
+  replaced: Schema.optional(
+    words(140).annotate({ description: "Title of your older open card that this one replaced." }),
+  ),
+});
+export type OrchestratorMcpAskUserResult = typeof OrchestratorMcpAskUserResult.Type;
 
 export const OrchestratorMcpRequestSecretInput = Schema.Struct({
   label: TrimmedNonEmptyString.annotate({

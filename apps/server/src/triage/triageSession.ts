@@ -1,7 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeOS from "node:os";
 
-import { TRIAGE_PROMPT_FILE_NAME } from "@cctools/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@cctools/contracts/server";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

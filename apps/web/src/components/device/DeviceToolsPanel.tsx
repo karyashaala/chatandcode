@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@cctools/client-runtime/state/deviceHubAccess";
-import type { DevicePermission, DeviceSummary, DeviceTextSize } from "@cctools/contracts";
+import type { DevicePermission, DeviceSummary, DeviceTextSize } from "@cctools/contracts/device";
 import { ChevronDown, X } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";

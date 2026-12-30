@@ -1,4 +1,7 @@
-import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@cctools/contracts";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@cctools/contracts/threadPullRequest";
 
 import { parseUrl } from "./url.ts";
 

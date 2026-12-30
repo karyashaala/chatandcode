@@ -54,6 +54,37 @@ describe("resolvePendingUserInputAnswer", () => {
   });
 });
 
+describe("typing beside picked options", () => {
+  const options = [
+    { label: "See the numbers", value: "See the numbers" },
+    { label: "See what moved", value: "See what moved" },
+    { label: "See it behave the same", value: "See it behave the same" },
+  ];
+
+  it("keeps a choice card's picks while typing and sends the picks, then the note", () => {
+    const question = { id: "ask", card: "choice", options, multiSelect: true };
+    const picked = togglePendingUserInputOptionSelection(question, undefined, "See the numbers");
+    const noted = setPendingUserInputCustomAnswer(question, picked, "Start with the table");
+    const draft = togglePendingUserInputOptionSelection(question, noted, "See it behave the same");
+
+    expect(isPendingUserInputOptionSelected(question, draft, "See the numbers")).toBe(true);
+    expect(buildPendingUserInputAnswers([question], { ask: draft })).toEqual({
+      ask: "See the numbers\nSee it behave the same\nStart with the table",
+    });
+  });
+
+  it("lets typed text replace the picks on a question without a card", () => {
+    const question = { id: "ask", options, multiSelect: true };
+    const picked = togglePendingUserInputOptionSelection(question, undefined, "See the numbers");
+    const typed = setPendingUserInputCustomAnswer(question, picked, "Start with the table");
+
+    expect(isPendingUserInputOptionSelected(question, typed, "See the numbers")).toBe(false);
+    expect(buildPendingUserInputAnswers([question], { ask: typed })).toEqual({
+      ask: "Start with the table",
+    });
+  });
+});
+
 describe("togglePendingUserInputOptionSelection", () => {
   it("selects and removes options with the same label independently", () => {
     const question = { ...nativeChoiceQuestion, multiSelect: true };

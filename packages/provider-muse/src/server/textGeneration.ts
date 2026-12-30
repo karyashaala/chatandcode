@@ -1,10 +1,10 @@
+import { TextGenerationError } from "@cctools/contracts/git";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   MUSE_DEFAULT_MODEL,
-  type ModelSelection,
-  type ServerProviderModel,
-  TextGenerationError,
-} from "@cctools/contracts";
+} from "@cctools/contracts/model";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ServerProviderModel } from "@cctools/contracts/server";
 import type { MuseSettings } from "../settings.ts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@cctools/shared/git";
 import { getModelSelectionStringOptionValue } from "@cctools/shared/model";
@@ -33,11 +33,13 @@ import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
+  buildThreadSummaryPrompt,
   buildThreadTitlePrompt,
 } from "@cctools/provider-core/server/textGenerationPrompts";
 import {
   sanitizeCommitSubject,
   sanitizePrTitle,
+  sanitizeThreadSummary,
   toJsonSchemaObject,
 } from "@cctools/provider-core/server/textGenerationUtils";
 
@@ -397,12 +399,23 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
+  const generateThreadSummary: ProviderTextGeneration["generateThreadSummary"] = Effect.fn(
+    "MuseTextGeneration.generateThreadSummary",
+  )(function* (input) {
+    const generated = yield* runMuseJson({
+      operation: "generateThreadSummary",
+      ...buildThreadSummaryPrompt(input),
+      modelSelection: input.modelSelection,
+    });
+    return sanitizeThreadSummary(generated);
+  });
   return {
     generateCommitMessage,
     generatePrContent,
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
+    generateThreadSummary,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 });

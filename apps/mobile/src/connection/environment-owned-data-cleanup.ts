@@ -1,7 +1,7 @@
 import { safeErrorLogAttributes } from "@cctools/client-runtime/errors";
 import { Persistence } from "@cctools/client-runtime/platform";
 import { clearIssueCommentDraftsEnvironment } from "@cctools/client-runtime/state/issues";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

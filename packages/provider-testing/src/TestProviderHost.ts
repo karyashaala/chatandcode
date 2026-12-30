@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@cctools/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@cctools/contracts/settings";
 import {
   noCompatibilityPolicy,
   type ProviderCompatibilityLookup,

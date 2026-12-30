@@ -1,4 +1,5 @@
-import { ComposerContextId, EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { ComposerContextId } from "@cctools/contracts/composerContext";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextClipboardHtml,

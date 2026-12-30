@@ -1,5 +1,5 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@cctools/client-runtime/environment";
-import { type ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "./lib/storage";

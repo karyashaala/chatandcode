@@ -1,12 +1,12 @@
+import type { HostPowerSnapshot } from "@cctools/contracts/background";
 import type {
   DesktopHostTelemetrySnapshot,
-  HostPowerSnapshot,
   ResourceMonitorSnapshotEvent,
   ResourceTelemetryHealth,
   ResourceTelemetryHistoryInput,
   ResourceTelemetryRetryResult,
   ResourceTelemetrySnapshot,
-} from "@cctools/contracts";
+} from "@cctools/contracts/resourceTelemetry";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

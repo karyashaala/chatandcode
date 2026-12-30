@@ -1,6 +1,6 @@
 import { withDeviceHubQuery } from "@cctools/client-runtime/state/deviceHubAccess";
 import type { DeviceHubAccess } from "@cctools/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform } from "@cctools/contracts";
+import type { DevicePlatform } from "@cctools/contracts/device";
 
 export interface DeviceAxElement {
   readonly id: string;

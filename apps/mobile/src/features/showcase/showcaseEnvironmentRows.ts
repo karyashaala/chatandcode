@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 
 import type { RelayEnvironmentView } from "../connection/useConnectionController";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";

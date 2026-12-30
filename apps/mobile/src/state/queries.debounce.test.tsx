@@ -1,14 +1,12 @@
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type OrchestrationSearchThreadsResult,
-} from "@cctools/contracts";
+import { AuthFilesystemReadScope } from "@cctools/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { OrchestrationSearchThreadsResult } from "@cctools/contracts/threadSearch";
 import { RegistryContext } from "@effect/atom-react";
 import { nextShownOrder, type ShownOrder } from "@cctools/client-runtime/state/thread-search";
 import type { VcsRefTarget } from "@cctools/client-runtime/state/vcs";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
@@ -29,9 +27,9 @@ vi.mock("./session", () => ({
   environmentSession: { sessionStateAtom: () => mocks.sessionAtom },
 }));
 vi.mock("./presentation", () => ({
-  useEnvironmentPresentation: () => ({
+  useEnvironmentConnection: () => ({
     isReady: true,
-    presentation: { connection: { phase: "connected", error: null } },
+    connection: { phase: "connected", error: null },
   }),
 }));
 vi.mock("./pull-requests", () => ({

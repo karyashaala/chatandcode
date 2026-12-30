@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Serves a fake GitHub Release over real HTTP to the published launcher.
+// oxlint-disable effecttsgo/node-builtin-import -- Serves a fake GitHub Release over real HTTP to the published launcher.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@cctools/shared/HostProcess";
@@ -7,7 +7,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeEvents from "node:events";
@@ -350,6 +351,15 @@ fs.readFileSync = (file, ...rest) => {
           yield* fs.readDirectory(path.join(staleOnlyHome, "runtime/versions")),
           [VERSION],
         );
+
+        // A surviving marker alone cannot make a missing executable runnable.
+        yield* fs.remove(path.join(staleOnlyDir, "chatandcode"));
+        const repaired = yield* run(process.execPath, [launcher, "--version"], {
+          cwd: root,
+          env: { ...env, CHATANDCODE_HOME: staleOnlyHome },
+        });
+        assert.equal(repaired.stdout.trim(), VERSION, repaired.stderr);
+        assert.equal(repaired.exitCode, 0);
 
         release.corruptChecksum();
         const corrupt = yield* run(process.execPath, [launcher, "--version"], {

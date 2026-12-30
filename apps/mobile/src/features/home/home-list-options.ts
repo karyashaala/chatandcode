@@ -1,7 +1,11 @@
-import type { EnvironmentId, SidebarProjectGroupingMode } from "@cctools/contracts";
-import { DEFAULT_SIDEBAR_PROJECT_SORT_ORDER } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import {
+  type SidebarProjectGroupingMode,
+  DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
+} from "@cctools/contracts/settings";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, createElement, useContext, useState, type PropsWithChildren } from "react";
 
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";

@@ -37,6 +37,7 @@ export type T3McpToolSummaryAction =
   | "queue-cancel"
   | "queue-reorder"
   | "queue-steer"
+  | "question-ask"
   | "question-list"
   | "question-read"
   | "question-respond"
@@ -57,6 +58,9 @@ export type T3McpToolSummaryAction =
   | "environment-update"
   | "theme-read"
   | "theme-set"
+  | "widget-set"
+  | "widget-list"
+  | "widget-delete"
   | "mcp-server-list"
   | "mcp-server-update"
   | "mcp-server-remove"
@@ -92,7 +96,9 @@ export type T3McpToolSummaryAction =
   | "device"
   | "html-preview"
   | "html-render"
-  | "send-to-user";
+  | "send-to-user"
+  | "feedback"
+  | "tool-search";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
@@ -134,7 +140,7 @@ const PULL_REQUEST_SEARCH = tool(
   "pull-request",
 );
 
-const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
+const CHATANDCODE_MCP_TOOL_DEFINITIONS = {
   link_pull_request: tool(
     ["Link", "Linking", "Linked", "a pull request"],
     "link-pr",
@@ -244,6 +250,7 @@ const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Delete", "Deleting", "Requested deletion of", "a scheduled task"],
     "schedule-delete",
   ),
+  ask_user: tool(["Ask", "Asking", "Asked", "you a question"], "question-ask"),
   request_secret: tool(["Ask for", "Asking for", "Asked for", "a secret"], "secret-request"),
   create_threads: tool(["Create", "Creating", "Created", "ChatAndCode threads"], "thread-create"),
   t3_thread_start: tool(["Start", "Starting", "Started", "a ChatAndCode thread"], "thread-create"),
@@ -260,6 +267,10 @@ const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "background-wait",
   ),
   t3_thread_interrupt: tool(
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a ChatAndCode thread"],
+    "thread-interrupt",
+  ),
+  t3_thread_force_stop: tool(
     ["Interrupt", "Interrupting", "Requested an interrupt of", "a ChatAndCode thread"],
     "thread-interrupt",
   ),
@@ -415,6 +426,7 @@ const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_search: tool(["Search", "Searching", "Searched", "thread content"], "thread-search"),
   t3_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
   t3_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
+  t3_thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   t3_thread_update: tool(
     ["Update", "Updating", "Updated", "ChatAndCode thread metadata"],
     "thread-update",
@@ -448,6 +460,12 @@ const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   ),
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  t3_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
+  t3_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget-list"),
+  t3_widget_delete: tool(
+    ["Delete", "Deleting", "Deleted", "a Home Screen widget"],
+    "widget-delete",
+  ),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],
@@ -476,7 +494,15 @@ const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
-};
+  t3_feedback: tool(["Write", "Writing", "Wrote", "ChatAndCode feedback"], "feedback"),
+  tool_search: tool(["Search", "Searching", "Searched", "ChatAndCode tools"], "tool-search"),
+} satisfies Record<string, T3McpToolDefinition>;
+
+/** Every ChatAndCode MCP tool with row and summary copy; the server type-checks its toolkits against it. */
+export type T3McpToolId = keyof typeof CHATANDCODE_MCP_TOOL_DEFINITIONS;
+
+const CHATANDCODE_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> =
+  CHATANDCODE_MCP_TOOL_DEFINITIONS;
 
 export const CHATANDCODE_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(
   Object.keys(CHATANDCODE_MCP_TOOLS),
@@ -536,6 +562,10 @@ function parseT3McpToolName(value: string): string | null {
   return longest;
 }
 
+export function isT3McpServerName(server: string): boolean {
+  return CHATANDCODE_MCP_SERVER_ALIASES.has(server.toLowerCase());
+}
+
 export function resolveT3McpToolId(toolName: string | null | undefined): string | null {
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
   return name !== null && Object.hasOwn(CHATANDCODE_MCP_TOOLS, name) ? name : null;
@@ -570,6 +600,19 @@ export function resolveT3McpToolDefinition(
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
   if (name === "t3_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
+  if (
+    name === "t3_thread_configure" &&
+    fields &&
+    (fields.modelSelection ?? asSummaryInput(fields.args)?.modelSelection) === undefined
+  ) {
+    return CHATANDCODE_MCP_TOOLS.t3_thread_configuration!;
+  }
+  if (
+    name === "schedule_task" &&
+    (fields?.scheduledTaskId ?? asSummaryInput(fields?.args)?.scheduledTaskId) != null
+  ) {
+    return CHATANDCODE_MCP_TOOLS.update_scheduled_task!;
+  }
   const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(CHATANDCODE_MCP_TOOLS, actionTool)
@@ -577,25 +620,11 @@ export function resolveT3McpToolDefinition(
     : CHATANDCODE_MCP_TOOLS[name]!;
 }
 
-/** Tools whose summary depends on which fields a call sets. */
-const ACTION_SUMMARIES: Readonly<
-  Record<string, (input: SummaryInput) => T3McpToolSummaryAction | undefined>
-> = {
-  t3_thread_configure: ({ modelSelection }) =>
-    modelSelection === undefined ? "thread-configuration" : "thread-configure",
-  schedule_task: ({ scheduledTaskId }) =>
-    scheduledTaskId === undefined ? "schedule-create" : "schedule-update",
-};
-
 export function resolveT3McpSummaryAction(
   toolName: string | null | undefined,
   input: unknown,
 ): T3McpToolSummaryAction | null {
-  const definition = resolveT3McpToolDefinition(toolName, input);
-  if (definition === null) return null;
-  const summarize = ACTION_SUMMARIES[resolveT3McpToolName(toolName!) ?? ""];
-  const fields = asSummaryInput(input);
-  return (fields && summarize?.(fields)) ?? definition.summaryAction;
+  return resolveT3McpToolDefinition(toolName, input)?.summaryAction ?? null;
 }
 
 export function resolveT3McpToolPresentation(

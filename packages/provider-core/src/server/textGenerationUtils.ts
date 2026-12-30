@@ -1,4 +1,7 @@
-import { TextGenerationError } from "@cctools/contracts";
+import { graphemePrefix } from "@cctools/shared/graphemes";
+
+import { TextGenerationError } from "@cctools/contracts/git";
+import type { ThreadSummaryContent } from "@cctools/contracts/threadSummary";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -35,15 +38,7 @@ export function sanitizeCommitSubject(raw: string): string {
   if (withoutTrailingPeriod.length <= 72) {
     return withoutTrailingPeriod;
   }
-  const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-    withoutTrailingPeriod,
-  );
-  let subject = "";
-  for (const { segment } of segments) {
-    if (subject.length + segment.length > 72) break;
-    subject += segment;
-  }
-  return subject.trimEnd() || "Update project files";
+  return graphemePrefix(withoutTrailingPeriod, 72).trimEnd() || "Update project files";
 }
 
 export function sanitizePrTitle(raw: string): string {
@@ -76,13 +71,50 @@ export function sanitizeThreadTitle(raw: string): string {
     return normalized;
   }
 
-  let end = MAX_THREAD_TITLE_CHARS - 3;
-  const previous = normalized.charCodeAt(end - 1);
-  const next = normalized.charCodeAt(end);
-  if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-    end -= 1;
-  }
-  return `${normalized.slice(0, end).trimEnd()}...`;
+  return `${graphemePrefix(normalized, MAX_THREAD_TITLE_CHARS - 3).trimEnd()}...`;
+}
+
+export function sanitizeThreadSummary(content: ThreadSummaryContent): ThreadSummaryContent {
+  const cut = (text: string, limit: number) => {
+    const trimmed = text.trim();
+    const previous = trimmed.charCodeAt(limit - 1);
+    const next = trimmed.charCodeAt(limit);
+    const end =
+      previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+        ? limit - 1
+        : limit;
+    return trimmed.slice(0, end).trimEnd();
+  };
+  const nullable = (text: string | null, limit: number) =>
+    text === null ? null : cut(text, limit) || null;
+  const question = cut(content.needsYou?.question ?? "", 400);
+  return {
+    catchUp: cut(content.catchUp, 1_000),
+    needsYou:
+      content.needsYou === null || question.length === 0
+        ? null
+        : {
+            question,
+            options: content.needsYou.options
+              .map((item) => ({ label: cut(item.label, 100), meaning: cut(item.meaning, 400) }))
+              .filter((item) => item.label.length > 0)
+              .slice(0, 6),
+            suggestion: nullable(content.needsYou.suggestion, 400),
+          },
+    afterThat: nullable(content.afterThat, 400),
+    story: content.story
+      .map((text) => cut(text, 400))
+      .filter(Boolean)
+      .slice(0, 6),
+    decisions: content.decisions
+      .map((item) => ({ ...item, text: cut(item.text, 300), why: cut(item.why, 300) }))
+      .filter((item) => item.text.length > 0)
+      .slice(0, 12),
+    links: content.links
+      .map((item) => ({ label: cut(item.label, 120), target: cut(item.target, 300) }))
+      .filter((item) => item.label.length > 0 && item.target.length > 0)
+      .slice(0, 5),
+  };
 }
 
 function cliLabel(cliName: string): string {

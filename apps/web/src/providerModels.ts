@@ -1,13 +1,14 @@
 import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
+  type ModelCapabilities,
+} from "@cctools/contracts/model";
+import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  type ModelCapabilities,
   type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@cctools/contracts";
+} from "@cctools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@cctools/contracts/server";
 import { createModelCapabilities, resolveSelectableModel } from "@cctools/shared/model";
 
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({

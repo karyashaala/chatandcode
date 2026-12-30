@@ -5,7 +5,7 @@ import {
   canEditPullRequestMaintainerEdits,
 } from "@cctools/client-runtime/pull-request-editing";
 import { canReactPullRequestComment } from "@cctools/client-runtime/pull-request-reactions";
-import type { PullRequestComment, PullRequestDetail } from "@cctools/contracts";
+import type { PullRequestComment, PullRequestDetail } from "@cctools/contracts/pullRequest";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { composerPullRequests } from "../../state/pull-requests";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";

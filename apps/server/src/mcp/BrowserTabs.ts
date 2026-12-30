@@ -4,8 +4,12 @@
  * `chatandcode` server; a connection is what asks the user to allow access, so
  * checking status never opens the browser's debugging port.
  */
-import type { BrowserTabsAction, BrowserTabsBrowser, BrowserTabsStatus } from "@cctools/contracts";
-import { BrowserTabsError } from "@cctools/contracts";
+import type {
+  BrowserTabsAction,
+  BrowserTabsBrowser,
+  BrowserTabsStatus,
+} from "@cctools/contracts/cua";
+import { BrowserTabsError } from "@cctools/contracts/cua";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { resolveNodeExecutable } from "@cctools/shared/nodeRuntime";
 import * as Context from "effect/Context";

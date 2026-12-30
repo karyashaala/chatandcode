@@ -2,9 +2,9 @@ import {
   isSecretReference,
   secretReferencesInSettings,
   SettingsSecretUnresolvedError,
-  type SettingsSecretValue,
   withSettingsSecrets,
-} from "@cctools/contracts";
+  type SettingsSecretValue,
+} from "@cctools/contracts/settingsSecretValue";
 import type * as SecretResolver from "@cctools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { migrateLegacyConnectionCatalog } from "./migration";

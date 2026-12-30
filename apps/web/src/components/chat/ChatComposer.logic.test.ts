@@ -1,5 +1,5 @@
 import { resolveChatComposerCopy } from "@cctools/client-runtime/chat-composer-copy";
-import { ProviderDriverKind } from "@cctools/contracts";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { chatRuntimeModeOptions, getChatModeSendBlockReason } from "./ChatComposer.logic";

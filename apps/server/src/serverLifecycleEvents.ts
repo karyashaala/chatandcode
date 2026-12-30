@@ -1,4 +1,4 @@
-import type { ServerLifecycleStreamEvent } from "@cctools/contracts";
+import type { ServerLifecycleStreamEvent } from "@cctools/contracts/server";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,7 +1,7 @@
-import type { DiscoveredLocalServer } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@cctools/contracts/preview";
 import { isLoopbackHost } from "@cctools/shared/preview";
 
-import type { EnvironmentId } from "@cctools/contracts";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";
 

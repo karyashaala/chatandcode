@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import { DeviceHostId, SecretProviderId, UsageLimitSourceId } from "@cctools/contracts";
+import { DeviceHostId } from "@cctools/contracts/device";
+import { SecretProviderId } from "@cctools/contracts/secretReference";
+import { UsageLimitSourceId } from "@cctools/contracts/usageLimitSourceId";
 import * as SecretResolver from "@cctools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

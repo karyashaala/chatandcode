@@ -3,7 +3,8 @@ import {
   createAtomCommandScheduler,
   createRuntimeCommand,
 } from "@cctools/client-runtime/state/runtime";
-import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { DesktopSshEnvironmentTarget } from "@cctools/contracts/ipc";
 import * as Effect from "effect/Effect";
 
 import { connectionAtomRuntime } from "./runtime";

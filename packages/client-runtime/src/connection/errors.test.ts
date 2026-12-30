@@ -1,4 +1,4 @@
-import { EnvironmentAuthInvalidError } from "@cctools/contracts";
+import { EnvironmentAuthInvalidError } from "@cctools/contracts/environmentHttp";
 import { RelayEnvironmentConnectNotAuthorizedError } from "@cctools/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 

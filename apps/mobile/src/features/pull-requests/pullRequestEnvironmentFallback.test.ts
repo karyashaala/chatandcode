@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/models";
 import type { EnvironmentConnectionPhase } from "@cctools/client-runtime/connection";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { pullRequestFallbackEnvironment } from "./pullRequestEnvironmentFallback";
 
 const project = (environmentId: string, id: string, canonicalKey: string) =>

@@ -2,7 +2,7 @@ import {
   ConnectionTransientError,
   PrimaryConnectionTarget,
 } from "@cctools/client-runtime/connection";
-import { EnvironmentId, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { ConnectionCatalogDocument, Persistence } from "@cctools/client-runtime/platform";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

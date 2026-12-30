@@ -2,12 +2,14 @@ import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   ProviderInstanceId,
-  providerInstanceConfigEnabledFlag,
-  resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
+} from "@cctools/contracts/providerInstance";
+import {
+  providerInstanceConfigEnabledFlag,
+  resolveProviderInstanceEnabled,
   ServerSettings,
-} from "@cctools/contracts";
+} from "@cctools/contracts/settings";
 import * as NodeUtil from "node:util";
 
 import * as HostProcess from "@cctools/shared/HostProcess";

@@ -7,8 +7,9 @@ import {
   requiresDefaultBranchConfirmation,
 } from "@cctools/client-runtime/state/vcs";
 import type { ThreadRepositorySection } from "@cctools/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
+import { resolveCheckoutBranch } from "@cctools/client-runtime/checkout-branch";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import {
   CommonActions,
@@ -150,7 +151,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           ((taskFolder === null ? null : selectedThread?.branch) ??
           selectedThreadProject?.title ??
           gt`Repositories`)
-        : (gitStatus.data?.refName ?? selectedThread?.branch ?? gt`Detached HEAD`);
+        : (resolveCheckoutBranch(gitStatus.data, selectedThread?.branch ?? null) ??
+          gt`Detached HEAD`);
   const currentStatusSummary =
     repository !== undefined
       ? gitStatus.data?.isRepo

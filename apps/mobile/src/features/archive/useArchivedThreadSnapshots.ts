@@ -4,7 +4,7 @@ import {
   createArchivedThreadSnapshotsAtomFamily,
   makeArchivedThreadsEnvironmentKey,
 } from "@cctools/client-runtime/state/threads";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { useMemo } from "react";
 
 import { appAtomRegistry } from "../../state/atom-registry";

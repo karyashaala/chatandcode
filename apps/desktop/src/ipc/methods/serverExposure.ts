@@ -1,8 +1,8 @@
 import {
-  AdvertisedEndpoint,
   DesktopServerExposureModeSchema,
   DesktopServerExposureStateSchema,
-} from "@cctools/contracts";
+} from "@cctools/contracts/ipc";
+import { AdvertisedEndpoint } from "@cctools/contracts/remoteAccess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

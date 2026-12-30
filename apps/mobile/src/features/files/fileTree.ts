@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@cctools/contracts";
+import type { ProjectEntry } from "@cctools/contracts/project";
 
 export interface FileTreeNode {
   readonly path: string;

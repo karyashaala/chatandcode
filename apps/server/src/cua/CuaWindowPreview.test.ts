@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
-import type { OrchestrationV2DomainEvent } from "@cctools/contracts";
-import { ThreadId } from "@cctools/contracts";
+import type { OrchestrationV2DomainEvent } from "@cctools/contracts/orchestrationV2";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

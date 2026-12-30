@@ -1,5 +1,5 @@
 import { imageMimeType } from "@cctools/shared/image";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { isFileBackedComposerAttachment, type DraftComposerAttachment } from "./composerImages";
 import { remoteAttachmentImageSource } from "./filePreviewGallery";

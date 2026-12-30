@@ -1,16 +1,11 @@
 import { makeThreadShellFixture } from "../../test-fixtures";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ThreadTitleRegenerationOutcome,
-} from "@cctools/contracts";
+import { AuthOrchestrationOperateScope } from "@cctools/contracts/auth";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ThreadTitleRegenerationOutcome } from "@cctools/contracts/threadTitle";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -42,6 +37,10 @@ const state = vi.hoisted(() => ({
   heldActions: new Map<string, Promise<void>>(),
 }));
 
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),

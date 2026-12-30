@@ -3,7 +3,7 @@ import {
   splitSidebarThreads,
 } from "@cctools/client-runtime/state/projects";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
@@ -14,7 +14,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigationThreadShells, useProjects, useServerConfigs } from "../../state/entities";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
-import { resolveHomeSectionSummary, type HomeSectionSummary } from "../threads/threadListV2";
+import { resolveHomeSectionSummary, type HomeSectionSummary } from "../threads/threadList";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useHomeListOptions, useHomeListSection, type HomeListSection } from "./home-list-options";
 

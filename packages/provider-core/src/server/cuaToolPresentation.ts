@@ -1,9 +1,9 @@
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
 import type {
-  ThreadId,
   ToolActivityIcon,
   ToolActivityNativeAppReference,
   ToolActivitySource,
-} from "@cctools/contracts";
+} from "@cctools/contracts/providerRuntime";
 
 import { CUA_MCP_SERVER_NAME } from "./mcpSession.ts";
 

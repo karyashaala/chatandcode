@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@cctools/contracts";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
 import {
   getModelSelectionBooleanOptionValue,
   getModelSelectionStringOptionValue,

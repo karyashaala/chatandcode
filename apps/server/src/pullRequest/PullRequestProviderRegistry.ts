@@ -1,7 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { SourceControlProviderKind } from "@cctools/contracts";
+import type { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import type { PullRequestProviderApi } from "@cctools/source-control-core/server/PullRequestProvider";

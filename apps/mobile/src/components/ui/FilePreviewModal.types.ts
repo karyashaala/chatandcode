@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId } from "@cctools/contracts";
+import type { AssetResource } from "@cctools/contracts/assets";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 
 import type { FileBackedComposerAttachment } from "../../lib/composerImages";
 import type { AttachPreviewFile, MediaActionsSource } from "../../lib/mediaActionsSource";

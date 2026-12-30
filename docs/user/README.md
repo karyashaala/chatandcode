@@ -70,6 +70,7 @@ ChatAndCode is an open-source control plane for coding agents. It gives the codi
 - [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Computer use](./computer-use.md) — Agents see and use apps and your browser tabs on the host through Cua Driver (Labs).
+- [Design mode](./design-mode.md) — Design chats that keep every version of a web page design, with a panel that shows them beside the chat (Labs).
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.
 - [Prompt links](./prompt-links.md) — Shareable prefilled draft links and thread links.
 
@@ -104,6 +105,7 @@ ChatAndCode is an open-source control plane for coding agents. It gives the codi
 - [Remote access](./remote-access.md) — ChatAndCode Connect, LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
 - [ChatAndCode Connect troubleshooting](./t3-connect-troubleshooting.md) — Diagnosing tunnel, port 7844, DNS, clock, and account errors.
 - [Mobile notifications](./mobile-notifications.md) — Push alerts, iOS Live Activities/widgets, and Android Live Updates.
+- [Home Screen widgets](./home-screen-widgets.md) — Phone widgets that agents build from your data, refreshed by scheduled tasks.
 - [Guest links](./guest-links.md) — Sharing a live thread with a teammate in their browser (no account needed).
 - [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to ChatAndCode over MCP, plus `chatandcode thread` host scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.

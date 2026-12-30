@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 
 export interface ComposerPathSearchEntry {
   readonly path: string;

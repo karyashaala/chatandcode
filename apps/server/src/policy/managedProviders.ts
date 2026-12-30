@@ -1,20 +1,24 @@
+import type {
+  ManagedProviderInstance,
+  ManagedProviderLimits,
+  ManagedPolicySummary,
+} from "@cctools/contracts/managedPolicy";
 import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
   defaultInstanceIdForDriver,
-  disallowedProviderMessage,
-  type ManagedProviderInstance,
-  type ManagedProviderLimits,
-  type ManagedPolicySummary,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
+} from "@cctools/contracts/providerInstance";
+import type { RuntimeMode } from "@cctools/contracts/providerPolicy";
+import {
+  AntigravitySettings,
+  ClaudeSettings,
+  CodexSettings,
+  disallowedProviderMessage,
   resolveProviderInstanceEnabled,
-  type RuntimeMode,
   type ServerSettings,
-} from "@cctools/contracts";
+} from "@cctools/contracts/settings";
 import { acpRegistryClient } from "@cctools/provider-acp-registry/client";
 import { cursorClient } from "@cctools/provider-cursor/client";
 import { fxClient } from "@cctools/provider-fx/client";
@@ -175,6 +179,7 @@ export const providerHostEnvironment = (
       configurable: true,
       get: () => environment.PATH ?? environment.Path ?? environment.path,
       set: (value) =>
+        // oxlint-disable-next-line eslint/no-setter-return -- the concise arrow body replaces the accessor with a data property on first write; the value it evaluates to is discarded by the setter
         Object.defineProperty(next, "PATH", {
           value,
           enumerable: true,
@@ -416,6 +421,12 @@ export function makeManagedProviders(
         : null,
       reviewGuideModelSelection: allowedSelection(settings, settings.reviewGuideModelSelection)
         ? settings.reviewGuideModelSelection
+        : null,
+      speechPostProcessingModelSelection: allowedSelection(
+        settings,
+        settings.speechPostProcessingModelSelection,
+      )
+        ? settings.speechPostProcessingModelSelection
         : null,
     };
     cache.set(settings, result);

@@ -1,7 +1,7 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { useMessages, msg } from "gt-react";
+
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
-import type { UnifiedSettings } from "@cctools/contracts";
+import type { UnifiedSettings } from "@cctools/contracts/settings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { scopeProjectRef } from "@cctools/client-runtime/environment";
 import { resolveProjectSettings } from "@cctools/shared/projectSettings";
@@ -36,6 +36,7 @@ interface PullRequestDraftThreadInput {
  * worktree on the project's draft thread, reusing the one already open when there is one.
  */
 export function usePullRequestDraftThread(input: PullRequestDraftThreadInput) {
+  const m = useMessages();
   const {
     routeKind,
     draftId,
@@ -70,6 +71,7 @@ export function usePullRequestDraftThread(input: PullRequestDraftThreadInput) {
     worktreePath: string | null;
     envMode: DraftThreadEnvMode;
     checkoutPullRequest: DraftCheckoutPullRequest;
+    design: false;
   }) => {
     if (!activeProject) {
       throw new Error(m(msg("No active project is available for this pull request.")));
@@ -141,6 +143,8 @@ export function usePullRequestDraftThread(input: PullRequestDraftThreadInput) {
       worktreePath: input.worktreePath,
       envMode: input.worktreePath ? "worktree" : "local",
       checkoutPullRequest: { url: input.pullRequestUrl, branch: input.branch },
+      // A design chat never holds a worktree, so the project's draft becomes a normal one.
+      design: false,
     });
   };
   const handlePreparedPullRequestThreadStable = useStableCallback(handlePreparedPullRequestThread);

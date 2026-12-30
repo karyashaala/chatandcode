@@ -1,6 +1,7 @@
-import { PullRequestContextMetadata } from "@cctools/contracts";
+import { PullRequestContextMetadata } from "@cctools/contracts/composerContext";
 import { serializeComposerFileLink } from "@cctools/shared/composerTrigger";
-import { Option, Schema } from "effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 export const COMPOSER_MENTION_DRAG_TYPE = "application/x-chatandcode-composer-mention";
 

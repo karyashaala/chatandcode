@@ -1,10 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- log maintenance runs in plain Promises over node:fs handles and Dirents; names hash with sha256
 /** Native and canonical views share write state to avoid races on the same thread file. */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import type { ThreadId } from "@cctools/contracts";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
 import type * as ProviderEventLoggers from "@cctools/provider-core/server/ProviderEventLoggers";
 import { makeAsyncRotatingFileSink, rotationSidecarBase } from "@cctools/shared/logging";
 import { errorTag } from "@cctools/shared/observability";

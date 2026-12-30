@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@cctools/contracts";
+import type { ThreadPullRequestLink } from "@cctools/contracts/threadPullRequest";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {

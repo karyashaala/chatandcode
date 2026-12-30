@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import type { ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 
 import { type LinkedThreadSurface, linkedThreadRouteParams } from "../linkedThreadSurface";

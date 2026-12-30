@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { presentThreadShell, type EnvironmentThreadShell } from "./models.ts";

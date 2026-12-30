@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import Constants from "expo-constants";
 
 import { authClientMetadata } from "../../lib/authClientMetadata";

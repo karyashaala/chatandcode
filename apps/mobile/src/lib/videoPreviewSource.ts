@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@cctools/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@cctools/contracts/assets";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@cctools/contracts/chatAttachment";
 import { videoMimeType } from "@cctools/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

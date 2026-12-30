@@ -1,4 +1,5 @@
-import { ProjectId, ThreadId, type DesktopAppActivationRequest } from "@cctools/contracts";
+import { ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { DesktopAppActivationRequest } from "@cctools/contracts/desktopAppActivation";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DesktopAppActivationBroker } from "./DesktopAppActivationBroker.ts";

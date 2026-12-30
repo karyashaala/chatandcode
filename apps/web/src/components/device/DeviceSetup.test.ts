@@ -1,4 +1,4 @@
-import type { DeviceServiceState } from "@cctools/contracts";
+import type { DeviceServiceState } from "@cctools/contracts/device";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deviceHubReadiness, platformSetupStatus } from "./DeviceSetup";

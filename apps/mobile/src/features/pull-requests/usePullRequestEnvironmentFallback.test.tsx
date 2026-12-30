@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@cctools/client-runtime/connection";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/models";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { act, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

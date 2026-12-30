@@ -1,13 +1,13 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
 import type {
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
   DesktopAppActivationResponse,
-  EnvironmentId,
+} from "@cctools/contracts/desktopAppActivation";
+import type {
   ExecutionEnvironmentPlatformOs,
-  ProjectId,
   ScopedProjectRef,
-  ThreadId,
-} from "@cctools/contracts";
+} from "@cctools/contracts/environment";
 
 export interface DesktopAppActivationProject {
   readonly id: ProjectId;

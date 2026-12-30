@@ -1,12 +1,10 @@
-import {
-  EnvironmentId,
-  MessageId,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-} from "@cctools/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import { threadContextRecord } from "@cctools/shared/composerContextReferences";
+import {
+  environmentContextRecord,
+  threadContextRecord,
+} from "@cctools/shared/composerContextReferences";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   DraftId,
@@ -15,7 +13,7 @@ import {
   type ComposerImageAttachment,
 } from "../../composerDraftStore";
 import { readAttachmentUpload, useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
-import { environmentContextRecord, responseContextRecord } from "../../lib/composerContextRecords";
+import { responseContextRecord } from "../../lib/composerContextRecords";
 import { prepareQueuedEditAttachments, recoverQueuedMessageEdit } from "./queuedMessageEdit";
 
 const environmentId = EnvironmentId.make("remote-environment");

@@ -21,7 +21,8 @@ import {
 import { threadSelectionDeferral } from "./deferred-navigation";
 import { uuidv4 } from "../../lib/uuid";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { EnvironmentId, ThreadId, type SidebarProjectGroupingMode } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@cctools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   CommonActions,
@@ -54,7 +55,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import {
   constrainAuxiliaryPaneWidth,
@@ -75,6 +76,7 @@ import {
   useProjects,
   useThreadShell,
 } from "../../state/entities";
+import { readNewThreadProject } from "../../state/new-thread-project";
 import { environmentThreadShells } from "../../state/threads";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -147,7 +149,7 @@ import {
   workspaceUsesColumns,
   type WorkspaceTab,
 } from "./workspace/workspace-tabs-state";
-import { workspaceRoutesOf } from "./workspace-overlay-routes";
+import { workspaceRoutesOf, workspaceTabRoutesOf } from "./workspace-overlay-routes";
 import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 
@@ -569,37 +571,32 @@ function AdaptiveWorkspaceLayoutContent(
   };
   /**
    * The one way to open a workspace tab: replaces the workspace with the tab's list and, when the
-   * window has columns, the page it last showed, keeping any sheet on top. Without columns, iOS
-   * Chats opened from another tab returns to its chat. An overlay sidebar stays open over that
-   * page.
+   * window has columns, the page it last showed, keeping any sheet on top. An overlay sidebar
+   * stays open over that page.
    */
   const openWorkspaceTab = (
     tab: WorkspaceTab | "settings",
-    options?: { readonly columns?: boolean },
+    options?: { readonly columns?: boolean; readonly keepPages?: boolean },
   ) => {
     const state = rootStackState(navigation);
     if (!state) return;
-    const { workspace: routes, overlays } = workspaceRoutesOf(
+    const { workspace, overlays } = workspaceTabRoutesOf(
       state.routes.slice(0, state.index + 1),
+      options?.keepPages,
     );
     const next = workspaceTabNavigationState(
-      { ...state, routes },
+      { ...state, routes: workspace },
       tab,
       currentWorkspaceSelections(),
       {
         columns: workspaceTabColumns(Platform.OS, tab, options?.columns ?? layout.usesSplitView),
-        // Chats that is already selected opens on its list, like any selected tab pressed again.
-        fromAnotherTab:
-          Platform.OS === "ios" &&
-          (workspace?.isTabActive("threads") !== true ||
-            routes.some((route) => route.name === "Settings")),
         check: workspaceSelectionCheck,
         overlays,
         seedPullRequest: withKnownPullRequestSummary,
       },
     );
     if (tab === "threads") {
-      const reopened = threadReopenedByTab(routes, next.routes, currentWorkspaceSelections());
+      const reopened = threadReopenedByTab(workspace, next.routes, currentWorkspaceSelections());
       if (reopened !== "unchanged") markWorkspaceThreadReopened(reopened);
     }
     if (layout.variant === "medium") {
@@ -682,6 +679,7 @@ function AdaptiveWorkspaceLayoutContent(
           )
         : undefined,
       lastProject: saved?.lastThreadProject,
+      onReadyMachine: readNewThreadProject,
     });
     // Without a project the draft would only push the picker over itself a frame later; open it directly.
     if (destination.draft.projectId === undefined) {
@@ -1027,6 +1025,7 @@ function AdaptiveWorkspaceLayoutContent(
           <WorkspacePaneStateContext value={paneState}>
             <NativeWorkspaceInspectorContext
               value={{
+                routeKey: workspaceInspector?.routeKey,
                 // Without a column the sheet shows it; the hidden native column must not mount it too.
                 content: fileInspector.supported ? workspaceInspector?.content : undefined,
                 visible: inspectorColumnTargetWidth > 0,

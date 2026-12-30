@@ -1,11 +1,10 @@
 import { expect, it } from "@effect/vitest";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   McpCapabilityUnavailableError,
   PreviewAutomationUnavailableError,
-  ProviderInstanceId,
-  ThreadId,
-} from "@cctools/contracts";
+} from "@cctools/contracts/previewAutomation";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import * as McpInvocationContext from "./McpInvocationContext.ts";

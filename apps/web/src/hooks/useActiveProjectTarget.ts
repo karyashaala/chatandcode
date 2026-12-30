@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 
 import { useProjects } from "~/state/entities";
 

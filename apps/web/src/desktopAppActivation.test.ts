@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

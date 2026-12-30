@@ -1,4 +1,6 @@
-import { CustomModelSetting, TrimmedString, makeProviderSettingsSchema } from "@cctools/contracts";
+import { TrimmedString } from "@cctools/contracts/baseSchemas";
+import { CustomModelSetting } from "@cctools/contracts/model";
+import { makeProviderSettingsSchema } from "@cctools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

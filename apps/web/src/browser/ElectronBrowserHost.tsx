@@ -1,11 +1,8 @@
 import { parseScopedThreadKey } from "@cctools/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  type DesktopPreviewBridge,
-  type DesktopPreviewOpenLinkEvent,
-  type EnvironmentId,
-  FILL_PREVIEW_VIEWPORT,
-} from "@cctools/contracts";
+import { AuthPreviewOperateScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { DesktopPreviewBridge, DesktopPreviewOpenLinkEvent } from "@cctools/contracts/ipc";
+import { FILL_PREVIEW_VIEWPORT } from "@cctools/contracts/preview";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@cctools/client-runtime/state/runtime";
 import { type ComponentProps, useState } from "react";

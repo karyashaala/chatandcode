@@ -1,4 +1,4 @@
-import { UsageProviderKind } from "@cctools/contracts";
+import { UsageProviderKind } from "@cctools/contracts/usage";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";

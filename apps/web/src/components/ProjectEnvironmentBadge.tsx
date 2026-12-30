@@ -1,4 +1,5 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@cctools/contracts/environment";
 import { useGT } from "gt-react";
 
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";

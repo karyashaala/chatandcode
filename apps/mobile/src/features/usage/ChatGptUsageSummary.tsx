@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { CHATGPT_USAGE_URL } from "@cctools/shared/usageLimits";
 import { collectExternalUsageLinks } from "@cctools/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";

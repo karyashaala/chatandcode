@@ -34,13 +34,36 @@ export default defineConfig({
   description:
     "How to install, use, and run ChatAndCode, the open-source control plane for coding agents.",
   logo: { image: "/logo.svg", text: "Code", href: "https://chatcode.ca" },
-  github: { owner: "pingdotgg", repo: "chatandcode", dir: "apps/docs" },
+  github: { owner: "karyashaala", repo: "chatandcode", dir: "apps/docs" },
   theme: { mode: "dark", toggle: false },
   content: { root: DOCS_ROOT },
   navigation: {
     sidebar: sidebarFromReadme(),
     actions: [{ href: "https://chatcode.ca/download", label: "Download" }],
+    // The footer lists GitHub as a text link, like chatcode.ca.
+    repo: false,
   },
+  // Mirrors the chatcode.ca footer in apps/marketing/src/layouts/Layout.astro.
+  footer: {
+    copyright: `© ${new Date().getFullYear()} T3 Tools Inc · MIT licensed`,
+    links: [
+      { label: "GitHub", href: "https://github.com/karyashaala/chatandcode" },
+      { label: "Discord", href: "https://discord.gg/jn4EGJjrvv" },
+      { label: "Download", href: "https://chatcode.ca/download" },
+      {
+        label: "iOS app",
+        href: "https://apps.apple.com/us/app/chatandcode-remote-claude-more/id6787819824",
+      },
+      {
+        label: "Android app",
+        href: "https://play.google.com/store/apps/details?id=ca.chatcode.chatandcode",
+      },
+      { label: "Terms", href: "https://chatcode.ca/terms-of-service" },
+      { label: "Privacy", href: "https://chatcode.ca/privacy-policy" },
+      { label: "Security", href: "https://chatcode.ca/security-policy" },
+    ],
+  },
+  ai: { openInChat: false },
   feedback: false,
   // apps/marketing serves the site-wide robots.txt.
   seo: { robots: false },

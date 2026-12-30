@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { msg, useMessages } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

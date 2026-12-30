@@ -1,5 +1,5 @@
 import type { ProjectGroupingSettings } from "@cctools/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@cctools/contracts";
+import type { SidebarProjectGroupingMode } from "@cctools/contracts/settings";
 
 import type { Preferences } from "../persistence/mobile-preferences";
 

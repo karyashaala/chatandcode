@@ -1,4 +1,4 @@
-import { DesktopAppActivationResponse } from "@cctools/contracts";
+import { DesktopAppActivationResponse } from "@cctools/contracts/desktopAppActivation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

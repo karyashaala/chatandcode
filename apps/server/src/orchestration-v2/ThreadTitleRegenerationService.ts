@@ -1,16 +1,19 @@
+import { graphemePrefix } from "@cctools/shared/graphemes";
 import { resolveProjectSettings } from "@cctools/shared/projectSettings";
 import { isAttachmentOnlyBootstrapPrompt } from "@cctools/shared/composerContextReferences";
 import {
   CommandId,
-  type ChatAttachment,
   type MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
   type RunId,
-  type ServerSettingsError,
-  TextGenerationError,
   type ThreadId,
-} from "@cctools/contracts";
+} from "@cctools/contracts/baseSchemas";
+import type { ChatAttachment } from "@cctools/contracts/chatAttachment";
+import { TextGenerationError } from "@cctools/contracts/git";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+} from "@cctools/contracts/orchestrationV2";
+import type { ServerSettingsError } from "@cctools/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -32,6 +35,7 @@ import { forkInheritedRunOrdinals, ProjectionStoreThreadNotFoundError } from "./
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 import { formatThreadTitleContext } from "@cctools/provider-core/server/threadTitleContext";
+import { timeoutResponse } from "@cctools/provider-core/server/textGenerationOperations";
 
 export class ThreadTitleRegenerationService extends Context.Service<
   ThreadTitleRegenerationService,
@@ -58,6 +62,8 @@ type Outcome =
   | { readonly status: "failed"; readonly message: string };
 
 const MAX_FAILURE_MESSAGE_LENGTH = 300;
+// Bounds all initial-title attempts; runners otherwise wait minutes each, keeping the shimmer on.
+const INITIAL_TITLE_TIMEOUT = "45 seconds";
 const isTextGenerationError = Schema.is(TextGenerationError);
 const isProjectionStoreThreadNotFoundError = Schema.is(ProjectionStoreThreadNotFoundError);
 // An auth, permission or quota refusal fails the same way on every attempt.
@@ -68,19 +74,11 @@ const isRetryableFailure = (error: unknown) =>
 
 function failureMessage(cause: Cause.Cause<unknown>): string {
   const error = Cause.squash(cause);
-  const lines = isTextGenerationError(error)
-    ? error.detail
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-    : [];
-  const detail = lines.at(-1);
-  if (detail === undefined) return "Title generation failed.";
+  const output = isTextGenerationError(error) ? error.detail.trimEnd() : "";
+  if (output.length === 0) return "Title generation failed.";
+  const detail = output.slice(output.lastIndexOf("\n") + 1).trimStart();
   if (detail.length <= MAX_FAILURE_MESSAGE_LENGTH) return detail;
-  const keep = MAX_FAILURE_MESSAGE_LENGTH - 1;
-  const last = detail.charCodeAt(keep - 1);
-  const end = keep - (last >= 0xd800 && last <= 0xdbff ? 1 : 0);
-  return `${detail.slice(0, end)}…`;
+  return `${graphemePrefix(detail, MAX_FAILURE_MESSAGE_LENGTH - 1)}…`;
 }
 
 const make = Effect.gen(function* () {
@@ -252,6 +250,10 @@ const make = Effect.gen(function* () {
         times: input.kind.type === "initial" ? 2 : 0,
         schedule: Schedule.exponential("2 seconds"),
         while: isRetryableFailure,
+      }),
+      timeoutResponse({
+        operation: "generateThreadTitle",
+        responseTimeout: input.kind.type === "initial" ? INITIAL_TITLE_TIMEOUT : undefined,
       }),
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)

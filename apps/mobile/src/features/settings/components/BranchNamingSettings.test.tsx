@@ -1,4 +1,4 @@
-import type { BranchNamingMode } from "@cctools/contracts";
+import type { BranchNamingMode } from "@cctools/contracts/settings";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

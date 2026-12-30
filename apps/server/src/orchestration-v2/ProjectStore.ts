@@ -1,14 +1,13 @@
+import type { ApplicationProjectEvent } from "@cctools/contracts/applicationEvent";
+import { IsoDateTime, ProjectId } from "@cctools/contracts/baseSchemas";
+import { ThreadEnvMode } from "@cctools/contracts/environment";
+import { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@cctools/contracts/orchestrationProject";
 import {
-  type ApplicationProjectEvent,
-  IsoDateTime,
-  ModelSelection,
-  type OrchestrationProjectShell,
   StoredProjectIcon,
-  ProjectId,
   ProjectScript,
   ProjectTrackedFolders,
-  ThreadEnvMode,
-} from "@cctools/contracts";
+} from "@cctools/contracts/project";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@cctools/shared/nodeSqliteClient";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@cctools/shared/path";

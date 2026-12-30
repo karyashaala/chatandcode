@@ -1,4 +1,4 @@
-import type { PullRequestDetail } from "@cctools/contracts";
+import type { PullRequestDetail } from "@cctools/contracts/pullRequest";
 import { Menu } from "../../components/ui/Menu";
 import { PullRequestCardRow } from "./PullRequestControls";
 import type { PullRequestAgentTask } from "@cctools/client-runtime/pull-request-agent-tasks";

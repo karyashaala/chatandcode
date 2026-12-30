@@ -1,13 +1,11 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-} from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedProjectRef } from "@cctools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@cctools/contracts/keybindings";
+import { resolveEnvironmentMachineKind } from "@cctools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@cctools/client-runtime/environment";
 import { isChatsProject, isScratchProject } from "@cctools/client-runtime/state/projects";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -21,8 +19,10 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
+import { readNewThreadProject } from "~/lib/newThreadProject";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { textDirection } from "~/textDirection";
 import { useClientSettings } from "~/hooks/useSettings";
 import { isTriagePrompt } from "@cctools/shared/triagePrompt";
 import {
@@ -330,10 +330,13 @@ function DraftHeroProjectPicker({
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly scratchWorkspaceRootFor: (environmentId: EnvironmentId) => string | null;
   readonly chatsWorkspaceRootFor: (environmentId: EnvironmentId) => string | null | undefined;
-  readonly onSelectProject: (project: SidebarProjectPickerEntry["targetProject"]) => void;
+  readonly onSelectProject: (project: EnvironmentProject) => void;
   readonly onOpenAddProject: () => void;
 }) {
   const gt = useGT();
+  const triggerLabel = isScratchDraft
+    ? gt`No project`
+    : (resolvedProjectTitle ?? gt`Choose a project`);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [popupMounted, setPopupMounted] = useState(false);
   const hasPopupContent = pickerOpen || popupMounted;
@@ -405,7 +408,7 @@ function DraftHeroProjectPicker({
     if (!entry || key === activeProjectKey) {
       return;
     }
-    onSelectProject(entry.targetProject);
+    onSelectProject(readNewThreadProject(entry.targetProject));
   };
 
   const listExtraData = {
@@ -447,18 +450,19 @@ function DraftHeroProjectPicker({
           render={
             <ComboboxTrigger
               render={<InlineButton tone="picker" />}
+              // A combobox is named only by attributes, never by the project name inside it.
+              aria-label={triggerLabel}
               data-draft-project-trigger=""
               className="pointer-events-auto min-w-0 max-w-full align-baseline"
             />
           }
         >
-          <DraftProjectName
-            value={isScratchDraft ? gt`No project` : (resolvedProjectTitle ?? gt`Choose a project`)}
-            singleLine
-          />
+          <DraftProjectName value={triggerLabel} singleLine />
         </TooltipTrigger>
         {resolvedProjectTitle && !isScratchDraft ? (
-          <TooltipPopup side="top">{resolvedProjectTitle}</TooltipPopup>
+          <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>
+            {resolvedProjectTitle}
+          </TooltipPopup>
         ) : null}
       </Tooltip>
       <ComboboxPopup

@@ -6,6 +6,8 @@ import Feedback from "./ForkMigrations/001_Feedback.ts";
 import PerfReports from "./ForkMigrations/002_PerfReports.ts";
 import ChatListMessageIndex from "./ForkMigrations/003_ChatListMessageIndex.ts";
 import TurnItemToolSurface from "./ForkMigrations/004_TurnItemToolSurface.ts";
+import ThreadSummaries from "./ForkMigrations/005_ThreadSummaries.ts";
+import DesignRecords from "./ForkMigrations/006_DesignRecords.ts";
 import { needsForkLedgerReconcile } from "./reconcileForkMigrationLedger.ts";
 
 // ChatAndCode's own schema changes. They keep their own ledger so Migrations.ts stays exactly
@@ -17,6 +19,8 @@ const forkMigrationEntries = [
   [2, "PerfReports", PerfReports],
   [3, "ChatListMessageIndex", ChatListMessageIndex],
   [4, "TurnItemToolSurface", TurnItemToolSurface],
+  [5, "ThreadSummaries", ThreadSummaries],
+  [6, "DesignRecords", DesignRecords],
 ] as const;
 
 export const forkMigrationManifest = forkMigrationEntries.map(([id, name]) => [id, name] as const);

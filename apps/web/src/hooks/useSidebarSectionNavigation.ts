@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { resolveSidebarDestination, type SidebarDestination } from "../components/Sidebar.logic";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProjects, readThreadShells } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -80,7 +81,9 @@ export function useSidebarSectionNavigation() {
         return opened;
       }
       case "new-draft":
-        await handleNewThread(destination.projectRef, { replace: startup });
+        await handleNewThread(readNewThreadProjectRef(destination.projectRef), {
+          replace: startup,
+        });
         return true;
       case "projects":
         if (!startup) await router.navigate({ to: "/" });

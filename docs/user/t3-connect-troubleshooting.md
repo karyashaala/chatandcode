@@ -30,6 +30,14 @@ The tunnel is up, but ChatAndCode didn't respond on `127.0.0.1` (crashed, starti
 
 Restart ChatAndCode on the host (`chatandcode service restart` for a background service) and run `chatandcode connect status`.
 
+## ChatAndCode on the host returned an error
+
+The host answered but couldn't complete the request. A full disk on the host is one cause.
+
+1. Check that the host has free disk space.
+2. Restart ChatAndCode on the host (`chatandcode service restart` for a background service).
+3. If it keeps failing, copy the diagnostics from **Details** and look for the trace ID in ChatAndCode's log on the host.
+
 ## The ChatAndCode Connect address does not resolve or answer
 
 The host's ChatAndCode Connect address failed DNS, TLS, connection, or timed out.

@@ -1,8 +1,6 @@
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentHttpApi,
-  requiredScopesForProjectMutation,
-} from "@cctools/contracts";
+import { AuthOrchestrationReadScope } from "@cctools/contracts/auth";
+import { EnvironmentHttpApi } from "@cctools/contracts/environmentHttp";
+import { requiredScopesForProjectMutation } from "@cctools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 

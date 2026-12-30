@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { EnvironmentId, ThreadId } from "@cctools/contracts";
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import type { RelayAgentActivityAggregateState } from "@cctools/contracts/relay";
 
 import {

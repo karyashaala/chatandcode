@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { useParams } from "@tanstack/react-router";
 
 import {

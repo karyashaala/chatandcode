@@ -1,4 +1,4 @@
-import type { AuthConnectDevice } from "@cctools/contracts";
+import type { AuthConnectDevice } from "@cctools/contracts/auth";
 
 /**
  * ChatAndCode Connect device keys first seen on a host after `seenThrough`, a host-clock watermark each

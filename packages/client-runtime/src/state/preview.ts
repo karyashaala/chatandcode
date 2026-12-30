@@ -1,8 +1,10 @@
-import { HtmlPreviewColor, WS_METHODS, type ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import { HtmlPreviewColor } from "@cctools/contracts/preview";
+import { WS_METHODS } from "@cctools/contracts/rpc";
 import type { HtmlRenderTheme } from "@cctools/shared/htmlRender";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

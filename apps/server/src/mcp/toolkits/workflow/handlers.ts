@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@cctools/contracts";
+import { OrchestratorMcpFailure } from "@cctools/contracts/orchestratorMcp";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 

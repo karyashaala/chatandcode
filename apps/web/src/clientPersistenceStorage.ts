@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@cctools/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@cctools/contracts/settings";
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 

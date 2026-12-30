@@ -1,9 +1,9 @@
 import { createAdvertisedEndpoint } from "@cctools/shared/advertisedEndpoint";
-import {
-  ExecutionEnvironmentDescriptor,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
-} from "@cctools/contracts";
+import { ExecutionEnvironmentDescriptor } from "@cctools/contracts/environment";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointProvider,
+} from "@cctools/contracts/remoteAccess";
 import {
   buildTailscaleHttpsBaseUrl,
   isTailscaleIpv4Address,

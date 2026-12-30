@@ -1,9 +1,6 @@
-import {
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
-  type EnvironmentId,
-  managedCapabilityDenial,
-} from "@cctools/contracts";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@cctools/contracts/managedPolicy";
 
 import { useManagedPolicy } from "../state/managedPolicy";
 import { useEnvironmentCanConfigureRelay, useEnvironmentScope } from "../state/session";

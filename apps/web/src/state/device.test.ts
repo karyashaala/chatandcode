@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { needsDeviceSetup } from "../components/chat/useRightPanelActions";

@@ -1,4 +1,4 @@
-import { PreviewCaptureFailure } from "@cctools/contracts";
+import { PreviewCaptureFailure } from "@cctools/contracts/previewCapture";
 import * as Cause from "effect/Cause";
 import type { PreviewManagerError } from "./Manager.ts";
 

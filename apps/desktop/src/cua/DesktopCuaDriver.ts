@@ -1,4 +1,4 @@
-import { CuaDriverMcpConfiguration, type DesktopCuaDriverRequest } from "@cctools/contracts";
+import { CuaDriverMcpConfiguration, type DesktopCuaDriverRequest } from "@cctools/contracts/cua";
 import { cuaDriverHostOptions } from "@cctools/shared/cuaDriverHostOptions";
 import type {
   EmbeddedCuaDriverHost,
@@ -7,7 +7,6 @@ import type {
   EmbeddedDriverHostState,
 } from "@trycua/cua-driver/embedded";
 import * as Cause from "effect/Cause";
-import * as Exit from "effect/Exit";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -318,7 +317,7 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
         ),
         Effect.forkIn(scope),
       );
-    }).pipe(Effect.onExit((exit) => (Exit.isFailure(exit) ? cleanup(owned) : Effect.void)));
+    }).pipe(Effect.onError(() => cleanup(owned)));
   });
   const restart = mutex.withPermits(1)(
     Effect.suspend(() => {

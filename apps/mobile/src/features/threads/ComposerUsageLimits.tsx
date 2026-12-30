@@ -1,5 +1,6 @@
 import { providerClients } from "@cctools/client-runtime/provider-clients";
-import type { EnvironmentId, UsageLimitsReport } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@cctools/contracts/providerUsageLimits";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 

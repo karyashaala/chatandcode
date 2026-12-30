@@ -1,5 +1,5 @@
 import { deadlineAfter } from "@cctools/client-runtime/clock";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { useState } from "react";
 
 import { useDeadlinePassed } from "./useDeadline";

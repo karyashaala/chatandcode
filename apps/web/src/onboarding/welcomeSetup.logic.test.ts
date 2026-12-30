@@ -1,11 +1,7 @@
-import {
-  type ProviderAuthState,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@cctools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@cctools/contracts/providerSetup";
+import type { ServerProvider } from "@cctools/contracts/server";
+import type { ServerSettings } from "@cctools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -98,10 +94,16 @@ describe("welcomeSetupStep", () => {
     expect(step({ ...notInstalled, setup: { canInstall: false, canAuthenticate: true } })).toBe(
       "done",
     );
-    // A check that timed out on an installed CLI still gets a sign-in.
-    expect(step({ status: "error", auth: { status: "unknown" }, setup: CAN_SET_UP })).toBe(
-      "signIn",
-    );
+    // Claude Code and Codex report a missing sign-in. A failed check may be a working API key, so
+    // it keeps its message; Antigravity verifies credentials only on first use.
+    const unverified = {
+      status: "warning",
+      auth: { status: "unknown" },
+      setup: CAN_SET_UP,
+    } as const;
+    expect(step(unverified)).toBe("done");
+    expect(step({ ...unverified, driver: ProviderDriverKind.make("claudeAgent") })).toBe("done");
+    expect(step({ ...unverified, driver: ProviderDriverKind.make("antigravity") })).toBe("signIn");
     // Signed in from its home files with the binary gone: the installer.
     expect(step({ installed: false, status: "error", setup: CAN_SET_UP })).toBe("install");
   });

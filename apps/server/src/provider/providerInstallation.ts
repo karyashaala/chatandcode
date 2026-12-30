@@ -1,14 +1,11 @@
+import { ProviderDriverKind, type ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
   type ProviderInstallCancelInput,
   type ProviderInstallState,
-  type ProviderInstanceId,
-  ProviderSetupError,
   type ProviderSetupInput,
-} from "@cctools/contracts";
+  ProviderSetupError,
+} from "@cctools/contracts/providerSetup";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@cctools/contracts/settings";
 import { resolveCommandPath } from "@cctools/shared/shell";
 import type { VendorCliInstallDriver } from "@cctools/shared/vendorCliInstall";
 import * as Context from "effect/Context";
@@ -95,11 +92,12 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
   ) {
     const current = yield* settings.getSettings.pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new ProviderSetupError({
             instanceId,
             operation,
             detail: "Could not read provider installation settings.",
+            cause,
           }),
       ),
     );

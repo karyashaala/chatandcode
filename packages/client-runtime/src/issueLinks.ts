@@ -1,10 +1,10 @@
+import type { RepositoryIdentity } from "@cctools/contracts/environment";
 import {
   IssueTrackerKind,
   issueTrackerBindingScopes,
   type IssueRef,
   type IssueTrackerConnectionList,
-  type RepositoryIdentity,
-} from "@cctools/contracts";
+} from "@cctools/contracts/issue";
 import {
   LINEAR_HOST,
   LINEAR_KIND,

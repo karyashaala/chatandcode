@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { writeFakeCli } from "@cctools/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Duration from "effect/Duration";

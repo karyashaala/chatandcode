@@ -1,7 +1,7 @@
-import { AuthFilesystemReadScope } from "@cctools/contracts";
+import { AuthFilesystemReadScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@cctools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@cctools/contracts";
 import {
   isWorkspaceBrowserPreviewPath,
   isWorkspaceImagePreviewPath,

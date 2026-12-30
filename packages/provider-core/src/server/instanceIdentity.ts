@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@cctools/contracts";
+import type { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 
 import type { ProviderInstance } from "@cctools/provider-core/server/driver";
 import type { ServerProviderDraft } from "@cctools/provider-core/server/snapshotProbe";

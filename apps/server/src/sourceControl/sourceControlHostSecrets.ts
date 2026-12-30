@@ -1,10 +1,9 @@
+import type { SecretReference } from "@cctools/contracts/secretReference";
+import { secretSettingsFields, type ServerSettings } from "@cctools/contracts/settings";
 import {
   isSecretReference,
   secretReferencesInSettings,
-  secretSettingsFields,
-  type SecretReference,
-  type ServerSettings,
-} from "@cctools/contracts";
+} from "@cctools/contracts/settingsSecretValue";
 import type * as SecretResolver from "@cctools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 

@@ -1,5 +1,5 @@
 import type { ThreadStructureTurnItem } from "@cctools/client-runtime/state/shell";
-import type { ToolActivityNativeAppReference } from "@cctools/contracts";
+import type { ToolActivityNativeAppReference } from "@cctools/contracts/providerRuntime";
 
 /** What the floating computer card shows until the live capture's first frame arrives. */
 export interface ComputerUsePreview {

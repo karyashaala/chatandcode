@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@cctools/contracts";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { createModelSelection } from "@cctools/shared/model";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

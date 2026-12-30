@@ -2,8 +2,8 @@ import { useGT, useMessages } from "gt-react-native";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { serverUpdateFailureText } from "@cctools/client-runtime/state/server";
 import { squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@cctools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -40,7 +40,7 @@ export function OutdatedServerUpdateSection({
   const checking = checkResult.waiting;
   // Starting an update replaces a failed check's message with the update's own state.
   const [checkErrorDismissed, setCheckErrorDismissed] = useState(false);
-  const error = checkErrorDismissed ? null : releaseCheckError(checkResult);
+  const error = checkErrorDismissed ? null : releaseCheckError(checkResult, messages);
   const busy = checking || state.status === "running";
 
   function check() {

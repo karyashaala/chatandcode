@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { DEFAULT_CLIENT_SETTINGS, type DesktopSnapShotState } from "@cctools/contracts";
+import type { DesktopSnapShotState } from "@cctools/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@cctools/contracts/settings";
 
 import {
   snapShotStatus,

@@ -85,13 +85,14 @@ describe("fork migration ledger", () => {
       assert.deepStrictEqual(
         yield* sql`
           SELECT name FROM sqlite_master
-          WHERE name IN ('feedback', 'perf_reports', 'orchestration_v2_projection_turn_items_messages_idx')
+          WHERE name IN ('feedback', 'perf_reports', 'orchestration_v2_projection_turn_items_messages_idx', 'thread_summaries')
           ORDER BY name
         `,
         [
           { name: "feedback" },
           { name: "orchestration_v2_projection_turn_items_messages_idx" },
           { name: "perf_reports" },
+          { name: "thread_summaries" },
         ],
       );
       // Startup migrates as the database owner only when something is pending.

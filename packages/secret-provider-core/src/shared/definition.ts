@@ -1,4 +1,4 @@
-import type { SecretProviderKind } from "@cctools/contracts";
+import type { SecretProviderKind } from "@cctools/contracts/settings";
 import type * as Schema from "effect/Schema";
 
 /** What clients and the server both need to know about one kind of secret provider. */

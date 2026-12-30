@@ -9,11 +9,9 @@ import {
   sourceControlClients,
   sourceControlProviderSummary,
 } from "@cctools/client-runtime/source-control-clients";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type SourceControlProviderKind,
-} from "@cctools/contracts";
+import { AuthSettingsWriteScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";

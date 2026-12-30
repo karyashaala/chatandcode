@@ -1,4 +1,4 @@
-import type { ServerProviderSubProvider } from "@cctools/contracts";
+import type { ServerProviderSubProvider } from "@cctools/contracts/server";
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;

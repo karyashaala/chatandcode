@@ -1,4 +1,4 @@
-import { CuaApplication } from "@cctools/contracts";
+import { CuaApplication } from "@cctools/contracts/cua";
 import * as Schema from "effect/Schema";
 
 const PREFIX = "t3-app://v1?";

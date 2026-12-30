@@ -1,4 +1,5 @@
-import { ProjectId, ProviderInstanceId } from "@cctools/contracts";
+import { ProjectId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeComposerMessageForServer } from "./composerContext";
@@ -37,7 +38,6 @@ describe("project thread title", () => {
       branch: null,
       worktreePath: null,
       startFromOrigin: false,
-      worktreeBranchName: "unused",
     } satisfies ProjectThreadStartTurnSpec;
     const input = buildProjectThreadStartTurnInput(spec);
 
@@ -74,21 +74,21 @@ describe("project thread title", () => {
       worktreePath: null,
       startFromOrigin: false,
       worktreeRepositories: ["/workspace/api"],
-      worktreeBranchName: "t3/new",
     });
 
     expect(input.bootstrap.prepareWorktree).toEqual({
       projectCwd: "/workspace",
       baseBranch: "HEAD",
-      branch: "t3/new",
       repositories: [{ path: "/workspace/api" }],
     });
+    // The server names an unnamed worktree's branch with the project's naming settings.
+    expect(input.bootstrap.prepareWorktree).not.toHaveProperty("branch");
   });
 });
 
 describe("new chat", () => {
   it("creates the thread in the chosen chat mode", () => {
-    const input = buildProjectThreadStartTurnInput({
+    const spec: ProjectThreadStartTurnSpec = {
       projectId: ProjectId.make("project-chats"),
       projectCwd: "/state/chats",
       threadId: "chat-thread",
@@ -104,14 +104,18 @@ describe("new chat", () => {
       branch: null,
       worktreePath: null,
       startFromOrigin: false,
-      worktreeBranchName: "unused",
       chatSubMode: "work",
-    });
+    };
+    const input = buildProjectThreadStartTurnInput(spec);
 
     expect(input.bootstrap.createThread).toMatchObject({
       chatSubMode: "work",
       projectId: "project-chats",
       runtimeMode: "approval-required",
     });
+    expect(input.bootstrap.createThread).not.toHaveProperty("design");
+    expect(
+      buildProjectThreadStartTurnInput({ ...spec, design: true }).bootstrap.createThread.design,
+    ).toEqual({});
   });
 });

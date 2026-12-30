@@ -1,18 +1,18 @@
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { ModelSelection, ProjectId, ProviderInstanceId } from "@cctools/contracts";
-import {
-  isProviderAvailable,
-  isProviderTextGenerationCapable,
-  resolveProjectProviderInstanceEnabled,
-} from "@cctools/contracts";
+import type { ProjectId } from "@cctools/contracts/baseSchemas";
+import { TextGenerationError } from "@cctools/contracts/git";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import { isProviderAvailable, isProviderTextGenerationCapable } from "@cctools/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@cctools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@cctools/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@cctools/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@cctools/provider-core/server/textGeneration";
-import { TextGenerationError } from "@cctools/contracts";
 
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
@@ -33,6 +33,8 @@ export type {
   ReviewGuideGenerationResult,
   ThreadTitleGenerationInput,
   ThreadTitleGenerationResult,
+  ThreadSummaryGenerationInput,
+  ThreadSummaryGenerationResult,
   TranscriptionPostProcessingInput,
   TranscriptionPostProcessingResult,
 } from "@cctools/provider-core/server/textGeneration";
@@ -47,6 +49,7 @@ type TextGenerationOp =
   | "generateBranchName"
   | "generateThreadTitle"
   | "generateReviewGuide"
+  | "generateThreadSummary"
   | "generateTranscriptionPostProcessing";
 
 const resolveInstance = (
@@ -67,9 +70,6 @@ const resolveInstance = (
     ),
   );
 
-// Review guides investigate the checkout read-only; the other drivers reject that request.
-const INVESTIGATING_DRIVERS = new Set(["codex", "claudeAgent"]);
-
 /** @public */
 export const make = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -87,27 +87,30 @@ export const make = Effect.gen(function* () {
     ) => Effect.Effect<A, TextGenerationError>,
   ) {
     const textGenerator = yield* textGenerators.runner(selection.instanceId);
-    // A review guide reaches a text generator only through a fallback; it needs an agent instead.
-    const textGeneratorId = selection.instanceId;
-    const textGeneratorCannotRun =
-      textGenerator !== undefined && operation === "generateReviewGuide";
-    if (textGenerator !== undefined && !textGeneratorCannotRun) {
+    const rejectedId = selection.instanceId;
+    if (textGenerator !== undefined && operation !== "generateReviewGuide") {
       return yield* invoke(
         TextGenerationOperations.fromRunner("TextGenerator", textGenerator),
         selection,
       );
     }
-    const snapshots = yield* registry.listInstances.pipe(
-      Effect.flatMap((instances) =>
-        Effect.forEach(instances, (instance) => instance.snapshot.getSnapshot),
-      ),
-    );
+    const instances = yield* registry.listInstances;
+    const snapshots = yield* Effect.forEach(instances, (instance) => instance.snapshot.getSnapshot);
+    const investigates = (instanceId: string) =>
+      instances.some(
+        (instance) => instance.instanceId === instanceId && instance.investigatesCheckout === true,
+      );
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
     const selectedDisabled = selected?.enabled === false;
+    // A review guide reaches a text generator or non-investigating agent only through a fallback.
+    const cannotInvestigate =
+      operation === "generateReviewGuide" &&
+      (textGenerator !== undefined ||
+        (selected !== undefined && !investigates(selected.instanceId)));
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
-      textGeneratorCannotRun ||
+      cannotInvestigate ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
@@ -116,6 +119,21 @@ export const make = Effect.gen(function* () {
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
+      if (operation === "generateThreadSummary") {
+        const reason = selectedDisabled
+          ? "disabled"
+          : selected?.status === "error" && !selected.installed
+            ? "not installed"
+            : selected?.status === "error" && selected.auth.status === "unauthenticated"
+              ? "not signed in"
+              : "cannot generate text";
+        return yield* new TextGenerationError({
+          operation,
+          detail: unusable
+            ? `The selected thread summary model is unusable: ${reason}.`
+            : "The selected thread summary model's usage window is exhausted.",
+        });
+      }
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
           (cause) =>
@@ -130,7 +148,7 @@ export const make = Effect.gen(function* () {
       const fallbackWhere = (sameInstance: boolean) =>
         fallbackTextGenerationModelSelection(
           settings.providerInstances,
-          (instanceId, driver, model) => {
+          (instanceId, _driver, model) => {
             const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
             return (
               (sameInstance ? model !== rejected.model : instanceId !== rejected.instanceId) &&
@@ -143,7 +161,7 @@ export const make = Effect.gen(function* () {
               isProviderTextGenerationCapable(provider) &&
               provider.models.find((candidate) => candidate.slug === model)
                 ?.supportsTextGeneration !== false &&
-              (operation !== "generateReviewGuide" || INVESTIGATING_DRIVERS.has(driver)) &&
+              (operation !== "generateReviewGuide" || investigates(instanceId)) &&
               !exhaustedUsageWindow(provider, now, model)
             );
           },
@@ -152,7 +170,7 @@ export const make = Effect.gen(function* () {
       // Another instance first; the rejected instance's other models only when none qualifies.
       selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
     }
-    if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
+    if (cannotInvestigate && selection.instanceId === rejectedId) {
       return yield* new TextGenerationError({
         operation,
         detail:
@@ -190,13 +208,26 @@ export const make = Effect.gen(function* () {
         (service, modelSelection) => service.generatePrContent({ ...input, modelSelection }),
       );
     }),
-    generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function (input) {
-      return generate(
+    generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function* (input) {
+      // The provider starts its own limit only once the installation gate lets the call in, so the
+      // wait for a provider update needs one too.
+      const admitted = yield* Deferred.make<void>();
+      const admissionTimeout = Deferred.await(admitted).pipe(
+        TextGenerationOperations.timeoutResponse({
+          operation: "generateBranchName",
+          responseTimeout: input.responseTimeout,
+        }),
+        Effect.andThen(Effect.never),
+      );
+      return yield* generate(
         "generateBranchName",
         input.modelSelection,
         input.projectId,
-        (service, modelSelection) => service.generateBranchName({ ...input, modelSelection }),
-      );
+        (service, modelSelection) =>
+          Deferred.succeed(admitted, undefined).pipe(
+            Effect.andThen(service.generateBranchName({ ...input, modelSelection })),
+          ),
+      ).pipe(Effect.raceFirst(admissionTimeout));
     }),
     generateReviewGuide: Effect.fn("TextGeneration.generateReviewGuide")(function (input) {
       return generate(
@@ -204,6 +235,14 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateReviewGuide({ ...input, modelSelection }),
+      );
+    }),
+    generateThreadSummary: Effect.fn("TextGeneration.generateThreadSummary")(function (input) {
+      return generate(
+        "generateThreadSummary",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) => service.generateThreadSummary({ ...input, modelSelection }),
       );
     }),
     generateTranscriptionPostProcessing: Effect.fn(

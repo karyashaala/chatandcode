@@ -1,5 +1,5 @@
-import { WS_METHODS } from "@cctools/contracts";
-import { Atom } from "effect/reactivity";
+import { WS_METHODS } from "@cctools/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

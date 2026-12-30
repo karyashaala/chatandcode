@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ThreadId } from "@cctools/contracts";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
 
 import { clearCuaToolContext } from "./cuaToolPresentation.ts";
 import { cuaCallContext, mcpToolPresentation } from "./mcpToolPresentation.ts";

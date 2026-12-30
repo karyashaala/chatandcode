@@ -4,18 +4,18 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@cctools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@cctools/contracts";
-import { msg } from "gt-react";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { msg, useMessages } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { useEnvironments } from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useUiStateStore } from "~/uiStateStore";
 import { useNewThreadHandler } from "./useHandleNewThread";
 
-function reportChatFailure(error: unknown) {
+function reportChatFailure(error: unknown, m: MessageResolver) {
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -31,6 +31,7 @@ function reportChatFailure(error: unknown) {
  * thread; it becomes a chat when its first message is sent.
  */
 export function useChatsProject() {
+  const m = useMessages();
   const { environments } = useEnvironments();
   const openChats = useAtomCommand(projectEnvironment.openChats, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
@@ -67,7 +68,7 @@ export function useChatsProject() {
     const requestedSide = useUiStateStore.getState().sidebarSection;
     const result = await openChats({ environmentId, input: {} });
     if (result._tag !== "Success") {
-      if (!isAtomCommandInterrupted(result)) reportChatFailure(squashAtomCommandFailure(result));
+      if (!isAtomCommandInterrupted(result)) reportChatFailure(squashAtomCommandFailure(result), m);
       return false;
     }
     if (useUiStateStore.getState().sidebarSection !== requestedSide) return true;
@@ -75,7 +76,7 @@ export function useChatsProject() {
       await handleNewThread(scopeProjectRef(result.value.environmentId, result.value.id), options);
       return true;
     } catch (error) {
-      reportChatFailure(error);
+      reportChatFailure(error, m);
       return false;
     }
   };

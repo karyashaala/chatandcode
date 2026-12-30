@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@cctools/contracts";
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { useState } from "react";
 
 interface TerminalLocationLike {

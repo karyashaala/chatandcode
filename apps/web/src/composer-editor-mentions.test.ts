@@ -1,13 +1,17 @@
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@cctools/contracts";
+import { pastedSecretReference } from "@cctools/client-runtime/secret-request";
+import type { AssistantCitation } from "@cctools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@cctools/shared/assistantCitations";
 import { formatNativeAppMention } from "@cctools/shared/nativeAppMentions";
+import { composerMathRanges } from "@cctools/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   selectionTouchesMentionBoundary,
   splitPromptIntoComposerSegments,
-} from "./composer-editor-mentions";
+} from "@cctools/client-runtime/composer-editor/mentions";
 import { formatTerminalContextReference } from "./lib/terminalContext";
+import { markdownMathRanges } from "./markdown/wordsHast";
 
 it("keeps a native application reference as one composer token", () => {
   const source = formatNativeAppMention(
@@ -66,6 +70,22 @@ describe("splitPromptIntoComposerSegments", () => {
     ]);
   });
 
+  it("collapses the entire saved key reference without turning the file into a link", () => {
+    const file = "/home/me/.chatandcode/userdata/secrets/files/0439a05833b753350439a05833b75335";
+    const prompt = `Use ${pastedSecretReference("OPENROUTER_API_KEY", file)} and ${pastedSecretReference("EXAMPLE", "/etc/hosts")}`;
+    const segments = splitPromptIntoComposerSegments(prompt);
+    expect(segments.filter((segment) => segment.type !== "text")).toEqual([
+      {
+        type: "secret",
+        name: "OPENROUTER_API_KEY",
+        source: pastedSecretReference("OPENROUTER_API_KEY", file),
+      },
+    ]);
+    expect(
+      segments.map((segment) => (segment.type === "text" ? segment.text : segment.source)).join(""),
+    ).toBe(prompt);
+  });
+
   it("does not turn normal web links into file mention segments", () => {
     expect(
       splitPromptIntoComposerSegments("Read [the docs](https://example.com/docs) first"),
@@ -107,6 +127,22 @@ describe("splitPromptIntoComposerSegments", () => {
       { type: "skill", name: "review-follow-up", source: "$review-follow-up" },
       { type: "text", text: " please" },
     ]);
+  });
+
+  it.each([
+    ["Paid $20 for [a.md](a.md) ($$x$$) ok", ["$$x$$"], ["mention"]],
+    ["Use $review on [a.md](a.md) and **$$x$$** now", ["$$x$$"], ["skill", "mention"]],
+    ["Use $review on [a.md](a.md) and ($x$) now", ["$x$"], ["skill", "mention"]],
+    ["$2 + ($$是$$x$$ and [a.md](a.md) ok", ["$2 + ($", "$是$", "$x$"], ["mention"]],
+  ])("keeps wrapped math after an amount or skill: %s", (text, formulas, chips) => {
+    expect(composerMathRanges(text, markdownMathRanges).map(({ source }) => source)).toEqual(
+      formulas,
+    );
+    expect(
+      splitPromptIntoComposerSegments(text)
+        .map((segment) => segment.type)
+        .filter((type) => type !== "text"),
+    ).toEqual(chips);
   });
 });
 

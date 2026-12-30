@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@cctools/contracts";
+import type { UsageProviderKind } from "@cctools/contracts/usage";
 import type { TranscriptUsageFormat } from "@cctools/provider-core/server/usage";
 import { piUsageFormat } from "@cctools/provider-pi/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";

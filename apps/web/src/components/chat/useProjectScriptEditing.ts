@@ -1,15 +1,11 @@
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import type {
-  KeybindingCommand,
-  ProjectId,
-  ProjectScript,
-  EnvironmentId,
-  ServerSettings,
-} from "@cctools/contracts";
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@cctools/contracts";
-import type { UnifiedSettings } from "@cctools/contracts/settings";
+
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@cctools/contracts/auth";
+import type { ProjectId, EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { KeybindingCommand } from "@cctools/contracts/keybindings";
+import type { ProjectScript } from "@cctools/contracts/project";
+import type { ServerSettings, UnifiedSettings } from "@cctools/contracts/settings";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
@@ -19,7 +15,7 @@ import {
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
 import { resolveProjectScripts } from "@cctools/shared/projectScripts";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
@@ -48,6 +44,7 @@ export function useProjectScriptEditing(input: {
   readonly project: EnvironmentProject | null;
   readonly settings: UnifiedSettings;
 }) {
+  const m = useMessages();
   const { environmentId, project } = input;
   const allProjects = useProjects();
   const queue = useRef<Promise<unknown>>(Promise.resolve());

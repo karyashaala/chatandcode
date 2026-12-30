@@ -1,9 +1,6 @@
-import {
-  AuthOrchestrationReadScope,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerConfig,
-} from "@cctools/contracts";
+import { AuthOrchestrationReadScope } from "@cctools/contracts/auth";
+import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerConfig } from "@cctools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveUsageAccess, unansweredUsageAccessRequests } from "./usageAccess.ts";

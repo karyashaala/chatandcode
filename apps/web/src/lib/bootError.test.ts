@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopCliCommandState } from "@cctools/contracts";
+import type { DesktopBridge, DesktopCliCommandState } from "@cctools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { type BootErrorEnvironment, buildErrorReport, resolveTriageCommand } from "./bootError";
@@ -24,6 +24,16 @@ describe("resolveTriageCommand", () => {
         desktopWith(async () => notOnPath("/home/me/.chatandcode/bin/chatandcode")),
       ),
     ).resolves.toBe("/home/me/.chatandcode/bin/chatandcode triage");
+  });
+
+  it("in WSL-only mode runs the Windows launcher whatever the distro's PATH says", async () => {
+    const launcher = "C:\\Users\\me\\.chatandcode\\bin\\t3.cmd";
+    for (const onPath of [false, true]) {
+      const state = { ...notOnPath(launcher), onPath, wslDistro: "Ubuntu" };
+      await expect(resolveTriageCommand(desktopWith(async () => state))).resolves.toBe(
+        `${launcher} triage`,
+      );
+    }
   });
 });
 

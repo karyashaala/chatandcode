@@ -4,7 +4,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import type {
   HomeListFilterMenuEnvironment,
   HomeListFilterMenuProject,
@@ -19,6 +19,7 @@ export function ThreadListFilters(props: {
   readonly onProjectChange: (projectKey: string | null) => void;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
+  readonly onOpenDesigns?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
   readonly gutter: number;
 }) {
@@ -39,6 +40,7 @@ export function ThreadListFilters(props: {
     >
       <ListFilterMenu
         label={selectedEnvironment?.label ?? gt`All environments`}
+        selectionIcon={selectedEnvironment?.icon}
         accessibilityLabel={gt`Filter threads by environment`}
         active={selectedEnvironment !== undefined}
         actions={[
@@ -50,6 +52,7 @@ export function ThreadListFilters(props: {
           ...props.environments.map((environment) => ({
             id: JSON.stringify(environment.environmentId),
             title: environment.label,
+            image: environment.icon,
             state:
               environment.environmentId === props.selectedEnvironmentId
                 ? ("on" as const)
@@ -104,6 +107,15 @@ export function ThreadListFilters(props: {
         >
           <SymbolView name="xmark.circle.fill" size={18} tintColorClassName="accent-icon-muted" />
         </Pressable>
+      ) : null}
+      {props.onOpenDesigns ? (
+        <Chip
+          label={gt({ context: "page title, list of designs" })`Designs`}
+          icon="paintbrush"
+          glass
+          colorScheme={themeAppearance}
+          onPress={props.onOpenDesigns}
+        />
       ) : null}
       {props.onToggleSelectionMode ? (
         <Chip

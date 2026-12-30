@@ -1,9 +1,7 @@
-import {
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@cctools/contracts";
+import { RunId } from "@cctools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@cctools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import {
   resolveModelSwitchChange,

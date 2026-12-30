@@ -8,13 +8,9 @@ import {
   issueTrackerSummary,
 } from "@cctools/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  IssueTrackerConnection,
-  IssueTrackerConnectionList,
-  ProjectId,
-} from "@cctools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@cctools/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

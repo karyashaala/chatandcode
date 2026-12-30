@@ -8,9 +8,8 @@ import type {
   McpServerOAuth,
   McpServerProjectOverride,
   McpServerVariable,
-  ProjectSettingsOverrides,
-  ServerSettings,
-} from "@cctools/contracts";
+} from "@cctools/contracts/agentTools";
+import type { ProjectSettingsOverrides, ServerSettings } from "@cctools/contracts/settings";
 
 /** Where a server lives: the environment, or one project's overrides. */
 type McpServerOwner = { readonly kind: "environment" } | { readonly kind: "project"; id: string };

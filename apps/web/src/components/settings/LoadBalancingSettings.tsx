@@ -1,4 +1,4 @@
-import { resolveEnvironmentMachineKind } from "@cctools/contracts";
+import { resolveEnvironmentMachineKind } from "@cctools/contracts/server";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import {

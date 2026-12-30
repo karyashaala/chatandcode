@@ -3,7 +3,7 @@ import {
   RelayConnectionRegistration,
   RelayConnectionTarget,
 } from "@cctools/client-runtime/connection";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import type {
   RelayClientEnvironmentRecord,
   RelayEnvironmentStatusResponse,

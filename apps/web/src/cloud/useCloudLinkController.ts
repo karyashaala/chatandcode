@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useAuth } from "@clerk/react";
 import { findErrorTraceId, thrownErrorMessage } from "@cctools/client-runtime/errors";
-import { AuthRelayReadScope, AuthRelayWriteScope, type EnvironmentId } from "@cctools/contracts";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { ManagedRelay } from "@cctools/client-runtime/relay";
 import {
   isAtomCommandInterrupted,
@@ -10,10 +11,10 @@ import {
 } from "@cctools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
+
 import { stackedThreadToast } from "../components/ui/toastHelpers";
 import { relayFailureReason } from "./relayFailureReason";
 import { relayEnvironmentDiscovery } from "../state/relay";
@@ -54,6 +55,7 @@ function tunnelLimitFromLinkFailure(cause: unknown): number | null {
 }
 
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const { getToken, isSignedIn } = useAuth();
   const refreshRelayEnvironments = useAtomCommand(relayEnvironmentDiscovery.refresh, {
     reportFailure: false,
@@ -89,7 +91,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       stackedThreadToast({
         type: "error",
         title: m(msg("Could not update ChatAndCode Connect")),
-        description: reason ?? relayFailureReason(cause) ?? message,
+        description: reason ?? relayFailureReason(cause, m) ?? message,
         ...(traceId
           ? {
               actionProps: {

@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadGroup } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ThreadGroup } from "@cctools/contracts/orchestrationV2";
 
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
 
@@ -11,5 +12,8 @@ export function draftSendGroup(
   environmentId: EnvironmentId,
 ): ThreadGroup | undefined {
   if (!group || !readEnvironmentThreadGroupsEnabled(environmentId)) return undefined;
-  return readThreadShells().find((thread) => thread.group?.id === group.id)?.group ?? group;
+  const copies = readThreadShells().flatMap((thread) =>
+    thread.group?.id === group.id ? [thread.group] : [],
+  );
+  return copies.find((copy) => copy.icon) ?? copies[0] ?? group;
 }

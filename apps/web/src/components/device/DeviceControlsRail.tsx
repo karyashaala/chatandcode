@@ -1,4 +1,4 @@
-import type { DeviceHostSummary, DevicePlatform } from "@cctools/contracts";
+import type { DeviceHostSummary, DevicePlatform } from "@cctools/contracts/device";
 import {
   Camera,
   ChevronLeft,

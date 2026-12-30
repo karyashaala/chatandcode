@@ -1,11 +1,8 @@
 import { scopeProjectRef } from "@cctools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ScopedProjectRef,
-} from "@cctools/contracts";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@cctools/contracts/environment";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
 import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
 
 type ComposerModelSelectionState = Pick<

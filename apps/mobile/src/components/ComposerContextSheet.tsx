@@ -5,13 +5,12 @@ import * as Dialog from "./ui/Dialog";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
 import { filePreviewKind } from "@cctools/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-} from "@cctools/contracts";
+} from "@cctools/contracts/composerContext";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { formatAttachmentSize } from "@cctools/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";

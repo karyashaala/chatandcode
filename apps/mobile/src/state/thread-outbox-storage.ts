@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@cctools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 import { writeFileAtomically } from "../lib/atomic-file";

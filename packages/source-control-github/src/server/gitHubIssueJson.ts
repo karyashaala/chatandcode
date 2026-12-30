@@ -1,6 +1,6 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "@cctools/contracts";
+import { TrimmedNonEmptyString } from "@cctools/contracts/baseSchemas";
 import type {
   IssueActor,
   IssueComment,
@@ -10,8 +10,8 @@ import type {
   IssueState,
   IssueTemplate,
   IssueViewerPermissions,
-  PullRequestState,
-} from "@cctools/contracts";
+} from "@cctools/contracts/issue";
+import type { PullRequestState } from "@cctools/contracts/pullRequest";
 import { decodeJsonResult } from "@cctools/shared/schemaJson";
 import type { TrackerIssueSummary } from "@cctools/source-control-core/server/IssueTracker";
 

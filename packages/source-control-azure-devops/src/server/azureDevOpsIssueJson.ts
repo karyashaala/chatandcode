@@ -16,7 +16,7 @@ import type {
   IssueReaction,
   IssueReactionContent,
   IssueState,
-} from "@cctools/contracts";
+} from "@cctools/contracts/issue";
 import { decodeJsonResult } from "@cctools/shared/schemaJson";
 import type { TrackerIssueSummary } from "@cctools/source-control-core/server/IssueTracker";
 

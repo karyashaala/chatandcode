@@ -1,8 +1,5 @@
-import {
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@cctools/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

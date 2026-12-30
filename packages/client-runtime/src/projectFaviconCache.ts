@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { mediaMimeType } from "@cctools/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,

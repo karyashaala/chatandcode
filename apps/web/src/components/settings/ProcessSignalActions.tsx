@@ -1,4 +1,4 @@
-import type { ServerProcessSignal } from "@cctools/contracts";
+import type { ServerProcessSignal } from "@cctools/contracts/server";
 import { T, useGT, Var } from "gt-react";
 
 import { InlineButton } from "../ui/button";

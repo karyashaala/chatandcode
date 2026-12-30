@@ -1,5 +1,6 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
-import { ProviderDriverKind, type ServerProvider } from "@cctools/contracts";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,9 +11,15 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderLatestVersions from "@cctools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@cctools/provider-core/server/ProviderHost";
-import { piUsageReader } from "./usage.ts";
-import { makePiTextGeneration } from "./textGeneration.ts";
-import { PiAdapterV2Driver, type PiAdapterV2DriverEnv } from "./adapter.ts";
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@cctools/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@cctools/provider-core/server/selectionTransition";
+import { piUsageReader, type PiUsageReaderEnv } from "./usage.ts";
+import { PiMaintenanceResolver } from "./maintenance.ts";
+import type { PiAdapterDriverEnv } from "./adapter.ts";
+import { PiProviderCapabilities } from "./capabilities.ts";
 import { ProviderDriverError } from "@cctools/provider-core/server/errors";
 import {
   buildInitialPiProviderSnapshot,
@@ -28,9 +35,10 @@ import {
 } from "@cctools/provider-core/server/driver";
 import type { ServerProviderDraft } from "@cctools/provider-core/server/snapshotProbe";
 import { mergeProviderInstanceEnvironment } from "@cctools/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@cctools/provider-core/server/pathExpansion";
+import * as HostProcess from "@cctools/shared/HostProcess";
 import {
   makeCachedProviderMaintenanceResolution,
-  makePackageManagedProviderMaintenanceResolver,
   resolveProviderMaintenanceCapabilitiesEffect,
 } from "@cctools/provider-core/server/maintenanceResolver";
 import {
@@ -42,15 +50,9 @@ import {
 const decodePiSettings = Schema.decodeSync(PiSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("pi");
-const UPDATE = makePackageManagedProviderMaintenanceResolver({
-  provider: DRIVER_KIND,
-  npmPackageName: "@earendil-works/pi-coding-agent",
-  mise: { tool: "pi" },
-  nativeUpdate: { args: ["update", "--self"] },
-});
 
 export type PiDriverEnv =
-  | PiAdapterV2DriverEnv
+  | PiAdapterDriverEnv
   | ProviderHost.ProviderHost
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
@@ -74,7 +76,7 @@ const withInstanceIdentity =
     continuation: { groupKey: input.continuationGroupKey },
   });
 
-export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
+export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv> = {
   driverKind: DRIVER_KIND,
   metadata: {
     displayName: "Pi",
@@ -110,9 +112,13 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
-    const effectiveConfig = { ...config, enabled } satisfies PiSettings;
+    const effectiveConfig = {
+      ...config,
+      enabled,
+      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+    } satisfies PiSettings;
     const resolveMaintenance = yield* makeCachedProviderMaintenanceResolution(
-      resolveProviderMaintenanceCapabilitiesEffect(UPDATE, {
+      resolveProviderMaintenanceCapabilitiesEffect(PiMaintenanceResolver, {
         binaryPath: effectiveConfig.binaryPath,
         env: processEnv,
         npmCacheDir: pathService.join(host.paths.providerStatusCacheDir, "npm"),
@@ -123,29 +129,30 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = {
       ),
     );
 
-    const orchestrationAdapter = yield* PiAdapterV2Driver.create({
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
-      displayName,
-      accentColor,
-      environment,
-      enabled,
-      config,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: DRIVER_KIND,
-            instanceId,
-            detail: "Failed to build Pi orchestration adapter.",
-            cause,
-          }),
+      driver: DRIVER_KIND,
+      getCapabilities: () => Effect.succeed(PiProviderCapabilities),
+      planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ PiAdapterDriver }) =>
+        PiAdapterDriver.create({
+          instanceId,
+          displayName,
+          accentColor,
+          environment,
+          enabled,
+          config: effectiveConfig,
+        }),
+    });
+    const textGeneration = yield* makeLazyProviderTextGeneration({
+      driver: DRIVER_KIND,
+      load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+        Effect.flatMap(({ makePiTextGeneration }) =>
+          makePiTextGeneration(effectiveConfig, processEnv, host.compatibility),
+        ),
       ),
-    );
-    const textGeneration = yield* makePiTextGeneration(
-      effectiveConfig,
-      processEnv,
-      host.compatibility,
-    );
+    });
 
     const checkProvider = fileSystem
       .makeDirectory(probeCwd, { recursive: true })

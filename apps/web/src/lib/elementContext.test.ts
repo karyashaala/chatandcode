@@ -1,4 +1,4 @@
-import type { PickedElementPayload } from "@cctools/contracts";
+import type { PickedElementPayload } from "@cctools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { normalizeElementContextSelection } from "./elementContext";

@@ -1,5 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { RuntimeMode } from "@cctools/contracts";
+import type { RuntimeMode } from "@cctools/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { useMemo } from "react";
 

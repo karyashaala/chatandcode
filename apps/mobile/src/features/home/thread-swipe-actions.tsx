@@ -273,7 +273,7 @@ interface ThreadSwipeableProps {
   readonly enabled?: boolean;
   readonly enableTrackpadSwipe?: boolean;
   /** Omitted uses Delete only with the built-in Delete secondary action; otherwise it uses primary. */
-  readonly fullSwipeAction?: "delete" | "primary";
+  readonly fullSwipeAction?: "delete" | "primary" | "none";
   readonly fullSwipeWidth: number;
   /** Revealed by a right swipe; a full right swipe commits it. */
   readonly leadingAction?: ThreadSwipeAction | null;
@@ -478,7 +478,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   const commitFullSwipe = useCallback(() => {
     if (!mountedRef.current || contentRef.current !== content) return;
     if (fullSwipeAction === "primary") commitPrimaryAction();
-    else {
+    else if (fullSwipeAction === "delete") {
       swipeableRef.current?.close();
       onDelete();
     }
@@ -493,7 +493,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
       "worklet";
       if (dismissing.value) return true;
       if (canceled) return false;
-      if (-translation.value >= fullSwipeThreshold) {
+      if (fullSwipeAction !== "none" && -translation.value >= fullSwipeThreshold) {
         runOnJS(commitFullSwipe)();
         return true;
       }
@@ -507,6 +507,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
       commitFullSwipe,
       commitLeadingAction,
       dismissing,
+      fullSwipeAction,
       fullSwipeThreshold,
       hasLeadingAction,
       leadingFullSwipeThreshold,
@@ -652,7 +653,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
             onSwipeableWillOpen={handleWillOpen}
             overshootFriction={1}
             overshootLeft={hasLeadingAction}
-            overshootRight
+            overshootRight={fullSwipeAction !== "none"}
             renderLeftActions={hasLeadingAction ? renderLeftActions : undefined}
             renderRightActions={renderRightActions}
             rightThreshold={actionsWidth * 0.42}
@@ -939,7 +940,7 @@ function SwipeActionButton(props: {
 function ThreadSwipeActions(props: {
   readonly backgroundColor: ColorValue;
   readonly compact: boolean;
-  readonly fullSwipeAction?: "delete" | "primary";
+  readonly fullSwipeAction?: "delete" | "primary" | "none";
   readonly fullSwipeThreshold: number;
   readonly onFullSwipeArmedChange: (armed: boolean) => void;
   readonly primaryAction: ThreadSwipeAction;
@@ -975,8 +976,10 @@ function ThreadSwipeActions(props: {
         accessibilityLabel={props.primaryAction.accessibilityLabel}
         actionsWidth={actionsWidth}
         tone={
-          props.primaryAction.tone ??
-          (props.primaryAction.destructive === true ? "danger" : "primary")
+          props.fullSwipeAction === "none"
+            ? "secondary"
+            : (props.primaryAction.tone ??
+              (props.primaryAction.destructive === true ? "danger" : "primary"))
         }
         compact={props.compact}
         entryRange={

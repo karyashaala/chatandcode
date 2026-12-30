@@ -1,4 +1,4 @@
-import { SecretProviderKind } from "@cctools/contracts";
+import { SecretProviderKind } from "@cctools/contracts/settings";
 import { defineSecretProvider } from "@cctools/secret-provider-core/shared/definition";
 import * as Schema from "effect/Schema";
 

@@ -49,7 +49,7 @@ node apps/server/dist/bin.mjs
 Download from [GitHub Releases](https://github.com/karyashaala/chatandcode/releases). Winget, Homebrew, and AUR packages are coming. Nightly builds are available from GitHub Releases.
 
 - **Debian / Ubuntu**: Install the downloaded package with `sudo apt install ./ChatAndCode-*.deb`.
-- **Linux AppImage**: `chmod +x ./ChatAndCode-*.AppImage && ./ChatAndCode-*.AppImage` (x86_64 and ARM64). `.deb` self-updates with a password prompt.
+- **Linux AppImage**: `chmod +x ./ChatAndCode-*.AppImage && ./ChatAndCode-*.AppImage` (x86_64 and ARM64). `.deb` self-updates with a password prompt. Run the original AppImage to receive updates; extracted copies cannot update themselves.
 
 ### The `chatandcode` command
 
@@ -59,7 +59,7 @@ The desktop app bundles `chatandcode` and sets it up on first launch (manage any
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). ChatAndCode manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). ChatAndCode manages its own server runtime inside WSL automatically. With **WSL only** on, the `chatandcode` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Mobile app
 
@@ -69,7 +69,7 @@ If the mobile app crashes on launch, open **Settings → Diagnostics** on the ne
 
 ## Providers
 
-Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
+Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when ChatAndCode can't update that installation.
 
 | Provider         | Install and authenticate                                                                                                                | Guide                                     |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |

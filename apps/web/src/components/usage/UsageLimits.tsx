@@ -1,13 +1,13 @@
+import { AuthProvidersManageScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
-  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
-  UsageProviderKind,
-} from "@cctools/contracts";
+} from "@cctools/contracts/providerUsageLimits";
+import { ServerProvider } from "@cctools/contracts/server";
+import { UsageProviderKind } from "@cctools/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@cctools/client-runtime/state/provider-instance-display";
 import { resetCreditFailureText } from "@cctools/client-runtime/state/usage";

@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
   CHATANDCODE_PROJECT_FILE_NAME,
-  type EnvironmentId,
   type T3ProjectFile,
   type T3ProjectFileScript,
-} from "@cctools/contracts";
+} from "@cctools/contracts/t3ProjectFile";
 import { parseT3ProjectFile } from "@cctools/shared/t3ProjectFile";
 
 import { useProjectFileQuery } from "~/components/files/projectFilesQueryState";

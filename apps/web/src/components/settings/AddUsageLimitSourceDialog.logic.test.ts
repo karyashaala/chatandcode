@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@cctools/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@cctools/contracts/settings";
 import { applyServerSettingsPatch } from "@cctools/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 

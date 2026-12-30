@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock and an SSH-launched server's command line.
+// oxlint-disable effecttsgo/node-builtin-import -- Probes the server's native SQLite ownership lock and an SSH-launched server's command line.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeUtil from "node:util";
@@ -163,9 +163,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     const { baseDir } = yield* DesktopEnvironment.DesktopEnvironment;
     const lockPath = path.join(baseDir, "ssh-launch", ".launch.lock");
     const lockContents = `${process.pid}\n`;
-    const takeLock = fs
-      .writeFileString(lockPath, lockContents, { flag: "wx" })
-      .pipe(Effect.retry(Schedule.spaced("250 millis")));
+    const takeLock = fs.writeFileString(lockPath, lockContents, { flag: "wx" }).pipe(
+      // oxlint-disable-next-line chatandcode/no-unbounded-retry -- lock wait while another launch holds the lock; the SSH_LAUNCH_LOCK_WAIT timeout where takeLock runs ends it
+      Effect.retry(Schedule.spaced("250 millis")),
+    );
     const releaseLock = fs.readFileString(lockPath).pipe(
       Effect.flatMap((contents) => (contents === lockContents ? fs.remove(lockPath) : Effect.void)),
       Effect.ignore,
@@ -222,14 +223,26 @@ export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable
   return true;
 });
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
-  Option.match(owner, {
-    onNone: () =>
-      m(
+/**
+ * For a home whose owner is unknown. `baseDir` is the ChatAndCode home itself (not its `userdata`), or null
+ * when the backend's home is not known here, as for a WSL distro without an absolute CHATANDCODE_HOME.
+ */
+export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
+  baseDir === null
+    ? m(
         msg(
           "Another ChatAndCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `chatandcode update`. If the older launcher cannot update, run `chatandcode service uninstall` and optionally reinstall with `chatandcode service install` from a current CLI. Use `npx chatandcode@latest` if `chatandcode` is missing or outdated, and pass `--base-dir` with the service's ChatAndCode home to each command. Then reopen ChatAndCode. You can also set a separate CHATANDCODE_HOME and pair with the running server.",
         ),
-      ),
+      )
+    : m(
+        msg`Another ChatAndCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`chatandcode update\`. If the older launcher cannot update, run \`chatandcode service uninstall\` and optionally reinstall with \`chatandcode service install\` from a current CLI. Use \`npx chatandcode@latest\` if \`t3\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen ChatAndCode. You can also set a separate CHATANDCODE_HOME and pair with the running server.`,
+      );
+
+/** `baseDir` is the ChatAndCode home itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
+  const uninstallCommand = `chatandcode service uninstall --base-dir "${baseDir}"`;
+  return Option.match(owner, {
+    onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
       const variables = {
         pid: String(owner.pid),
@@ -239,10 +252,10 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The ChatAndCode background service is using this ChatAndCode home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`chatandcode service uninstall\`, passing \`--base-dir\` with this ChatAndCode home, and reopen ChatAndCode. You can also set a separate CHATANDCODE_HOME and pair with the running server.`,
+              msg`The ChatAndCode background service is using this ChatAndCode home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen ChatAndCode. You can also set a separate CHATANDCODE_HOME and pair with the running server.`,
             )
           : m(
-              msg`The ChatAndCode background service is using this ChatAndCode home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`chatandcode service uninstall\`, passing \`--base-dir\` with this ChatAndCode home, and reopen ChatAndCode. You can also set a separate CHATANDCODE_HOME and pair with the running server.`,
+              msg`The ChatAndCode background service is using this ChatAndCode home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen ChatAndCode. You can also set a separate CHATANDCODE_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
@@ -254,3 +267,4 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
           );
     },
   });
+};

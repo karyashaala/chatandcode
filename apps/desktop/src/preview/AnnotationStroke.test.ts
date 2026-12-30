@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPoint } from "@cctools/contracts";
+import type { PreviewAnnotationPoint } from "@cctools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

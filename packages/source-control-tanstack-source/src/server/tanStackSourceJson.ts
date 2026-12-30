@@ -1,12 +1,12 @@
-import {
-  type PullRequestActor,
-  type PullRequestCheck,
-  type PullRequestChecksState,
-  type PullRequestComment,
-  type PullRequestReviewCommentDraft,
-  type PullRequestReviewThread,
-  type PullRequestState,
-} from "@cctools/contracts";
+import type {
+  PullRequestActor,
+  PullRequestCheck,
+  PullRequestChecksState,
+  PullRequestComment,
+  PullRequestReviewCommentDraft,
+  PullRequestReviewThread,
+  PullRequestState,
+} from "@cctools/contracts/pullRequest";
 import { sortChecks } from "@cctools/source-control-core/server/pullRequestChecks";
 import type {
   ProviderChangeRequest,

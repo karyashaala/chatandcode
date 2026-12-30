@@ -1,4 +1,4 @@
-import type { PreviewAnnotationSubmission } from "@cctools/contracts";
+import type { PreviewAnnotationSubmission } from "@cctools/contracts/ipc";
 
 interface AnnotationKeyboardEvent {
   readonly isTrusted: boolean;

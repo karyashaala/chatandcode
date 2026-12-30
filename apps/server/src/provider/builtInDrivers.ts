@@ -1,15 +1,15 @@
 import {
   AcpRegistryDriver,
   type AcpRegistryDriverEnv,
-} from "@cctools/provider-acp-registry/server";
+} from "@cctools/provider-acp-registry/server/driver";
 import { AntigravityDriver, type AntigravityDriverEnv } from "./Drivers/AntigravityDriver.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CursorDriver, type CursorDriverEnv } from "@cctools/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@cctools/provider-fx/server";
-import { OpenCodeDriver, type OpenCodeDriverEnv } from "@cctools/provider-opencode/server";
-import { MuseDriver, type MuseDriverEnv } from "@cctools/provider-muse/server";
-import { PiDriver, type PiDriverEnv } from "@cctools/provider-pi/server";
+import { OpenCodeDriver, type OpenCodeDriverEnv } from "@cctools/provider-opencode/server/driver";
+import { MuseDriver, type MuseDriverEnv } from "@cctools/provider-muse/server/driver";
+import { PiDriver, type PiDriverEnv } from "@cctools/provider-pi/server/driver";
 import type {
   AnyProviderDriver,
   ProviderUsageReaderEnv,

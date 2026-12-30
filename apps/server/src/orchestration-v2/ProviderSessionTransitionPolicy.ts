@@ -1,9 +1,6 @@
-import type {
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@cctools/contracts";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@cctools/contracts/providerPolicy";
 import { modelSelectionsEqual } from "@cctools/shared/model";
 
 import type { ProviderContinuationIdentity } from "@cctools/provider-core/server/driver";

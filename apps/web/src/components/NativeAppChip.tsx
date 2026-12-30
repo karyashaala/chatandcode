@@ -1,4 +1,5 @@
-import { EnvironmentId, type CuaApplication } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { type CuaApplication } from "@cctools/contracts/cua";
 import { useGT } from "gt-react";
 import { AppWindowIcon } from "lucide-react";
 import { useState } from "react";

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Layer from "effect/Layer";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { RelayMobileClientId } from "@cctools/contracts/relay";
 import {
   EnvironmentSupervisor,
@@ -14,7 +14,7 @@ import {
 } from "@cctools/client-runtime/connection";
 import { ManagedRelay } from "@cctools/client-runtime/relay";
 import { layerRemoteHttpClient, type RpcSession } from "@cctools/client-runtime/rpc";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as MobileStorage from "../../persistence/mobile-storage";
 

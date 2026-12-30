@@ -1,4 +1,4 @@
-import type { PullRequestContextMetadata } from "@cctools/contracts";
+import type { PullRequestContextMetadata } from "@cctools/contracts/composerContext";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
 import { useGT, useMessages, select } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";

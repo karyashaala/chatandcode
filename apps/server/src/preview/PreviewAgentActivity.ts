@@ -1,4 +1,4 @@
-import type { ThreadId } from "@cctools/contracts";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@cctools/client-runtime/environment";
-import type { ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { useSyncExternalStore } from "react";
 
 import { createMemoryStorage } from "./lib/storage";

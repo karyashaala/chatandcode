@@ -1,4 +1,5 @@
-import { ThreadId, type DesktopPreviewTabState } from "@cctools/contracts";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
+import type { DesktopPreviewTabState } from "@cctools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildReportInput } from "./usePreviewBridge";

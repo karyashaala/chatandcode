@@ -1,5 +1,5 @@
-import type { ExecutionEnvironmentCapabilities } from "@cctools/contracts";
-import { ThreadId } from "@cctools/contracts";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@cctools/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import { planThreadPullRequestMutation } from "./threadPullRequestCompatibility.ts";
 

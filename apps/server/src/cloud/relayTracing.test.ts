@@ -1,10 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@cctools/contracts";
+import type { ManagedPolicyDocument } from "@cctools/contracts/managedPolicy";
 import * as RelayTracing from "@cctools/shared/relayTracing";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { allowedFor, relayLayer } from "./relayTracing.ts";
@@ -14,6 +14,7 @@ const tracesTo = (policy?: ManagedPolicyDocument) =>
     Effect.provide(
       relayLayer(
         { serviceName: "chatandcode-server", runtime: "node", client: "environment-server" },
+        (set) => Effect.sync(() => set("minimal")),
         { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
       ).pipe(Layer.provide(ManagedPolicy.layerTest(policy)), Layer.provide(FetchHttpClient.layer)),
     ),
@@ -38,6 +39,10 @@ it("reports the server's relay tracing policy to clients", () => {
   assert.isFalse(allowedFor({ CHATANDCODE_TELEMETRY_ENABLED: "false" }, undefined));
   assert.isFalse(allowedFor({ CI: "true" }, undefined));
   assert.isTrue(allowedFor({ CI: "true", CHATANDCODE_TELEMETRY_ENABLED: "true" }, undefined));
+  assert.isFalse(allowedFor({}, undefined, "off"));
+  assert.isFalse(
+    allowedFor({ CHATANDCODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" }, undefined, "full"),
+  );
   assert.isFalse(
     allowedFor(
       { CHATANDCODE_TELEMETRY_ENABLED: "true" },

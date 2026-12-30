@@ -1,5 +1,5 @@
 import { formatProviderSkillDisplayName } from "@cctools/shared/inlineSkills";
-import type { ServerProviderSkill } from "@cctools/contracts";
+import type { ServerProviderSkill } from "@cctools/contracts/server";
 import {
   dedupeProviderSkillsByName,
   isProviderSkillUserInvocable,

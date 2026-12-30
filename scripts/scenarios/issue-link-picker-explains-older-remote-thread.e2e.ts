@@ -1,4 +1,5 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@cctools/contracts";
+import { CommandId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

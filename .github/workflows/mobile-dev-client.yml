@@ -6,7 +6,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('Dev client {0}
 # `vp run mobile:install` reads on every machine. Android builds with Gradle,
 # ccache, and pnpm state on a sticky disk; iOS builds on a macOS runner, so no
 # machine needs Xcode or an EAS build for it. ChatAndCode builds only apps/mobile
-# (expo); the nitro steps stay for upstream's apps/mobile-nitro, which the fork leaves out.
+# (expo); the nitro steps serve apps/mobile-nitro, which the fork does not build in CI.
 #
 # - push to main: main's client is cached before anyone asks for it.
 # - workflow_dispatch: `mobile:install` starts this for the checkout's HEAD on a

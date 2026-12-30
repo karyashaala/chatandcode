@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@cctools/contracts";
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 
 export type LinkedThreadRouteParams = {
   readonly viaEnvironmentId: string;

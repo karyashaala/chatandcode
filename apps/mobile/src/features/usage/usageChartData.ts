@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@cctools/contracts";
+import type { UsageProviderKind } from "@cctools/contracts/usage";
 import type { DailyTotals } from "@cctools/shared/usageMerge";
 
 import { PROVIDER_ORDER } from "./usageProviders";

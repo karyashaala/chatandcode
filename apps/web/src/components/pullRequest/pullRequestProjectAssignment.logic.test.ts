@@ -1,16 +1,13 @@
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestProviderSummary,
-} from "@cctools/contracts";
-import { describe, expect, it } from "vite-plus/test";
-
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { PullRequestProviderSummary } from "@cctools/contracts/pullRequest";
 import {
   assignProjectsToEnvironments,
   rememberPullRequestHosts,
-  resolvePickableEnvironments,
   type AssignableProject,
-} from "./pullRequestProjectAssignment.logic";
+} from "@cctools/client-runtime/pull-request-list-merge";
+import { describe, expect, it } from "vite-plus/test";
+
+import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
 
 const project = (
   id: string,

@@ -1,4 +1,5 @@
-import { type OrchestrationV2Command, WS_METHODS } from "@cctools/contracts";
+import type { OrchestrationV2Command } from "@cctools/contracts/orchestrationV2";
+import { WS_METHODS } from "@cctools/contracts/rpc";
 
 export interface FeatureUsage {
   readonly feature: string;

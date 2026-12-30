@@ -1994,4 +1994,38 @@ const CHATANDCODE_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<
         )}`,
     },
   ],
+  [
+    "Write\nWriting\nWrote\nChatAndCode feedback",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Writing ChatAndCode feedback",
+            completed: "Wrote ChatAndCode feedback",
+            failed: "Failed to write ChatAndCode feedback",
+            declined: "Declined to write ChatAndCode feedback",
+            stopped: "Stopped writing ChatAndCode feedback",
+            other: "Writing ChatAndCode feedback",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Search\nSearching\nSearched\nChatAndCode tools",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching ChatAndCode tools",
+            completed: "Searched ChatAndCode tools",
+            failed: "Failed to search ChatAndCode tools",
+            declined: "Declined to search ChatAndCode tools",
+            stopped: "Stopped searching ChatAndCode tools",
+            other: "Searching ChatAndCode tools",
+          },
+        )}`,
+    },
+  ],
 ]);

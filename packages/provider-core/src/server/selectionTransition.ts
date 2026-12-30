@@ -1,4 +1,5 @@
-import type { ModelSelection, OrchestrationV2ProviderCapabilities } from "@cctools/contracts";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { OrchestrationV2ProviderCapabilities } from "@cctools/contracts/orchestrationV2";
 
 export interface ProviderSelectionTransitionInput {
   readonly current: ModelSelection;

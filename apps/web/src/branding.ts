@@ -1,4 +1,4 @@
-import type { DesktopAppBranding } from "@cctools/contracts";
+import type { DesktopAppBranding } from "@cctools/contracts/ipc";
 import {
   formatAppDisplayName,
   resolveHostedAppChannelLabel,

@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@cctools/contracts/composerContext";
 import { imageMimeType } from "@cctools/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

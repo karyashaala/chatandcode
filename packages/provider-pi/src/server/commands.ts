@@ -1,4 +1,4 @@
-import { type ServerProviderSkill, type ServerProviderSlashCommand } from "@cctools/contracts";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@cctools/contracts/server";
 import * as Predicate from "effect/Predicate";
 
 // Pi RPC get_commands omits TUI builtins. Advertise /compact so ChatAndCode can map it to RPC compact.

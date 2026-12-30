@@ -1,0 +1,106 @@
+import type { Messages } from "./en";
+
+export const sv: Messages = {
+  layout: {
+    defaultTitle: "ChatAndCode",
+    defaultDescription: "ChatAndCode. Kontrollcentralen med öppen källkod för kodagenter.",
+    socialImageAlt:
+      "ChatAndCode: kontrollcentralen med öppen källkod för kodagenter, med Claude Code, Codex, OpenCode, Grok Build, Muse Code och Antigravity.",
+    homeLabel: "ChatAndCodes startsida",
+    docs: "Dokumentation",
+    webApp: "Webbapp",
+    download: "Ladda ned",
+    starsLabel: "Ge ChatAndCode en stjärna på GitHub, {stars} stjärnor",
+    githubStars: "{stars} GitHub-stjärnor",
+    language: "Språk",
+    mitLicensed: "MIT-licensierad",
+    iosApp: "App för iOS",
+    androidApp: "App för Android",
+    terms: "Villkor",
+    privacy: "Integritet",
+    security: "Säkerhet",
+  },
+  home: {
+    title: "ChatAndCode | Kontrollcentralen med öppen källkod för kodagenter",
+    description: "ChatAndCode. Kontrollcentralen med öppen källkod för kodagenter.",
+    heroTitle: ["Kontrollcentralen", "med öppen källkod", "för kodagenter."],
+    heroSub:
+      "Styr Claude Code, Codex, Antigravity, OpenCode, Grok Build och Muse Code från ett och samma ställe. Använd ditt eget abonnemang. Forka hela projektet.",
+    downloadForMac: "Ladda ned för macOS",
+    downloadForWindows: "Ladda ned för Windows",
+    downloadForLinux: "Ladda ned för Linux",
+    downloadForIos: "Ladda ned för iOS",
+    downloadForAndroid: "Ladda ned för Android",
+    sourceLink: "Sno vår kod (lagligt)",
+    alsoOnPhone: "Finns även på mobilen:",
+    screenshotAlt:
+      "ChatAndCode som kör underagenter från Claude, Codex, Muse och Gemini i en och samma tråd",
+    endorsementsTitle: "Tolereras av över {users} utvecklare",
+    endorsementsSub: "Några av dem har till och med twittrat om det.",
+    endorsementsLabel: "Omdömen från utvecklare",
+    readPost: "Läs {handle}s inlägg på X",
+    harnessTitle: "Ta med ditt eget abonnemang",
+    harnessBody:
+      "ChatAndCode säljer inte tokens vidare. Koppla in Claude Code, Codex, Antigravity, OpenCode, Grok Build eller Muse Code med de inloggningar du redan har. Vi samordnar dem, du behåller ditt abonnemang.",
+    googleSignIn: "Google-inloggning",
+    harnessPoints: [
+      "Inga nycklar säljs vidare. Inga kvottak.",
+      "Byt modell mitt i en tråd.",
+      "Fler agentmiljöer varje vecka.",
+    ],
+    gitVisualLabel:
+      "Illustration av Git-flödet i ChatAndCode: granska en diff, committa och pusha ändringar och öppna en pull request.",
+    prReady: "Klar",
+    prCommits: "3 commits",
+    viewDiff: "Visa diff",
+    openPullRequest: "Öppna pull request",
+    commitPush: "Committa och pusha",
+    gitTitle: "En knapp för att committa, pusha och skapa en PR.",
+    gitBody:
+      "Varje agenttråd skriver till sin egen gren. När resultatet är bra öppnar en knapp en PR på GitHub med genererad titel, beskrivning och ändringslogg. Ingen terminaldans krävs.",
+    gitPoints: [
+      "Automatiskt genererade PR-titlar och beskrivningar",
+      "Granska diffen direkt innan du pushar",
+      "Skapa PR-utkast, stapla PR:er, ändra PR:er",
+      "Fungerar med din befintliga GitHub-inloggning",
+    ],
+    openTitle: "Om det är något du inte gillar, forka det.",
+    openPoints: [
+      { lead: "Ändra gränssnittet.", rest: "Anpassa varje yta efter din smak." },
+      { lead: "Lägg till en agent.", rest: "Koppla in egna verktyg, modeller och flöden." },
+      {
+        lead: "Släpp ditt eget bygge.",
+        rest: "Kör det själv eller distribuera det som ditt eget.",
+      },
+    ],
+    stars: "{stars} stjärnor",
+    forkOnGithub: "Forka på GitHub",
+    browseSource: "Bläddra i källkoden",
+    ctaTitle: "Dina agenter förtjänar bättre än en terminal.",
+    ctaSub:
+      "ChatAndCode är gratis, öppen källkod och snabbt. Installera det, koppla in den agentmiljö du redan betalar för och låt dina agenter sätta igång.",
+    otherPlatforms: "Andra plattformar",
+  },
+  download: {
+    title: "Ladda ned ChatAndCode för macOS, Windows och Linux | ChatAndCode",
+    description:
+      "Ladda ned den officiella skrivbordsappen ChatAndCode för macOS, Windows eller Linux, eller hämta apparna för iOS och Android. chatcode.ca är den enda officiella webbplatsen för nedladdning.",
+    breadcrumb: "Ladda ned",
+    heading: "Ladda ned ChatAndCode",
+    channelLabel: "Releasekanal",
+    stable: "Stable",
+    nightly: "Nightly",
+    intelNote: "Har du en Mac med Intel? {link}.",
+    intelLink: "Ladda ned x64-bygget",
+    linuxNote:
+      "Installera .deb-paketet eller kör AppImage-filen direkt för att få uppdateringar i appen. Uppackade kopior kan inte uppdatera sig själva.",
+    mobile: "Mobil",
+    iphoneIpad: "iPhone & iPad",
+    terminal: "Terminal",
+    tryOnce: "Eller testa en gång utan att installera:",
+    allBuilds: "Alla byggen finns på {link}",
+    releasesPage: "releasesidan på GitHub",
+    builtAgo: "Byggd {age}",
+    releasesFallback: "Releaser",
+  },
+};

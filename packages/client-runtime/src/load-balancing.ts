@@ -1,4 +1,4 @@
-import type { HostResourcesSnapshot } from "@cctools/contracts";
+import type { HostResourcesSnapshot } from "@cctools/contracts/resourceTelemetry";
 
 /** Callers supply only connected machines hosting the project and selected provider. */
 export function chooseLoadBalancedEnvironment(

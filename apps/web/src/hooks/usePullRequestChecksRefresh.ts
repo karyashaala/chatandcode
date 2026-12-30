@@ -1,5 +1,5 @@
 import { pullRequestChecksRefreshIntervalMs } from "@cctools/client-runtime/pull-request-checks";
-import type { PullRequestCheck } from "@cctools/contracts";
+import type { PullRequestCheck } from "@cctools/contracts/pullRequest";
 
 import { useLiveRefresh } from "./useLiveRefresh";
 

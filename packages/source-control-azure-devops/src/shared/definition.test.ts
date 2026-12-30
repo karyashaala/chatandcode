@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@cctools/contracts";
+import { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 import type { ChangeRequestProjectIdentity } from "@cctools/source-control-core/shared/definition";
 import {
   makeSourceControlDefinitionRegistry,

@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@cctools/contracts";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
@@ -173,6 +173,7 @@ describe("newTaskDestination", () => {
         projectId: options.filtered.id,
       },
       lastProject: options.last,
+      onReadyMachine: (project) => project,
     });
   }
 

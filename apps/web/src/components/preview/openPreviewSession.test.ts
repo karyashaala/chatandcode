@@ -1,10 +1,8 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-} from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { PreviewSessionSnapshot } from "@cctools/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS } from "@cctools/contracts/settings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as browserDefaults from "~/browser/browserDefaults";

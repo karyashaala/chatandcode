@@ -5,7 +5,7 @@ import {
   type ConnectionRoute,
   mergeLearnedRoutes,
 } from "@cctools/client-runtime/connection";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 

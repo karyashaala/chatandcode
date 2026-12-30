@@ -13,6 +13,7 @@ export function cuaDriverHostOptions(
     approveSessionPolicy: false,
     dangerouslyBypassApprovals: false,
     inheritStderr: true,
+    captureStderr: false,
     noOverlay: false,
     environment: wayland
       ? [

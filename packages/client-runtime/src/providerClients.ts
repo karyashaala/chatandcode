@@ -1,10 +1,5 @@
-import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@cctools/contracts";
+import { isProviderDriverKind, ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@cctools/contracts/settings";
 import { acpRegistryClient } from "@cctools/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@cctools/provider-core/client";
 import { modelShortName } from "@cctools/provider-core/modelShortName";
@@ -71,6 +66,7 @@ export const providerClients = makeProviderClientRegistry([
     modelFamilies: ["Gemini "],
     acpRegistryAgentIds: ["antigravity-acp"],
     settingsSchema: AntigravitySettings,
+    nativeCommandsShadowSkills: true,
   },
   kiroClient,
   museClient,

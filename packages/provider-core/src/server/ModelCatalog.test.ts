@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ServerProviderModel } from "@cctools/contracts";
+import type { ServerProviderModel } from "@cctools/contracts/server";
 
 import * as ModelCatalog from "./ModelCatalog.ts";
 

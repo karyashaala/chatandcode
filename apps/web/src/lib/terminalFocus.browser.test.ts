@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { useRightPanelStore } from "../rightPanelStore";

@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestFilesViewedResult,
-  type PullRequestRef,
-} from "@cctools/contracts";
-import { Cause } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { PullRequestFilesViewedResult, PullRequestRef } from "@cctools/contracts/pullRequest";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

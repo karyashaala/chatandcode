@@ -1,11 +1,11 @@
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerSettings } from "@cctools/contracts/settings";
 import type {
-  ProviderInstanceId,
-  ServerSettings,
   UsageProviderKind,
   UsageReadError,
   UsageSource,
   UsageTokenTotals,
-} from "@cctools/contracts";
+} from "@cctools/contracts/usage";
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 
@@ -136,6 +136,8 @@ export type ProviderUsageReader<Config, R> =
       ) => Effect.Effect<
         ReadonlyArray<{
           readonly dir: string;
+          /** Transcript roots sharing the source identity in `dir`; the first is required. Defaults to `[dir]`. */
+          readonly transcriptDirs?: readonly string[];
           readonly fileName?: string;
           readonly refreshing?: true;
         }>,

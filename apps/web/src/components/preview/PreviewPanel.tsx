@@ -1,9 +1,7 @@
 import { useGT } from "gt-react";
-import {
-  AuthPreviewOperateScope,
-  type PreviewAnnotationPayload,
-  type ScopedThreadRef,
-} from "@cctools/contracts";
+import { AuthPreviewOperateScope } from "@cctools/contracts/auth";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { PreviewAnnotationPayload } from "@cctools/contracts/ipc";
 
 import type { ComposerImageAttachment } from "~/composerDraftStore";
 import { usePreviewAvailable } from "~/browser/previewRuntime";

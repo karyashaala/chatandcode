@@ -1,15 +1,14 @@
-import {
-  type CommandId,
-  type EventId,
-  MAX_SCRIPT_ID_LENGTH,
-  type ModelSelection,
-  type ProjectIconOverride,
-  ProjectId,
-  type ProjectScript,
-  type ProjectTrackedFolder,
-  SCRIPT_RUN_COMMAND_PATTERN,
-  type ThreadEnvMode,
-} from "@cctools/contracts";
+import { graphemeSegmenter } from "@cctools/shared/graphemes";
+
+import { type CommandId, type EventId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ThreadEnvMode } from "@cctools/contracts/environment";
+import { MAX_SCRIPT_ID_LENGTH, SCRIPT_RUN_COMMAND_PATTERN } from "@cctools/contracts/keybindings";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+} from "@cctools/contracts/project";
 import { countProjectMonogramGraphemes } from "@cctools/shared/projectMonogram";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
@@ -108,7 +107,6 @@ export interface ProjectCommandState {
   readonly workspaceOwner: ProjectRow | undefined;
 }
 
-const monogramSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const isScriptRunCommand = Schema.is(SCRIPT_RUN_COMMAND_PATTERN);
 
 /** Read state and commit the planned event under the project lock. */
@@ -198,7 +196,7 @@ export function planProjectCommand(input: {
       if (project === undefined) return missingProject();
       if (
         command.projectIcon?.kind === "monogram" &&
-        countProjectMonogramGraphemes(command.projectIcon.text, monogramSegmenter) > 2
+        countProjectMonogramGraphemes(command.projectIcon.text, graphemeSegmenter()) > 2
       ) {
         return invariant("Project monograms must contain at most two characters.");
       }

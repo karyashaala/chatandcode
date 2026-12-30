@@ -7,11 +7,15 @@ export interface PendingUserInputQuestion {
   readonly allowCustomAnswer?: boolean | undefined;
   readonly initialAnswer?: string | undefined;
   readonly required?: boolean | undefined;
+  /** An ask card's type. On a `choice` card typed text is a note sent with the picks. */
+  readonly card?: string | undefined;
 }
 
 export interface PendingUserInputDraftAnswer {
   readonly selectedOptionValues?: ReadonlyArray<string>;
   readonly customAnswer?: string;
+  /** "Pick more than one" on a single-pick `choice` card. */
+  readonly pickMany?: boolean;
   readonly attachmentCount?: number;
   readonly attachmentsBlocked?: boolean;
 }
@@ -69,6 +73,18 @@ export function resolvePendingUserInputAnswer(
     question.multiSelect === true &&
     question.required === true &&
     question.minSelections !== undefined;
+  const attachmentAnswer =
+    question.allowCustomAnswer !== false && (draft?.attachmentCount ?? 0) > 0 ? "" : null;
+  if (question.card === "choice") {
+    const note = normalizeDraftAnswer(draft?.customAnswer);
+    const picks = [...normalizeSelectedOptionValues(question, draft?.selectedOptionValues)];
+    if (picks.length === 0) return selectionsRequired ? null : (note ?? attachmentAnswer);
+    if (question.multiSelect && picks.length < (question.minSelections ?? 1)) return null;
+    const optionOrder = question.options.map((option) => option.value ?? option.label.trim());
+    picks.sort((a, b) => optionOrder.indexOf(a) - optionOrder.indexOf(b));
+    if (note !== null) picks.push(note);
+    return picks.join("\n");
+  }
   const customAnswer =
     question.allowCustomAnswer === false
       ? null
@@ -83,9 +99,7 @@ export function resolvePendingUserInputAnswer(
   }
 
   const selectedOptionValues = normalizeSelectedOptionValues(question, draft?.selectedOptionValues);
-  const fallback =
-    customAnswer ??
-    (question.allowCustomAnswer !== false && (draft?.attachmentCount ?? 0) > 0 ? "" : null);
+  const fallback = customAnswer ?? attachmentAnswer;
   if (question.multiSelect) {
     // Checking nothing answers "none of these" unless the provider requires a choice.
     if (selectedOptionValues.length === 0) {
@@ -106,6 +120,7 @@ export function setPendingUserInputCustomAnswer(
   if (question.allowCustomAnswer === false) {
     return draft ?? {};
   }
+  if (question.card === "choice") return { ...draft, customAnswer };
 
   const selectedOptionValues =
     question.initialAnswer !== undefined || customAnswer.trim().length > 0
@@ -122,7 +137,11 @@ export function isPendingUserInputOptionSelected(
   draft: PendingUserInputDraftAnswer | undefined,
   optionValue: string,
 ): boolean {
-  if (question.allowCustomAnswer !== false && normalizeDraftAnswer(draft?.customAnswer)) {
+  if (
+    question.card !== "choice" &&
+    question.allowCustomAnswer !== false &&
+    normalizeDraftAnswer(draft?.customAnswer)
+  ) {
     return false;
   }
 
@@ -145,8 +164,10 @@ export function togglePendingUserInputOptionSelection(
   if (resolvedOptionValue === null) {
     return draft ?? {};
   }
+  const choice = question.card === "choice";
+  const customAnswer = choice ? (draft?.customAnswer ?? "") : "";
 
-  if (question.multiSelect) {
+  if (question.multiSelect || (choice && draft?.pickMany === true)) {
     const selectedOptionValues = normalizeSelectedOptionValues(
       question,
       draft?.selectedOptionValues,
@@ -156,15 +177,16 @@ export function togglePendingUserInputOptionSelection(
       : [...selectedOptionValues, resolvedOptionValue];
 
     return {
-      customAnswer: "",
+      customAnswer,
       ...(nextSelectedOptionValues.length > 0
         ? { selectedOptionValues: nextSelectedOptionValues }
         : {}),
+      ...(choice && draft?.pickMany === true ? { pickMany: true } : {}),
     };
   }
 
   return {
-    customAnswer: "",
+    customAnswer,
     selectedOptionValues: [resolvedOptionValue],
   };
 }
@@ -189,5 +211,6 @@ export function buildPendingUserInputAnswers(
     entries.push([question.id, answer]);
   }
 
+  if (entries.length === 0 && questions[0]?.card === "choice") return null;
   return Object.fromEntries(entries);
 }

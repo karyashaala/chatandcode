@@ -9,20 +9,22 @@ import {
   type WorkflowBeat,
   type WorkflowRunNode,
 } from "@cctools/client-runtime/workflows";
+import {
+  answeredAgo,
+  answeredByAgo,
+  answeredByYouAgo,
+} from "@cctools/client-runtime/relative-time";
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@cctools/client-runtime/linked-thread";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type WorkflowRunDetail,
-} from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { WorkflowRunDetail } from "@cctools/contracts/workflow";
 import {
   isAtomCommandInterrupted,
-  squashAtomCommandFailure,
+  atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@cctools/client-runtime/state/runtime";
-import { T, Var, useGT } from "gt-react-native";
+import { getMessages, useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -37,7 +39,9 @@ import { useOpenLinkedThreadRead } from "../threads/useOpenLinkedThread";
 
 export function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-  Dialog.alert(title, String(squashAtomCommandFailure(result)));
+  void getMessages().then((m) => {
+    Dialog.alert(title, atomCommandFailureMessage(result, m));
+  });
 }
 
 /** Markdown's emphasis marks, which plain text would show as asterisks and backticks. */
@@ -154,28 +158,16 @@ export function BeatCard(props: {
       )}
       {answer?.answeredAt == null ? null : (
         <Text className="text-xs text-foreground-muted">
-          {isOwnWorkflowAnswer(answer, props.sessionId) ? (
-            <T>
-              by you,{" "}
-              <Var>
-                <RelativeTime timestamp={answer.answeredAt} />
-              </Var>
-            </T>
-          ) : answer.answeredBy === null ? (
-            <T>
-              answered{" "}
-              <Var>
-                <RelativeTime timestamp={answer.answeredAt} />
-              </Var>
-            </T>
-          ) : (
-            <T>
-              by <Var>{answer.answeredBy}</Var>,{" "}
-              <Var>
-                <RelativeTime timestamp={answer.answeredAt} />
-              </Var>
-            </T>
-          )}
+          <RelativeTime
+            timestamp={answer.answeredAt}
+            sentence={
+              isOwnWorkflowAnswer(answer, props.sessionId)
+                ? answeredByYouAgo
+                : answer.answeredBy === null
+                  ? answeredAgo
+                  : answeredByAgo(answer.answeredBy)
+            }
+          />
         </Text>
       )}
       {withdrawal === null ? null : (

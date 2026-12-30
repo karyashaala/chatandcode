@@ -1,11 +1,9 @@
-import type {
-  CuaDriverMcpConfiguration,
-  EnvironmentId,
-  ProviderInstanceId,
-  ResolvedMcpServer,
-  ThreadId,
-} from "@cctools/contracts";
-import type * as Effect from "effect/Effect";
+import type { CuaDriverMcpConfiguration } from "@cctools/contracts/cua";
+import type { ResolvedMcpServer } from "@cctools/contracts/agentTools";
+import type { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { OrchestrationV2AppThread } from "@cctools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import * as Effect from "effect/Effect";
 
 /**
  * Sent by MCP clients that cannot defer tools themselves. `"deferred"` lists a core set plus
@@ -40,6 +38,8 @@ export interface McpProviderSessionTools {
   readonly servers: ReadonlyArray<ResolvedMcpServer>;
   /** Skill names hidden from the agent, sorted. */
   readonly disabledSkills: ReadonlyArray<string>;
+  /** Servers of the agent's own config the session skips, sorted; absent means none. */
+  readonly disabledAgentMcpServers?: ReadonlyArray<string>;
   /**
    * Changes whenever `servers` or `disabledSkills` do, without exposing a
    * secret. Adapters compare it to decide when a live process is stale.
@@ -53,9 +53,17 @@ export const EMPTY_MCP_PROVIDER_SESSION_TOOLS: McpProviderSessionTools = {
   fingerprint: "",
 };
 
+/** Where an agent runs and what it would pass to a command server it starts itself. ChatAndCode adds the thread. */
+export interface McpCommandHost {
+  readonly agent: string;
+  readonly cwd: string;
+  readonly environment: NodeJS.ProcessEnv;
+}
+
 export interface McpProviderSessionConfig {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly subagent?: boolean;
   readonly providerSessionId: string;
   readonly providerInstanceId: ProviderInstanceId;
   readonly endpoint: string;
@@ -66,11 +74,23 @@ export interface McpProviderSessionConfig {
   readonly agentDeviceEnvironment?: Readonly<Record<string, string>>;
   /** True while a delegated task this thread started will wake it with its result. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
+  /** Recheck gateway routes before deciding whether a live process can serve this turn. */
+  readonly refreshGatewayTools?: (
+    thread: OrchestrationV2AppThread,
+  ) => Effect.Effect<McpProviderSessionConfig | undefined>;
+  /** Set while ChatAndCode can start command servers itself; see `withCommandsOnFirstUse`. */
+  readonly relayCommands?: (
+    session: McpProviderSessionConfig,
+    host: McpCommandHost,
+  ) => Effect.Effect<McpProviderSessionConfig>;
   /** The user's servers and skill switches; absent means none. */
   readonly tools?: McpProviderSessionTools;
+  readonly mcpProject?:
+    | { readonly id: ProjectId; readonly servers: ReadonlySet<string> }
+    | undefined;
   /**
-   * Labs MCP gateway: whether ChatAndCode must sign this routed server in again before it can serve it.
-   * Its failed startup then gets a Sign in card, which a plain gateway refusal never shows.
+   * MCP gateway: whether ChatAndCode must sign this routed server in again before it can serve it.
+   * Only then should Settings offer sign-in for a failed startup.
    */
   readonly gatewaySignInRequired?: (server: string) => Effect.Effect<boolean>;
   /**
@@ -176,3 +196,13 @@ export function withAgentDeviceEnvironment(
     ...(shimDir ? { PATH: basePath ? `${shimDir}${separator}${basePath}` : shimDir } : {}),
   };
 }
+
+/**
+ * The session to give an agent: its command servers become ChatAndCode addresses that start the command on
+ * the first call. Read other things, such as which servers the user added, from the original.
+ */
+export const withCommandsOnFirstUse = (
+  session: McpProviderSessionConfig | undefined,
+  host: McpCommandHost,
+): Effect.Effect<McpProviderSessionConfig | undefined> =>
+  session?.relayCommands?.(session, host) ?? Effect.succeed(session);

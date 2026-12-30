@@ -1,23 +1,20 @@
-import { AuthSettingsWriteScope } from "@cctools/contracts";
-import { useEnvironmentsWithScope } from "../../state/session";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
   requiredScopesForServerSettingsPatch,
-  EnvironmentAuthorizationError,
-} from "@cctools/contracts";
-import { readEnvironmentScope } from "../../state/session";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
-import {
   DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type UnifiedSettings,
-} from "@cctools/contracts";
+} from "@cctools/contracts/settings";
+import { useEnvironmentsWithScope } from "../../state/session";
+import { readEnvironmentScope } from "../../state/session";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useMessages, msg } from "gt-react";
 
 import { persistClientSettingsPatch, useMergedSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
+
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { readEnvironment } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -26,6 +23,7 @@ import { toastManager } from "../ui/toast";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import {
   createScopedSettingsWriter,
+  narrowSettingsScope,
   pendingScopedWritesAtom,
   planProjectOverridesClear,
   planScopedSettingsClear,
@@ -35,7 +33,10 @@ import {
   settlePendingScopedWrites,
   type ProjectOverrideEntry,
   type ScopedSettingsPatch,
+  type ScopedSettingsTarget,
+  type SettingField,
 } from "./scopedSettings";
+import { targetsLackingModel } from "./useScopedModelAvailability";
 
 const readSettings = (environmentId: EnvironmentId) =>
   readEnvironment(environmentId)?.serverConfig?.settings ?? null;
@@ -59,6 +60,7 @@ export function useScopedSettingSource(keys: readonly (keyof ServerSettings)[]) 
 }
 
 function useRunScopedPlan() {
+  const m = useMessages();
   const persistServer = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   return async (
     environments: Parameters<typeof writeScopedSettings>[0],
@@ -161,37 +163,71 @@ function useRunScopedPlan() {
 }
 
 export function useUpdateScopedSettings() {
-  const { scope, environments, deviceOnly } = useSettingsScope();
+  const m = useMessages();
+  const { scope, environments, deviceOnly, targets, target } = useSettingsScope();
   const run = useRunScopedPlan();
-  /** `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. */
-  return (patch: ScopedSettingsPatch, options?: { readonly onFailed?: () => void }) =>
-    run(
+  /**
+   * `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. `source`
+   * is the target the values come from, when that is not the one shown.
+   */
+  return async (
+    patch: ScopedSettingsPatch,
+    options?: { readonly onFailed?: () => void; readonly source?: ScopedSettingsTarget },
+  ) => {
+    const source = options?.source ?? target;
+    const lacking = source && targets.length > 1 ? targetsLackingModel(targets, source, patch) : [];
+    if (lacking.length > 0) {
+      toastManager.add({
+        type: "warning",
+        title: m(
+          msg`Model unavailable on ${{ environments: [...new Set(lacking.map(({ label }) => label))].join(", ") }}. Kept the existing selection there.`,
+        ),
+      });
+      if (lacking.length === targets.length) {
+        options?.onFailed?.();
+        return { saved: false, message: null };
+      }
+    }
+    const receivingScope =
+      lacking.length === 0
+        ? scope
+        : narrowSettingsScope(
+            scope,
+            targets.filter((candidate) => !lacking.includes(candidate)),
+          );
+    return run(
       environments,
-      (current) => planScopedSettingsPatch(scope, current, patch, { deviceOnly }),
+      (current) => planScopedSettingsPatch(receivingScope, current, patch, { deviceOnly }, m),
       options?.onFailed,
     );
+  };
 }
 
 export function useClearScopedSettings() {
+  const m = useMessages();
   const context = useOptionalSettingsScope();
   const run = useRunScopedPlan();
-  return (keys: readonly ProjectScopedServerSettingKey[]) => {
+  return (keys: readonly ProjectScopedServerSettingKey[], field?: SettingField) => {
     if (context === null) return;
     void run(context.environments, (current) =>
-      planScopedSettingsClear(context.scope, current, keys),
+      planScopedSettingsClear(context.scope, current, keys, field, m),
     );
   };
 }
 
 export function useClearProjectOverrides() {
+  const m = useMessages();
   const context = useOptionalSettingsScope();
   const run = useRunScopedPlan();
   return (
     entries: readonly ProjectOverrideEntry[],
     keys: readonly ProjectScopedServerSettingKey[],
+    field?: SettingField,
   ) => {
     if (context === null) return;
-    void run(context.environments, (current) => planProjectOverridesClear(current, entries, keys));
+    void run(context.environments, (current) =>
+      planProjectOverridesClear(current, entries, keys, field, m),
+    );
   };
 }
 

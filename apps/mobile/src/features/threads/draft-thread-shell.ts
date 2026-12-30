@@ -1,16 +1,11 @@
 import { presentThreadShell } from "@cctools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ThreadId,
-  ProjectId,
-  ModelSelection,
-  RuntimeMode,
-  ProviderInteractionMode,
-} from "@cctools/contracts";
+import type { EnvironmentId, ThreadId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { RuntimeMode, ProviderInteractionMode } from "@cctools/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function draftThreadShell(
   input: {
@@ -25,7 +20,7 @@ export function draftThreadShell(
     readonly createdAt: string;
     readonly chatSubMode: "chat" | "work";
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const timestamp = DateTime.makeUnsafe(input.createdAt);
   return presentThreadShell(input.environmentId, {

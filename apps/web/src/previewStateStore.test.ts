@@ -1,10 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@cctools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  type PreviewEvent,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@cctools/contracts";
+import { type EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { PreviewEvent, PreviewSessionSnapshot } from "@cctools/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {

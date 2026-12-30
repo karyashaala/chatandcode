@@ -1,7 +1,8 @@
 import { PlusIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useState, type SetStateAction } from "react";
-import type { ProviderDriverKind, ServerProviderModel } from "@cctools/contracts";
+import type { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ServerProviderModel } from "@cctools/contracts/server";
 import type { CustomModelDefinition } from "@cctools/shared/model";
 
 import { cn } from "../../lib/utils";
@@ -393,7 +394,11 @@ export function CustomModelEditor({
         </div>
       </div>
 
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
 
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={handleSave}>

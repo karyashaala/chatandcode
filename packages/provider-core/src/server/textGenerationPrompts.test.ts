@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPrContentPrompt } from "./textGenerationPrompts.ts";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import { buildPrContentPrompt, buildThreadSummaryPrompt } from "./textGenerationPrompts.ts";
 import { normalizeCliError } from "./textGenerationUtils.ts";
 
 describe("normalizeCliError", () => {
@@ -15,6 +16,36 @@ describe("normalizeCliError", () => {
     expect(result.detail).toBe("Failed to generate a commit message");
     expect(result.message).not.toContain("secret-token");
   });
+});
+
+it("places summary context inside data tags with ordinals and both ends of long messages", () => {
+  const { prompt } = buildThreadSummaryPrompt({
+    cwd: "/home/user/acme",
+    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "summary-model" },
+    facts: { title: "Acme work", projectTitle: "Acme", branch: null, pullRequests: [] },
+    previous: null,
+    turns: [
+      { ordinal: 0, messages: [{ from: "user", text: "Inherited goal" }] },
+      {
+        ordinal: 9,
+        messages: [
+          {
+            from: "agent",
+            text: "a".repeat(3_000) + "MIDDLE".repeat(666) + "xxxx" + "z".repeat(3_000),
+          },
+        ],
+      },
+    ],
+  });
+  expect(prompt).toContain(
+    '<facts>{"title":"Acme work","projectTitle":"Acme","branch":null,"pullRequests":[]}</facts>',
+  );
+  expect(prompt).toContain("<previous>null</previous>");
+  expect(prompt).toContain('<chat>\nTurn 0:\n{"from":"user","text":"Inherited goal"}\nTurn 9:');
+  expect(prompt).toContain(
+    `{"from":"agent","text":"${"a".repeat(3_000)}\\n[Content truncated]\\n${"z".repeat(3_000)}"}\n</chat>`,
+  );
+  expect(prompt).not.toContain("MIDDLE");
 });
 
 describe("buildPrContentPrompt", () => {

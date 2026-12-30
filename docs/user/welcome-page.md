@@ -2,6 +2,7 @@
 
 The Welcome page runs on a fresh local installation to help you verify an agent, optionally import existing projects and conversations, and connect the mobile app. Only one ready agent is required to start.
 
+- On a fresh desktop install, it first offers an optional sign-in to ChatAndCode Connect. Signing in opens ChatAndCode Connect setup, where you choose what to share. **Skip for now** goes straight to agent setup, and you can sign in later from the bottom of the Settings sidebar.
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
 - Hosted `app.chatcode.ca` skips this page and prompts you to sign in to ChatAndCode Connect and run `chatandcode connect` on your computer instead.
@@ -34,7 +35,9 @@ Select **Set up** to scan the QR code for iOS or Android, then sign in to ChatAn
 
 ChatAndCode scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
-- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
+- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects). Use **Review all** to customize the selection.
+- Your home directory, the system temporary directory, and `Downloads` are never offered on their own. Add one as a project first, for example `chatandcode project add ~`, and it appears in **Review all** with its conversations.
+- Codex chats kept in its scratch folder count toward their Codex project.
 - Conversations active in the last 30 days are imported so you can continue them in ChatAndCode.
 
 ### Import limits

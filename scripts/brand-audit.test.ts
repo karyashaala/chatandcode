@@ -1,3 +1,4 @@
+// oxlint-disable typescript/no-unnecessary-template-expression -- split names keep this file out of its own audit.
 import { describe, expect, it } from "vite-plus/test";
 
 import { auditBrandFiles, fixBrandFiles, loadBrandAllowlist } from "./brand-audit.ts";

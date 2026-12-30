@@ -1,14 +1,17 @@
 /// <reference lib="dom" />
-import {
-  type PullRequestDetail,
-  type PullRequestActivity,
-  type PullRequestPreview,
-  ProjectSnapshot,
-  SourceControlProviderKind,
-} from "@cctools/contracts";
+import { ProjectSnapshot } from "@cctools/contracts/project";
+import type {
+  PullRequestDetail,
+  PullRequestActivity,
+  PullRequestPreview,
+} from "@cctools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { CHATANDCODE_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";

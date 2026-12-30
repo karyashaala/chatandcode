@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@cctools/contracts";
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { useState } from "react";
 
 function toThreadRef(

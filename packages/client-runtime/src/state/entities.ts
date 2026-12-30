@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@cctools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@cctools/contracts/environment";
 import * as Schema from "effect/Schema";
 
 export class InvalidScopedProjectKeyError extends Schema.TaggedError<InvalidScopedProjectKeyError>()(

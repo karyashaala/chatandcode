@@ -1,4 +1,5 @@
-import { MessageId, RunId, type ScreenReaderAnnouncements } from "@cctools/contracts";
+import { MessageId, RunId } from "@cctools/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@cctools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";

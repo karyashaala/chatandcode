@@ -1,4 +1,4 @@
-import type { ProjectTrackedFolder } from "@cctools/contracts";
+import type { ProjectTrackedFolder } from "@cctools/contracts/project";
 import {
   hasTrailingPathSeparator,
   resolveProjectPathForDispatch,

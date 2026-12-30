@@ -1,4 +1,5 @@
-import type { DeviceServiceState, ThreadId } from "@cctools/contracts";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
+import type { DeviceServiceState } from "@cctools/contracts/device";
 
 /** Host identity is part of the selection because Android serials repeat across hosts. */
 export function threadDevicePreviews(state: DeviceServiceState | null, threadId: ThreadId) {

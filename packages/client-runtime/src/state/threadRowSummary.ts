@@ -1,4 +1,4 @@
-import { mFallback, msg, part, plural } from "gt-i18n";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { EnvironmentThreadShell } from "./models.ts";
@@ -8,7 +8,7 @@ import { isThreadWorking } from "./threadInbox.ts";
 export function resolveChatRowSummary(
   thread: EnvironmentThreadShell,
   _options: { now: string },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { kind: "input" | "working" | "activity" | "messages"; text: string } | null {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) {
     return { kind: "input", text: resolve(msg("Input needed")) };

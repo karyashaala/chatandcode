@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolvePullRequestDetailChecks } from "@cctools/client-runtime/pull-request-checks";
 import { pullRequestPendingEditsFor } from "@cctools/client-runtime/state/pull-requests";
-import {
-  AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type PullRequestActivity,
-  type PullRequestListEntry,
-  type PullRequestRef,
-  type ProjectId,
-} from "@cctools/contracts";
+import { AuthSourceControlWriteScope } from "@cctools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type {
+  PullRequestActivity,
+  PullRequestListEntry,
+  PullRequestRef,
+} from "@cctools/contracts/pullRequest";
 import { useState } from "react";
 
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
@@ -166,6 +165,8 @@ export function usePullRequestDetail(
     reference,
     pendingEdits,
   );
+  // `reviewDecision` stays the detail's: list and summary reads infer one from latest reviews,
+  // which counts approvals GitHub ignores, while detail reads carry only GitHub's own verdict.
   const coreDetail =
     resolvedCoreDetail === null || sharedSummary === null || sharedSummary === resolvedCoreDetail
       ? resolvedCoreDetail
@@ -217,6 +218,7 @@ export function usePullRequestDetail(
               },
           author: activity?.author ?? coreDetail.author,
           reviewers: activity?.reviewers ?? coreDetail.reviewers,
+          currentApprovers: activity?.currentApprovers,
           comments: activity?.comments ?? [],
           commentCount: Math.max(
             activity?.commentCount ?? 0,

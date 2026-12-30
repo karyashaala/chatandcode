@@ -2,11 +2,13 @@ import {
   DEFAULT_BROWSER_PROFILE_ID,
   resolveBrowserProfiles,
   type BrowserProfile,
-  type DesktopPreviewTabDefaults,
-  type PreviewAppearancePreference,
-  type PreviewViewportSetting,
-  type PreviewZoomFactor,
-} from "@cctools/contracts";
+} from "@cctools/contracts/browserProfile";
+import type { DesktopPreviewTabDefaults } from "@cctools/contracts/ipc";
+import type {
+  PreviewAppearancePreference,
+  PreviewViewportSetting,
+  PreviewZoomFactor,
+} from "@cctools/contracts/preview";
 
 import {
   ensureClientSettingsHydrated,

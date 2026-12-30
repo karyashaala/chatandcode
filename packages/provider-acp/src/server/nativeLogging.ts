@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ThreadId } from "@cctools/contracts";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@cctools/contracts/providerInstance";
 import { causeErrorTag } from "@cctools/shared/observability";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";

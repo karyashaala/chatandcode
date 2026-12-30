@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@cctools/contracts";
+import type { ProviderDriverKind } from "@cctools/contracts/providerInstance";
 import { resolveModelShortName } from "@cctools/client-runtime/provider-clients";
 
 export type ModelEsque = {

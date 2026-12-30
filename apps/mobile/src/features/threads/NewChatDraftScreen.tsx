@@ -5,14 +5,13 @@ import {
 } from "@cctools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
-import { msg, T, useGT } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { useServerConfigs } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -29,6 +28,7 @@ import { ThreadScreenFallback } from "./ThreadScreenHost";
  */
 export function NewChatDraftScreen() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const goBack = useWorkspaceBackNavigation();
   const { isChatsDraft, selectedEnvironmentId, setProject } = useNewTaskFlow();
@@ -80,7 +80,7 @@ export function NewChatDraftScreen() {
       }
       setChatsProject(result.value);
     });
-  }, [environmentId, navigation, openChats]);
+  }, [environmentId, m, navigation, openChats]);
   // Applied from a render after the open, so the flow's current setProject
   // moves the draft it already bound to the Chats project.
   // oxlint-disable-next-line chatandcode/no-unreasoned-state-sync -- binds the new-task flow store's draft to the Chats project once the server returns it

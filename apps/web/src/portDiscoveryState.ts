@@ -1,10 +1,9 @@
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import {
   CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
   PREVIEW_URL_MAX_LENGTH,
   type DiscoveredLocalServer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@cctools/contracts";
+} from "@cctools/contracts/preview";
 import { isLoopbackHost } from "@cctools/shared/preview";
 
 import { previewEnvironment } from "./state/preview";

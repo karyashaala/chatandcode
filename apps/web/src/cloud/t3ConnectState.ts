@@ -1,4 +1,4 @@
-import type { EnvironmentCloudLinkStateResult } from "@cctools/contracts";
+import type { EnvironmentCloudLinkStateResult } from "@cctools/contracts/environmentHttp";
 import type {
   RelayManagedEndpoint,
   RelayManagedEndpointProviderKind,

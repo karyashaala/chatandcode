@@ -1,6 +1,7 @@
 import { canCreateProjectInEnvironment } from "@cctools/client-runtime/operations/projects";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
-import { AuthSourceControlWriteScope, resolveEnvironmentMachineKind } from "@cctools/contracts";
+import { AuthSourceControlWriteScope } from "@cctools/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@cctools/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";

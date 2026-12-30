@@ -1,4 +1,5 @@
-import type { AssetResource, ThreadId } from "@cctools/contracts";
+import type { AssetResource } from "@cctools/contracts/assets";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
 import {
   audioMimeTypeFromExtension,
   mediaMimeType,

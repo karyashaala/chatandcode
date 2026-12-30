@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { useRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

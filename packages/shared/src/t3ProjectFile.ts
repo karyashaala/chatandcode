@@ -1,7 +1,10 @@
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { T3ProjectFile, CHATANDCODE_PROJECT_FILE_SCHEMA_URL } from "@cctools/contracts";
+import {
+  T3ProjectFile,
+  CHATANDCODE_PROJECT_FILE_SCHEMA_URL,
+} from "@cctools/contracts/t3ProjectFile";
 
 import { fromLenientJson } from "./schemaJson.ts";
 

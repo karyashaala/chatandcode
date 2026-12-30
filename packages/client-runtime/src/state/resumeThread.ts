@@ -5,15 +5,9 @@ import type {
   StartThreadTurnInput,
 } from "../operations/index.ts";
 import type { AtomCommandResult } from "./runtime.ts";
-import type {
-  EnvironmentId,
-  MessageId,
-  ModelSelection,
-  ProviderInteractionMode,
-  RunId,
-  RuntimeMode,
-  ThreadId,
-} from "@cctools/contracts";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@cctools/contracts/providerPolicy";
 
 type Command<Input, E> = (request: {
   readonly environmentId: EnvironmentId;

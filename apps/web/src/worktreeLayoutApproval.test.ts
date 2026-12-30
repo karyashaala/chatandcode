@@ -1,12 +1,11 @@
 import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
   type AuthEnvironmentScope,
-  type ManagedPolicySummary,
-  type WorktreeLayoutCommand,
-} from "@cctools/contracts";
+} from "@cctools/contracts/auth";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@cctools/contracts/managedPolicy";
+import type { WorktreeLayoutCommand } from "@cctools/contracts/workspaceFolders";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const environmentId = EnvironmentId.make("environment:layout");

@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@cctools/contracts";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

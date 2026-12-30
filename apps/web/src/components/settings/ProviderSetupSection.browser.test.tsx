@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderAuthState,
-  type ProviderInstallState,
-  type ServerProvider,
-} from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@cctools/contracts/providerSetup";
+import type { ServerProvider } from "@cctools/contracts/server";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 

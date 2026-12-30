@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { ThreadId } from "@cctools/contracts";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

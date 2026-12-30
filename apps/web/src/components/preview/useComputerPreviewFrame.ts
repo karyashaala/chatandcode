@@ -1,4 +1,4 @@
-import type { CuaWindowPreviewFrame } from "@cctools/contracts";
+import type { CuaWindowPreviewFrame } from "@cctools/contracts/cua";
 import { useEffect, useRef, useState } from "react";
 
 export function useComputerPreviewFrame(nextFrame: CuaWindowPreviewFrame | null) {

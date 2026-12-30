@@ -1,5 +1,5 @@
 import { deriveProjectGroupLabel } from "@cctools/client-runtime/state/project-grouping";
-import type { ProjectIconOverride } from "@cctools/contracts";
+import type { ProjectIconOverride } from "@cctools/contracts/project";
 
 import type {
   SidebarProjectGroupMember,

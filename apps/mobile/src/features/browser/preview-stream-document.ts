@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@cctools/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@cctools/contracts";
+import type { PreviewStreamHostSetup } from "@cctools/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

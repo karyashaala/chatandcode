@@ -1,9 +1,13 @@
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
-import type { DesktopBridge, DesktopUpdateChannel, DesktopUpdateState } from "@cctools/contracts";
+import type {
+  DesktopBridge,
+  DesktopUpdateChannel,
+  DesktopUpdateState,
+} from "@cctools/contracts/ipc";
 import { acceptsTrackSwitchRelease } from "@cctools/shared/cliRelease";
-import { msg } from "gt-react";
+import { mSource, getMessages, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 type TrackSwitchBridge = Pick<DesktopBridge, "setUpdateChannel">;
 
@@ -22,6 +26,7 @@ export async function prepareLocalTrackSwitch(
   | { readonly ok: true; readonly local: DesktopUpdateState | null }
   | { readonly ok: false; readonly message: string }
 > {
+  const m = await getMessages();
   let local: DesktopUpdateState;
   try {
     // A build on another track re-checks the feed, older releases allowed down to the checked one.
@@ -72,7 +77,7 @@ export function nothingToMove(
     readonly rows: ReadonlyArray<{ readonly skipped: string | null }>;
     readonly hasTargets: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly note: string | null; readonly disabledReason: string | null } {
   if (input.switchesLocal || input.rows.some((row) => row.skipped === null)) {
     return { note: null, disabledReason: null };

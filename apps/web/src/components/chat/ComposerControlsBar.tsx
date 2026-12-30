@@ -14,14 +14,11 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { RuntimeMode } from "@cctools/contracts/providerPolicy";
+import type { ServerProvider } from "@cctools/contracts/server";
 import type { EffortDisplay } from "@cctools/contracts/settings";
 import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";

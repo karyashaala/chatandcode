@@ -1,14 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import {
-  EventId,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Run,
-} from "@cctools/contracts";
+import { EventId, MessageId, ProjectId, RunId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Run,
+} from "@cctools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

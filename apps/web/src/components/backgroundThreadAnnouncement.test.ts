@@ -1,4 +1,4 @@
-import { RunId } from "@cctools/contracts";
+import { RunId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

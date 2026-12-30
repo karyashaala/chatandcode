@@ -5,8 +5,16 @@ import {
   type RemoteEnvironmentAuthError,
 } from "@cctools/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@cctools/client-runtime/environment";
+import { AuthAccessTokenResult, AuthSessionState } from "@cctools/contracts/auth";
+import { ExecutionEnvironmentDescriptor } from "@cctools/contracts/environment";
+import { EnvironmentScopeRequiredError } from "@cctools/contracts/environmentConnectHttp";
 import {
   EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+  EnvironmentOperationForbiddenError,
+  EnvironmentRequestInvalidError,
+} from "@cctools/contracts/environmentHttp";
+import {
   DesktopDiscoveredSshHostSchema,
   DesktopSshBearerBootstrapInputSchema,
   DesktopSshBearerRequestInputSchema,
@@ -16,14 +24,7 @@ import {
   DesktopSshHttpBaseUrlInputSchema,
   DesktopSshPasswordPromptCancelledType,
   DesktopSshPasswordPromptResolutionInputSchema,
-  ExecutionEnvironmentDescriptor,
-  EnvironmentInternalError,
-  EnvironmentOperationForbiddenError,
-  EnvironmentRequestInvalidError,
-  EnvironmentScopeRequiredError,
-  AuthAccessTokenResult,
-  AuthSessionState,
-} from "@cctools/contracts";
+} from "@cctools/contracts/ipc";
 import { SshHttpBridgeError } from "@cctools/ssh/errors";
 import { resolveLoopbackSshHttpBaseUrl } from "@cctools/ssh/tunnel";
 import * as Effect from "effect/Effect";

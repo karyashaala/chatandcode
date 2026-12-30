@@ -1,14 +1,10 @@
-import type {
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2ThreadProjection,
-  ScopedThreadRef,
-  ThreadId,
-} from "@cctools/contracts";
+import type { EnvironmentId, MessageId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@cctools/contracts/orchestrationV2";
 import { rewindFileRestore } from "@cctools/client-runtime/state/thread-repositories";
 import { useAtomValue } from "@effect/atom-react";
 import { T, Var } from "gt-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -30,7 +26,7 @@ import { findRevertCheckpoint } from "@cctools/client-runtime/state/thread-check
 import { useDeviceState } from "../../state/device";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
-import { registerThreadOverlay } from "./threadOverlayRetention";
+import { registerChatOverlay } from "./threadOverlayRetention";
 
 /**
  * Open state for overlays the chat view hosts. It lives in atoms rather than
@@ -40,23 +36,26 @@ import { registerThreadOverlay } from "./threadOverlayRetention";
  */
 type ThreadOverlayAtom<T> = Atom.Writable<{ readonly threadKey: string; readonly value: T } | null>;
 
-function makeThreadOverlayAtom<T>(label: string): ThreadOverlayAtom<T> {
+export function makeThreadOverlayAtom<T>(label: string): ThreadOverlayAtom<T> {
   const atom = Atom.make<{ readonly threadKey: string; readonly value: T } | null>(null).pipe(
     Atom.keepAlive,
     Atom.withLabel(`chat:${label}`),
   );
-  registerThreadOverlay((threadKey) => {
+  registerChatOverlay((shown) => {
     const entry = appAtomRegistry.get(atom);
-    if (entry !== null && entry.threadKey !== threadKey) closeThreadOverlay(atom);
+    if (entry !== null && !shown(entry.threadKey)) closeThreadOverlay(atom);
   });
   return atom;
 }
 
-function closeThreadOverlay<T>(atom: ThreadOverlayAtom<T>): void {
+export function closeThreadOverlay<T>(atom: ThreadOverlayAtom<T>): void {
   appAtomRegistry.set(atom, null);
 }
 
-function useThreadOverlay<T>(atom: ThreadOverlayAtom<T>, threadKey: string | null): T | null {
+export function useThreadOverlay<T>(
+  atom: ThreadOverlayAtom<T>,
+  threadKey: string | null,
+): T | null {
   const entry = useAtomValue(atom);
   return threadKey !== null && entry?.threadKey === threadKey ? entry.value : null;
 }
@@ -215,6 +214,7 @@ export function openRevertConfirm(threadKey: string, pending: PendingRevert): vo
 
 export function RevertConfirmHost(props: {
   readonly threadKey: string;
+  readonly designChat?: boolean;
   readonly environmentId: EnvironmentId;
   /** The thread's worktree, which may be a task folder. */
   readonly taskFolderPath: string | null;
@@ -269,6 +269,11 @@ export function RevertConfirmHost(props: {
                 Rewind chat to before this message. Your prompt and attachments return to the
                 composer. “Revert repositories too” also undoes your own edits in this thread’s
                 repository worktrees. Files in the project folder itself stay as they are.
+              </T>
+            ) : props.designChat ? (
+              <T>
+                Rewind chat to before this message. Your prompt and attachments return to the
+                composer. Files stay as they are, including this design and its versions.
               </T>
             ) : (
               <T>

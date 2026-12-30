@@ -1,4 +1,4 @@
-import type { PullRequestChangeBreakdown } from "@cctools/contracts";
+import type { PullRequestChangeBreakdown } from "@cctools/contracts/pullRequest";
 import { summarizeChangedFiles } from "@cctools/shared/changedFileKind";
 import type { ProviderFileStats } from "@cctools/source-control-core/server/PullRequestProvider";
 

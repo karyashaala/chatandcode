@@ -1,4 +1,5 @@
-import { AuthOrchestrationReadScope, EnvironmentHttpApi } from "@cctools/contracts";
+import { AuthOrchestrationReadScope } from "@cctools/contracts/auth";
+import { EnvironmentHttpApi } from "@cctools/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 

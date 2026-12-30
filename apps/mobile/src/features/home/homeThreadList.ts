@@ -1,12 +1,16 @@
 import * as HomeProjectScopes from "@cctools/client-runtime/state/home-project-scopes";
 import { isChatsProject } from "@cctools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
-import type { EnvironmentId, SidebarProjectGroupingMode } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@cctools/contracts/settings";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource } from "gt-react-native";
+
+import type { MessageResolver } from "../../i18n/messages";
 
 export {
   findHomeProjectScope,
+  homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
@@ -23,7 +27,7 @@ export function buildHomeProjectScopes(
         project is left out: its threads live on Home's Chat tab. */
     readonly chatsWorkspaceRoots?: ReadonlyMap<EnvironmentId, string | undefined>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<HomeProjectScopes.HomeProjectScope> {
   return HomeProjectScopes.buildHomeProjectScopes(
     {

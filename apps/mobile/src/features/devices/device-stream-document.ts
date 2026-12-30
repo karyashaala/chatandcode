@@ -1,6 +1,6 @@
 import type { DeviceHubAccess } from "@cctools/client-runtime/device/hub-access";
 import { isMarked } from "@cctools/client-runtime/errors";
-import type { DevicePlatform } from "@cctools/contracts";
+import type { DevicePlatform } from "@cctools/contracts/device";
 import type { PlatformOSType } from "react-native";
 
 export interface DeviceStreamConfiguration {

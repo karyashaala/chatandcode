@@ -28,6 +28,8 @@ Thank you to Theo and the [T3 Code contributors](https://github.com/pingdotgg/t3
 > - Antigravity: enable it in Settings, then use **Install Antigravity** and **Sign in with Google**. No CLI is required.
 > - fx: install [fx](https://fx.sh) and run `fx login` on the machine running the ChatAndCode server ([setup guide](./docs/user/providers-fx.md))
 
+If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+
 ### Command line
 
 ```bash

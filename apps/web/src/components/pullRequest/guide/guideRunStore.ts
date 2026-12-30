@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestRef } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { PullRequestRef } from "@cctools/contracts/pullRequest";
 import { create } from "zustand";
 
 import type { PullRequestDetailTab } from "~/rightPanelStore";

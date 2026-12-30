@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderUsageAccess,
   withProviderUsageAccess,
-} from "@cctools/contracts";
+} from "@cctools/contracts/providerInstance";
 import { resolveProviderInstanceDisplayName } from "@cctools/client-runtime/state/provider-instance-display";
 import { usageAccessReadsLabel } from "@cctools/client-runtime/state/usage-access";
 import {

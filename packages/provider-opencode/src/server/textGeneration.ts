@@ -2,12 +2,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import {
-  NonNegativeInt,
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  TextGenerationError,
-} from "@cctools/contracts";
+import { NonNegativeInt } from "@cctools/contracts/baseSchemas";
+import { TextGenerationError } from "@cctools/contracts/git";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import { settingsSecretLiteral } from "@cctools/contracts/settingsSecretValue";
 import { brokenVersionDetail } from "@cctools/provider-core/server/compatibility";
 import type { OpenCodeSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@cctools/shared/model";
@@ -25,6 +23,7 @@ const OpenCodeTextGenerationOperation = Schema.Literals([
   "generateBranchName",
   "generateThreadTitle",
   "generateReviewGuide",
+  "generateThreadSummary",
   "generateTranscriptionPostProcessing",
 ]);
 
@@ -221,7 +220,7 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
         if (broken !== undefined) {
           return yield* new TextGenerationError({ operation: input.operation, detail: broken });
         }
-        const client = openCodeRuntime.createOpenCodeSdkClient({
+        const client = yield* openCodeRuntime.createOpenCodeSdkClient({
           baseUrl: server.url,
           directory: input.cwd,
           ...(server.serverPassword !== undefined ? { serverPassword: server.serverPassword } : {}),

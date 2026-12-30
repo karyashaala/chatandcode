@@ -1,8 +1,8 @@
 import { errorDisplayMessage } from "@cctools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { visibleLinkedThreads } from "@cctools/client-runtime/state/threads";
-import { AsyncResult } from "effect/reactivity";
-import { useGT, select } from "gt-react-native";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useMessages, useGT, select } from "gt-react-native";
 import { settlePromise, squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -15,10 +15,12 @@ import { threadPullRequestLinkMode } from "@cctools/client-runtime/thread-pull-r
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  ThreadId,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-} from "@cctools/contracts";
+} from "@cctools/contracts/auth";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@cctools/contracts/pullRequest";
 import { formatComposerContextReference } from "@cctools/shared/composerContextReferences";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
@@ -48,7 +50,6 @@ import {
   pullRequestComposerContext,
   type PullRequestAgentTask,
 } from "@cctools/client-runtime/pull-request-agent-tasks";
-import { m } from "../../i18n/messages";
 
 type LinkedThread = PullRequestLinkedThreadsResult["threads"][number];
 
@@ -57,6 +58,7 @@ export function usePullRequestThreads(
   pr: PullRequestDetail | null,
   filePath?: string,
 ) {
+  const m = useMessages();
   const target = pullRequestTarget(params);
   const config = useEnvironmentServerConfig(target.environmentId);
   const supported = threadPullRequestLinkMode(config?.environment.capabilities) === "multiple";

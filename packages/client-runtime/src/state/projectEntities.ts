@@ -1,12 +1,9 @@
-import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
-  OrchestrationV2ShellSnapshot,
-  ProjectId,
-  ScopedProjectRef,
-  ServerConfig,
-} from "@cctools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@cctools/contracts/environment";
+import type { OrchestrationProjectShell } from "@cctools/contracts/orchestrationProject";
+import type { OrchestrationV2ShellSnapshot } from "@cctools/contracts/orchestrationV2";
+import type { ServerConfig } from "@cctools/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./models.ts";
 import { scopeProject } from "./models.ts";

@@ -1,12 +1,12 @@
 import { errorDisplayMessage } from "@cctools/client-runtime/errors";
-import { T, useGT } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { useMessages, T, useGT } from "gt-react-native";
 
 import { Button } from "./ui/Button";
 import { settlePromise, squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Dialog from "./ui/Dialog";
-import type { ComposerContextRecord, EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@cctools/contracts/composerContext";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { use, useEffect, useId, useRef, useState } from "react";
@@ -29,6 +29,7 @@ export function ComposerContextAttachment(props: {
   environmentId?: EnvironmentId;
   attachment?: DraftComposerAttachment;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { record, attachment } = props;
   const shareSourceIdentifier = useId();

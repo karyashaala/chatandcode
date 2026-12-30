@@ -1,15 +1,9 @@
-import {
-  CommandId,
-  DEFAULT_MODEL_BY_PROVIDER,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  GitCommandError,
-  type GitManagerServiceError,
-  ProjectId,
-  type ProjectScript,
-  type ThreadId,
-  VcsProcessSpawnError,
-} from "@cctools/contracts";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@cctools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import { CommandId, ProjectId, type ThreadId } from "@cctools/contracts/baseSchemas";
+import { GitCommandError, type GitManagerServiceError } from "@cctools/contracts/git";
+import type { ProjectScript } from "@cctools/contracts/project";
+import { VcsProcessSpawnError } from "@cctools/contracts/vcs";
 import { foldLatinDiacritics, newProjectFolderName } from "@cctools/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -339,6 +333,7 @@ const make = Effect.gen(function* () {
       : Effect.succeedNone;
   const scratchRoot = scratchProbe.pipe(Effect.flatMap(rootFromProbe));
   const settledScratchRoot = probe.pipe(
+    // oxlint-disable-next-line chatandcode/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
     Effect.retry({ schedule: settledProbeRetry }),
     Effect.orElseSucceed(() =>
       Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir })),
@@ -575,7 +570,7 @@ const make = Effect.gen(function* () {
       random
         .uuidV4()
         .pipe(Effect.mapError((cause) => new NamedProjectCreateError({ workspaceRoot, cause }))),
-    ]).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : removeFolder)));
+    ]).pipe(Effect.onError(() => removeFolder));
     const [commitError, id] = prepared;
     const project = yield* projects
       .create({

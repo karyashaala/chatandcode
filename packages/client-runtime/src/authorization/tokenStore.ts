@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { RelayManagedEndpoint } from "@cctools/contracts/relay";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";

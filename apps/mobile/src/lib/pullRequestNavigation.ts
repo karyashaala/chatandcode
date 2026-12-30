@@ -2,7 +2,8 @@ import { parsePullRequestAnchor } from "@cctools/shared/pullRequestAnchor";
 import { resolveChangeRequestLinkTarget } from "@cctools/client-runtime/change-request-links";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, type IssueRef } from "@cctools/contracts";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { IssueRef } from "@cctools/contracts/issue";
 
 /** The PullRequest route for a change request link from a project, or null for the browser. */
 export function nativePullRequestDestination(

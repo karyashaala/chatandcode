@@ -3,7 +3,7 @@ import {
   BearerConnectionProfile,
   BearerConnectionTarget,
 } from "@cctools/client-runtime/connection";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

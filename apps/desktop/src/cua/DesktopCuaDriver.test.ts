@@ -1,10 +1,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  DesktopHostTelemetryMessage,
-  type DesktopCuaDriverReport,
-  type DesktopCuaDriverRequest,
-} from "@cctools/contracts";
+import { DesktopHostTelemetryMessage } from "@cctools/contracts/resourceTelemetry";
+import { type DesktopCuaDriverReport, type DesktopCuaDriverRequest } from "@cctools/contracts/cua";
 import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
@@ -100,6 +97,7 @@ const fixture = Effect.fn(function* (
           return this.running ? 2 : 0;
         }
       },
+      // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the Cua SDK is a type-only import here so the test never loads its native library; 0 is the member's runtime value
       EmbeddedDriverHostState: { Stopped: 0 },
     }),
   };

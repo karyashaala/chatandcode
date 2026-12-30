@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, type ModelCapabilities } from "@cctools/contracts";
+import type { ModelCapabilities } from "@cctools/contracts/model";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 
 import {
   applyClaudePromptEffortPrefix,

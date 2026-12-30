@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@cctools/client-runtime/connection";
 import type { MarkedText } from "@cctools/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ServerConfig } from "@cctools/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;

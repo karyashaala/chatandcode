@@ -1,13 +1,11 @@
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  type ScopedThreadRef,
-} from "@cctools/contracts";
+import { AuthPreviewOperateScope } from "@cctools/contracts/auth";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { BrowserLinkTarget } from "@cctools/contracts/settings";
 
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
-import { isWebUrl } from "./webUrl";
+import { isWebUrl } from "@cctools/shared/url";
 
 export { isWebUrl };
 

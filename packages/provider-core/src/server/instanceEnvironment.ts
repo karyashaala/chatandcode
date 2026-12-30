@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironment } from "@cctools/contracts";
+import type { ProviderInstanceEnvironment } from "@cctools/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@cctools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { vendorCliInstallDirectories } from "@cctools/shared/vendorCliInstall";

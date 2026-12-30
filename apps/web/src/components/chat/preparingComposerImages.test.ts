@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import { EnvironmentId, ProviderDriverKind, ThreadId } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 
 import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";

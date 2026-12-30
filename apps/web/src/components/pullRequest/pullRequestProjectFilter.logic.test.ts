@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@cctools/contracts";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { pullRequestFilterProjects } from "@cctools/client-runtime/pull-request-project-filter";
 

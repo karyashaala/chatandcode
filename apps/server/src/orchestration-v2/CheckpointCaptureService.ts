@@ -1,15 +1,12 @@
-import {
-  CheckpointScopeId,
-  CommandId,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2CheckpointScope,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2Run,
-  type OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-} from "@cctools/contracts";
+import { CheckpointScopeId, CommandId, RunId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2CheckpointScope,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@cctools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -81,7 +78,10 @@ export const layer: Layer.Layer<
         context;
       // Runs settle before capture; `waiting` is a run persisted before captures ran after settling.
       const settled =
-        run?.status === "completed" || run?.status === "interrupted" || run?.status === "cancelled";
+        run?.status === "completed" ||
+        run?.status === "interrupted" ||
+        run?.status === "cancelled" ||
+        run?.status === "failed";
 
       // A checkpoint on a settled run proves this at-least-once effect already committed.
       if (run !== undefined && run.checkpointId !== null && settled) {
@@ -127,7 +127,11 @@ export const layer: Layer.Layer<
       const repositoryScopes =
         sideChat || context.thread === undefined
           ? []
-          : yield* checkpoints.repositoryScopes({ rootScope: scope, ...context.thread });
+          : yield* checkpoints.repositoryScopes({
+              rootScope: scope,
+              projectId: context.thread.projectId,
+              worktreePath: context.thread.worktreePath,
+            });
       const nested =
         repositoryScopes.length === 0
           ? undefined
@@ -145,6 +149,7 @@ export const layer: Layer.Layer<
         const baselineCheckpoint = isPreserved(baselineOrdinalWithinScope)
           ? null
           : yield* materializeBaseline(baselineOrdinalWithinScope);
+        const design = context.thread?.design;
         const checkpoint = yield* checkpoints.capture({
           scope,
           runId: run.id,
@@ -154,6 +159,7 @@ export const layer: Layer.Layer<
           capturedAt,
           forceMissing: sideChat,
           capturesBeforeLock,
+          ...(design === undefined ? {} : { designFolder: `.design/${design.slug}/` }),
           ...excluded(scope),
         });
         return { threadStartCheckpoint, baselineCheckpoint, checkpoint };
@@ -259,7 +265,8 @@ export const layer: Layer.Layer<
             !legacyWaiting &&
             currentRun.status !== "completed" &&
             currentRun.status !== "interrupted" &&
-            currentRun.status !== "cancelled"
+            currentRun.status !== "cancelled" &&
+            currentRun.status !== "failed"
           ) {
             return;
           }
@@ -455,5 +462,9 @@ function makeCheckpointTurnItem(input: {
     checkpointId: input.checkpoint.id,
     scopeId: input.checkpoint.scopeId,
     files: input.checkpoint.files,
+    ...(input.checkpoint.designOutside === undefined
+      ? {}
+      : { designOutside: input.checkpoint.designOutside }),
+    ...(input.checkpoint.summaryFailed ? { summaryFailed: true } : {}),
   };
 }

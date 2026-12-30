@@ -1,4 +1,5 @@
-import { type EnvironmentId, sessionGrantsScope } from "@cctools/contracts";
+import { sessionGrantsScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
   AUTH_SCOPE_OPTIONS,
   sessionPermissionsUnavailableMessage,

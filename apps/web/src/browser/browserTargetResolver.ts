@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import type {
   BrowserNavigationTarget,
-  EnvironmentId,
   PreviewUrlResolution,
-} from "@cctools/contracts";
+} from "@cctools/contracts/previewAutomation";
 import { isLoopbackHost, normalizePreviewUrl } from "@cctools/shared/preview";
 import {
   isLocalLoopbackHost,

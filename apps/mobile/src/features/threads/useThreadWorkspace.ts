@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@cctools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
-import { missingWorkspacePath, type EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { missingWorkspacePath } from "@cctools/contracts/orchestrationV2";
 
 import { useProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";

@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderInstanceId, ServerProvider } from "@cctools/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 import type * as Stream from "effect/Stream";
 import type { ManagedServerProvider } from "@cctools/provider-core/server/snapshot";
 

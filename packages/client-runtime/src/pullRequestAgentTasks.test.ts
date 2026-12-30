@@ -1,4 +1,4 @@
-import { IsoDateTime, ProjectId, ThreadId } from "@cctools/contracts";
+import { IsoDateTime, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

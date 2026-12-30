@@ -3,7 +3,7 @@ import {
   unpinThreadRepository,
   type PinnedThreadRepository,
 } from "@cctools/client-runtime/state/thread-repositories";
-import type { ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { create } from "zustand";
 
 const NO_PINS: ReadonlyArray<PinnedThreadRepository> = Object.freeze([]);

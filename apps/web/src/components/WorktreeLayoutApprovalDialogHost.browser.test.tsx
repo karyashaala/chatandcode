@@ -1,10 +1,6 @@
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
-  type WorktreeLayoutCommand,
-} from "@cctools/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@cctools/contracts/auth";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@cctools/contracts/workspaceFolders";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 

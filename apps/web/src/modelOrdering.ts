@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@cctools/contracts";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

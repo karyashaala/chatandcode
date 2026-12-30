@@ -1,4 +1,4 @@
-import { DesktopCliCommandStateSchema } from "@cctools/contracts";
+import { DesktopCliCommandStateSchema } from "@cctools/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

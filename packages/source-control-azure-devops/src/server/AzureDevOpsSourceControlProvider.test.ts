@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { SourceControlProviderKind } from "@cctools/contracts";
+import { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 import type * as SourceControlHost from "@cctools/source-control-core/server/SourceControlHost";
 import * as TestSourceControlHost from "@cctools/source-control-testing/TestSourceControlHost";
 import { processOutput } from "@cctools/source-control-testing/TestSourceControlHost";
@@ -7,7 +7,7 @@ import { assert, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
 import * as AzureDevOpsSourceControlProvider from "./AzureDevOpsSourceControlProvider.ts";

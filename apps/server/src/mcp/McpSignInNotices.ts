@@ -1,4 +1,4 @@
-import { CommandId, type ThreadId } from "@cctools/contracts";
+import { CommandId, type ThreadId } from "@cctools/contracts/baseSchemas";
 import * as IdAllocator from "@cctools/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

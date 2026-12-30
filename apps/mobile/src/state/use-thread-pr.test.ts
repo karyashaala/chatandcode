@@ -1,4 +1,5 @@
-import { ProjectId, type ThreadPullRequestLink } from "@cctools/contracts";
+import { ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@cctools/contracts/threadPullRequest";
 import {
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,

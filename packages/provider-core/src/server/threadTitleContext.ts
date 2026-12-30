@@ -1,20 +1,35 @@
-import type { ChatAttachment } from "@cctools/contracts";
+import type { ChatAttachment } from "@cctools/contracts/chatAttachment";
+import {
+  isCompactionCommandMessage,
+  type OrchestrationV2Actor,
+  type OrchestrationV2CreationSource,
+} from "@cctools/contracts/orchestrationV2";
 import { assistantCitationsToPlainText } from "@cctools/shared/assistantCitations";
 import { isAttachmentOnlyBootstrapPrompt } from "@cctools/shared/composerContextReferences";
+import { voiceMessageDuration } from "@cctools/shared/speech";
 
 export type ThreadTitleMessage = {
   readonly role: "user" | "assistant" | "system" | "reasoning";
   readonly text: string;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
+  readonly createdBy?: OrchestrationV2Actor | undefined;
+  readonly creationSource?: OrchestrationV2CreationSource | undefined;
 };
 
+const isAutomatedNotice = (message: ThreadTitleMessage) =>
+  isCompactionCommandMessage(message) ||
+  (message.role === "user" && message.createdBy === "agent" && message.creationSource === "server");
+
+// The title model cannot hear a recording, so it is named for what it is, not its file name.
+export const VOICE_MESSAGE = "voice message (not transcribed)";
 const MAX_CONTEXT = 8_000;
 const MAX_MESSAGE = 2_000;
+const MIN_LATER_USER_MESSAGE = 160;
 const OMITTED = "[Earlier content truncated]\n\n";
 const TRUNCATED = "\n[Content truncated]\n";
 
-export function limitTitleMessage(text: string, budget: number): string {
-  if (text.length <= budget) return text;
+export function limitTitleMessage(text: string, budget: number, clipAfter = budget): string {
+  if (text.length <= clipAfter) return text;
   if (budget <= TRUNCATED.length) return "";
   const available = budget - TRUNCATED.length;
   let head = Math.ceil(available / 2);
@@ -34,6 +49,7 @@ export function formatThreadTitleContext(messages: ReadonlyArray<ThreadTitleMess
     if (
       message.role === "system" ||
       message.role === "reasoning" ||
+      isAutomatedNotice(message) ||
       (!message.text.trim() && !message.attachments?.length)
     )
       return [];
@@ -44,7 +60,11 @@ export function formatThreadTitleContext(messages: ReadonlyArray<ThreadTitleMess
     const cached = formatted.get(section.index);
     if (cached !== undefined) return cached;
     const text = assistantCitationsToPlainText(section.message.text).trim();
-    const names = section.message.attachments?.map((attachment) => attachment.name).join(", ");
+    const names = section.message.attachments
+      ?.map((attachment) =>
+        voiceMessageDuration(attachment) === null ? attachment.name : VOICE_MESSAGE,
+      )
+      .join(", ");
     const contents = [text, ...(names ? [`[Attachments: ${names}]`] : [])]
       .filter(Boolean)
       .join("\n");
@@ -66,10 +86,16 @@ export function formatThreadTitleContext(messages: ReadonlyArray<ThreadTitleMess
 
   const firstUser = sections.find((section) => section.message.role === "user");
   if (firstUser) add(firstUser, MAX_MESSAGE);
-  for (const section of sections.toReversed()) {
-    if (section.message.role === "user") {
-      add(section, Math.min(MAX_MESSAGE, remaining - 2_000));
-    }
+  const laterUsers = sections.filter(
+    (section) => section.message.role === "user" && section !== firstUser,
+  );
+  // Split the user budget evenly so a long run of detailed requests keeps its oldest ones.
+  const share = Math.max(
+    MIN_LATER_USER_MESSAGE,
+    Math.floor((remaining - 2_000) / Math.max(1, laterUsers.length)),
+  );
+  for (const section of laterUsers.toReversed()) {
+    add(section, Math.min(MAX_MESSAGE, share, remaining - 2_000));
   }
   for (const section of sections.toReversed()) {
     if (section.message.role === "assistant") add(section, MAX_MESSAGE);

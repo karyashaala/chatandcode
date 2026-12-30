@@ -1,6 +1,6 @@
 import * as NodeAssert from "node:assert/strict";
 
-import { ThreadId } from "@cctools/contracts";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
 import { describe, it } from "vite-plus/test";
 
 import {

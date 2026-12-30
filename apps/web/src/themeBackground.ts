@@ -1,6 +1,6 @@
 import { resolveAssetUrl } from "@cctools/client-runtime/state/assets";
 import { executeAtomQuery } from "@cctools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";

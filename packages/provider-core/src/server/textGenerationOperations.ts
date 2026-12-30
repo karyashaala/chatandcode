@@ -2,7 +2,9 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@cctools/contracts";
+import type { ChatAttachment } from "@cctools/contracts/chatAttachment";
+import { TextGenerationError } from "@cctools/contracts/git";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@cctools/shared/git";
 import { extractJsonObject } from "@cctools/shared/schemaJson";
 
@@ -12,15 +14,22 @@ import {
   buildCommitMessagePrompt,
   buildPrContentPrompt,
   buildReviewGuidePrompt,
+  buildThreadSummaryPrompt,
   buildThreadTitlePrompt,
 } from "./textGenerationPrompts.ts";
 import {
   sanitizeCommitSubject,
   sanitizePrTitle,
+  sanitizeThreadSummary,
   sanitizeThreadTitle,
 } from "./textGenerationUtils.ts";
 
 export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: Schema.String });
+
+// Only for runners that decode JSON from plain text: with an enforced schema, also asking for
+// a JSON object makes some models put a JSON string inside the "transcription" field.
+const TRANSCRIPTION_JSON_REPLY_INSTRUCTION =
+  'Return only a JSON object with a single "transcription" string containing the cleaned transcript. This response format overrides any output-format instructions above. Do not include Markdown fences or commentary.';
 
 export type Operation = keyof ProviderTextGeneration;
 
@@ -116,7 +125,11 @@ export const generatedThreadTitle = (raw: string) => {
 export function fromRunner(
   name: string,
   runner: Runner,
-  options?: { readonly timesResponse?: boolean },
+  options?: {
+    readonly timesResponse?: boolean;
+    /** The runner makes the model reply in `outputSchema`, so prompts need not ask for JSON. */
+    readonly enforcesOutputSchema?: boolean;
+  },
 ): ProviderTextGeneration {
   const run: Runner = options?.timesResponse
     ? runner
@@ -216,7 +229,9 @@ export function fromRunner(
       return yield* run({
         operation: "generateTranscriptionPostProcessing",
         cwd: input.cwd,
-        prompt: input.prompt,
+        prompt: options?.enforcesOutputSchema
+          ? input.prompt
+          : `${input.prompt}\n\n${TRANSCRIPTION_JSON_REPLY_INSTRUCTION}`,
         outputSchema: TranscriptionPostProcessingOutput,
         modelSelection: input.modelSelection,
       });
@@ -234,12 +249,25 @@ export function fromRunner(
     });
   });
 
+  const generateThreadSummary: ProviderTextGeneration["generateThreadSummary"] = Effect.fn(
+    `${name}.generateThreadSummary`,
+  )(function* (input) {
+    const generated = yield* run({
+      operation: "generateThreadSummary",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildThreadSummaryPrompt(input),
+    });
+    return sanitizeThreadSummary(generated);
+  });
+
   return {
     generateCommitMessage,
     generatePrContent,
     generateBranchName,
     generateThreadTitle,
     generateReviewGuide,
+    generateThreadSummary,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;
 }

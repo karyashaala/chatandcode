@@ -1,4 +1,4 @@
-import type { ProjectScript } from "@cctools/contracts";
+import type { ProjectScript } from "@cctools/contracts/project";
 
 export function getConfiguredPreviewUrls(
   scripts: ReadonlyArray<ProjectScript> | undefined,

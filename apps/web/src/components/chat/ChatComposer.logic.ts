@@ -1,7 +1,7 @@
-import type { ProviderDriverKind } from "@cctools/contracts";
-import { msg } from "gt-react";
+import type { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 
 /** Why Send is disabled in a chat, or null: Chat mode runs on Claude only. */
@@ -13,7 +13,7 @@ export function getChatModeSendBlockReason(
     chatSubMode: "chat" | "work";
     selectedDriver: ProviderDriverKind | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return chatSubMode === "chat" && selectedDriver !== "claudeAgent"
     ? resolve(msg("Chat mode supports Claude only. Pick a Claude model, or switch to Work."))
@@ -21,7 +21,7 @@ export function getChatModeSendBlockReason(
 }
 
 /** The Access choices a Work chat offers. */
-export function chatRuntimeModeOptions(resolve: MessageResolver = m) {
+export function chatRuntimeModeOptions(resolve: MessageResolver = mSource) {
   return (["approval-required", "full-access"] as const).map((mode) =>
     resolveRuntimeModeOption(mode, resolve),
   );

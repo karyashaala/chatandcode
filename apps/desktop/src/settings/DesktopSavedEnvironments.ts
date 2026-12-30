@@ -1,4 +1,5 @@
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { PersistedSavedEnvironmentRecord } from "@cctools/contracts/ipc";
 import { fromLenientJson } from "@cctools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

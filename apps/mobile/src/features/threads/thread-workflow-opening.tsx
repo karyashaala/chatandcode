@@ -2,14 +2,16 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
 import {
   resolveWorkflowOpening,
+  workflowMemberCachedLabel,
   workflowMemberModelSelection,
   workflowOpeningHeadline,
   workflowOpeningParentThreadId,
   type RuntimeSubagent,
 } from "@cctools/client-runtime/state/subagentRuntime";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@cctools/contracts";
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import type { EnvironmentThread } from "@cctools/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -113,7 +115,13 @@ export function ThreadWorkflowOpening(props: {
         <SubagentRow
           environmentId={props.environmentId}
           subagent={memberRowSubagent(member, opening, props.threadId)}
-          elapsed={null}
+          elapsed={
+            member.cached ? (
+              <Text className="shrink-0 text-xs text-foreground-muted">
+                {workflowMemberCachedLabel(messages)}
+              </Text>
+            ) : null
+          }
         />
       </Pressable>
     );

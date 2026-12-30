@@ -1,21 +1,20 @@
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+import type { CheckpointScopeId, RunId } from "@cctools/contracts/baseSchemas";
+import type { ThreadTurnRepositoryDiff } from "@cctools/contracts/checkpointDiff";
+import type { VcsStatusResult } from "@cctools/contracts/git";
 import {
   repositoryRewindCheckpoint,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2CheckpointScope,
+  type OrchestrationV2ThreadProjection,
+} from "@cctools/contracts/orchestrationV2";
+import {
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   type TaskFolder,
-} from "@cctools/contracts";
-import type {
-  CheckpointScopeId,
-  OrchestrationV2Checkpoint,
-  OrchestrationV2CheckpointFileTotals,
-  OrchestrationV2CheckpointScope,
-  OrchestrationV2ThreadProjection,
-  RunId,
-  ThreadTurnRepositoryDiff,
-  VcsStatusResult,
-  WorkspaceFolder,
-} from "@cctools/contracts";
+  type WorkspaceFolder,
+} from "@cctools/contracts/workspaceFolders";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@cctools/shared/gitPatchPath";
 import { fileBasename, isAbsolutePath } from "@cctools/shared/path";
 
@@ -685,7 +684,7 @@ export function resolveWorktreeRepositorySelection(
     readonly choices: ReadonlyArray<WorktreeRepositoryChoice> | null;
     readonly chosen: ReadonlyArray<string> | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): WorktreeRepositorySelection {
   const { choices, chosen } = input;
   if (choices === null) {

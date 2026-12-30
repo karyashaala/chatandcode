@@ -252,7 +252,7 @@ describe("fork migration ledger repair", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("tolerates a future migration after the complete upstream ledger", () =>
+  it.effect("refuses a future upstream migration and leaves its ledger alone", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations();
@@ -261,7 +261,8 @@ describe("fork migration ledger repair", () => {
         VALUES (${Math.max(...migrationManifest.map(([id]) => id)) + 1}, 'FutureMigration', '2026-09-01')
       `;
       const history = yield* sql`SELECT * FROM effect_sql_migrations ORDER BY migration_id`;
-      assert.deepStrictEqual(yield* runMigrations(), []);
+      const refusal = yield* Effect.flip(runMigrations());
+      assert.include(refusal.message, "does not support database migration");
       assert.deepStrictEqual(
         yield* sql`SELECT * FROM effect_sql_migrations ORDER BY migration_id`,
         history,

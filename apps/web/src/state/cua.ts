@@ -1,5 +1,7 @@
 import { createCuaEnvironmentAtoms } from "@cctools/client-runtime/state/cua";
-import type { CuaWindowPreviewState, ScopedThreadRef, EnvironmentId } from "@cctools/contracts";
+import type { CuaWindowPreviewState } from "@cctools/contracts/cua";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironmentQuery } from "./query";

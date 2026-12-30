@@ -1,5 +1,6 @@
 import type { ThreadActivitySnapshot } from "@cctools/client-runtime/state/thread-activity-announcement";
-import type { RunId, OrchestrationV2RunStatus } from "@cctools/contracts";
+import type { RunId } from "@cctools/contracts/baseSchemas";
+import type { OrchestrationV2RunStatus } from "@cctools/contracts/orchestrationV2";
 
 export interface ThreadActivityInput {
   readonly approvalRequestId: string | null;

@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPayload } from "@cctools/contracts";
+import type { PreviewAnnotationPayload } from "@cctools/contracts/ipc";
 
 import { dataUrlToFile } from "./imageCompression";
 

@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@cctools/contracts";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as ProviderHost from "@cctools/provider-core/server/ProviderHost";
 import type { ProviderUsageScan } from "@cctools/provider-core/server/usage";
 import { writeFileStringAtomically } from "@cctools/shared/atomicWrite";

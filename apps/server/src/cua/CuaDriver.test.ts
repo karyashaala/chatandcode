@@ -1,10 +1,18 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { it } from "@effect/vitest";
-import type { CuaDriverMcpConfiguration, DesktopCuaDriverReport } from "@cctools/contracts";
+import type { CuaDriverMcpConfiguration, DesktopCuaDriverReport } from "@cctools/contracts/cua";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import type { EmbeddedDriverConnection } from "@trycua/cua-driver/embedded";
-import { Deferred, Effect, Exit, Fiber, Option, PubSub, Ref, Scope, Stream } from "effect";
-import { TestClock } from "effect/testing";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as Ref from "effect/Ref";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { describe, expect } from "vite-plus/test";
 
 import * as CuaDriver from "./CuaDriver.ts";
@@ -53,6 +61,7 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
   let destroys = 0;
   const factory = yield* makeStandaloneHostFactory(
     Effect.succeed("/driver"),
+    // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the Cua SDK is a type-only import here so the test never loads its native library; 0 is the member's runtime value
     Effect.succeed({
       EmbeddedCuaDriverHost: class {
         static withOptions() {
@@ -129,6 +138,7 @@ describe("Cua Driver failure boundaries", () => {
       const cause = new Error("private constructor details");
       const factory = yield* CuaDriver.makeStandaloneHostFactory(
         Effect.succeed("/driver"),
+        // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the Cua SDK is a type-only import here so the test never loads its native library; 0 is the member's runtime value
         Effect.succeed({
           EmbeddedCuaDriverHost: class {
             static withOptions() {

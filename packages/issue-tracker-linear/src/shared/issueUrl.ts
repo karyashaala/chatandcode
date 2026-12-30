@@ -1,4 +1,4 @@
-import { IssueTrackerKind } from "@cctools/contracts";
+import { IssueTrackerKind } from "@cctools/contracts/issue";
 
 export const LINEAR_KIND = IssueTrackerKind.make("linear");
 export const LINEAR_HOST = "linear.app";

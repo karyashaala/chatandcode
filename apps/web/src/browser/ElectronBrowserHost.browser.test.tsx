@@ -1,12 +1,8 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  type ClientSettings,
-  type DesktopPreviewBridge,
-  type PreviewSessionSnapshot,
-} from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { DesktopPreviewBridge } from "@cctools/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@cctools/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@cctools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../test/render";

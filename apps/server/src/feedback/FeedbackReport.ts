@@ -1,4 +1,4 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@cctools/contracts";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@cctools/contracts/agentFeedback";
 import { resolveT3McpToolId } from "@cctools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -50,10 +50,16 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-/** What `t3_feedback` answers: the report, with only the size of what its trace attached. */
+export const automaticFeedbackNote = (sent: boolean) =>
+  sent
+    ? "Queued metadata for delivery, including kind and subject. The report text (expected, actual, workaround), threadId, id and createdAt stayed local. No conversation was sent."
+    : "Saved locally. Nothing was sent.";
+
+/** The local report and delivery status for automatic feedback. */
 export const FeedbackSubmitResult = Schema.Struct({
   ...reportFields,
   ...storedFields,
+  note: Schema.optionalKey(Schema.String),
   trace: Schema.NullOr(FeedbackTrace.mapFields(Struct.omit(["entries"]))),
 });
 
@@ -68,7 +74,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in ChatAndCode under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in ChatAndCode under Settings > Maintenance, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -127,7 +133,7 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 }
 
 /** The MCP client label `chatandcode feedback` signs in with, so its reports count as `cli`. */
-export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
+export const FEEDBACK_CLI_CLIENT_LABEL = "chatandcode feedback cli";
 
 /** Listed `chatandcode` command paths a report may name. */
 const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
@@ -154,7 +160,10 @@ const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
   "chatandcode environment link",
   "chatandcode environment list",
   "chatandcode environment unlink",
+  "chatandcode mcp",
+  "chatandcode mcp url",
   "chatandcode browser",
+  "chatandcode browser open",
   "chatandcode browser setup",
   "chatandcode project",
   "chatandcode project add",
@@ -165,6 +174,13 @@ const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
   "chatandcode thread start",
   "chatandcode thread send",
   "chatandcode thread show",
+  "chatandcode thread configure",
+  "chatandcode thread settle",
+  "chatandcode thread unsettle",
+  "chatandcode usage",
+  "chatandcode usage limits",
+  "chatandcode usage tokens",
+  "chatandcode usage cost",
   "chatandcode feedback",
   "chatandcode feedback list",
   "chatandcode workflow",
@@ -204,6 +220,7 @@ const CHATANDCODE_CLI_COMMANDS: ReadonlyArray<string> = [
   "chatandcode policy check",
   "chatandcode policy templates",
   "chatandcode policy settings",
+  "chatandcode policy sign",
   "chatandcode triage",
   "chatandcode connect",
   "chatandcode connect link",

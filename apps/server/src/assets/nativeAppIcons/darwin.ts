@@ -1,5 +1,5 @@
 import { expandHomePath } from "@cctools/provider-core/server/pathExpansion";
-import type { NativeAppIconReference } from "@cctools/contracts";
+import type { NativeAppIconReference } from "@cctools/contracts/assets";
 import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -7,7 +7,8 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@cctools/shared/HostProcess";
 
 import * as ServerConfig from "../../config.ts";
@@ -73,6 +74,7 @@ const resolveApplicationPath = Effect.fn("NativeAppIconResolver.resolveApplicati
             app.displayName.toLocaleLowerCase(),
         );
   const rankedCandidates = matchingCandidates.length > 0 ? matchingCandidates : candidates;
+  if (rankedCandidates.length === 1) return rankedCandidates[0]!;
   let mostRecentlyUsed: { readonly path: string; readonly lastUsed: string } | null = null;
   for (const candidate of rankedCandidates) {
     const lastUsed = yield* commandOutput("/usr/bin/mdls", [
@@ -108,20 +110,17 @@ const resolveIcon = Effect.fn("NativeAppIconResolver.darwin.resolve")(function* 
     (yield* plistValue(infoPlistPath, "CFBundleIconName"));
   if (iconName && path.basename(iconName) !== iconName) return null;
   const iconFileName = iconName ? (path.extname(iconName) ? iconName : `${iconName}.icns`) : null;
-  const resourceEntries = yield* fileSystem
-    .readDirectory(resourcesDirectory)
-    .pipe(Effect.orElseSucceed(() => []));
+  const findFirstIcns = Effect.gen(function* () {
+    const entries = yield* fileSystem
+      .readDirectory(resourcesDirectory)
+      .pipe(Effect.orElseSucceed(() => []));
+    const firstIcns = entries.find((entry) => entry.toLowerCase().endsWith(".icns"));
+    return firstIcns ? yield* existingFile(path.join(resourcesDirectory, firstIcns)) : null;
+  });
   const sourceIconCandidate =
     (iconFileName ? yield* existingFile(path.join(resourcesDirectory, iconFileName)) : null) ??
     (yield* existingFile(path.join(resourcesDirectory, "AppIcon.icns"))) ??
-    (resourceEntries.find((entry) => entry.toLowerCase().endsWith(".icns"))
-      ? yield* existingFile(
-          path.join(
-            resourcesDirectory,
-            resourceEntries.find((entry) => entry.toLowerCase().endsWith(".icns"))!,
-          ),
-        )
-      : null);
+    (yield* findFirstIcns);
   if (!sourceIconCandidate) return null;
   const sourceIconPath = yield* fileSystem.realPath(sourceIconCandidate);
   const relativeSource = path.relative(resourcesDirectory, sourceIconPath);

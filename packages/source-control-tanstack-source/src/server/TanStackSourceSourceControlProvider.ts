@@ -1,10 +1,10 @@
+import { requireSettingsSecretLiteral } from "@cctools/contracts/settingsSecretValue";
 import {
-  requireSettingsSecretLiteral,
   SourceControlProviderError,
   type ChangeRequest,
   type SourceControlProviderAuth,
   type SourceControlProviderDiscoveryItem,
-} from "@cctools/contracts";
+} from "@cctools/contracts/sourceControl";
 import * as HostProcess from "@cctools/shared/HostProcess";
 import {
   isExecutableOnPath,

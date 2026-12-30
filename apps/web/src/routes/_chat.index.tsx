@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { deadlineAfter } from "@cctools/client-runtime/clock";
 import { resolveChatsProjectKeys } from "@cctools/client-runtime/state/projects";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
@@ -13,6 +14,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useChatsProject } from "../hooks/useChatsProject";
+import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useSidebarSectionNavigation } from "../hooks/useSidebarSectionNavigation";
 import {
   useAllEnvironmentShellsBootstrapped,
@@ -21,6 +23,8 @@ import {
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
 import { useUiStateStore } from "../uiStateStore";
+
+const STARTUP_TIMEOUT_MS = 5_000;
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -44,6 +48,10 @@ function IndexDraftLanding() {
   const projects = useProjects();
   const serverConfigs = useServerConfigs();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
+  // A machine that never connects must not leave the page blank.
+  const [deadline] = useState(() => deadlineAfter(STARTUP_TIMEOUT_MS));
+  const timedOut = useDeadlinePassed(bootstrapped ? null : deadline);
+  const ready = bootstrapped || timedOut;
   const { chatsSupported } = useChatsProject();
   const { environments } = useEnvironments();
   const storedSide = useUiStateStore((state) => state.sidebarSection);
@@ -79,7 +87,7 @@ function IndexDraftLanding() {
   useEffect(() => {
     // Starting after the user has left would replace the page they picked.
     if (
-      !bootstrapped ||
+      !ready ||
       awaitingChats ||
       !canLand ||
       startedAttemptRef.current === attempt ||
@@ -94,9 +102,9 @@ function IndexDraftLanding() {
         if (!landed) fail();
       })
       .catch(fail);
-  }, [attempt, awaitingChats, bootstrapped, canLand, navigateSidebarSide, side]);
+  }, [attempt, awaitingChats, canLand, navigateSidebarSide, ready, side]);
 
-  if (!bootstrapped || awaitingChats) {
+  if (!ready || awaitingChats) {
     return null;
   }
   if (canLand) {
@@ -111,7 +119,8 @@ function IndexDraftLanding() {
       />
     ) : null;
   }
-  return <NoProjectsHero />;
+  // A pending environment cannot prove the workspace is empty.
+  return bootstrapped ? <NoProjectsHero /> : null;
 }
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {

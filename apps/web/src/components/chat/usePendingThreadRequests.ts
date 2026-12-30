@@ -1,18 +1,17 @@
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import type { ThreadStructure } from "@cctools/client-runtime/state/shell";
+import { AuthOrchestrationOperateScope } from "@cctools/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type {
+  ProviderApprovalDecision,
+  UserInputAttachments,
+} from "@cctools/contracts/providerPolicy";
 import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ScopedThreadRef,
-  type ThreadId,
-  type UserInputAttachments,
-} from "@cctools/contracts";
-import {
-  derivePendingThreadRequests,
+  type PendingThreadRequests,
+  questionAnswerModel,
   seedUserInputDraftAnswers,
   userInputDraftKey,
 } from "@cctools/client-runtime/state/thread-requests";
@@ -71,9 +70,10 @@ import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
 import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
+import { notifyIfDraftWorkPending } from "./pendingDraftWork";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
-const NO_PENDING_REQUESTS = { approvals: [], userInputs: [] } as const;
+const NO_PENDING_REQUESTS = { approvals: [], userInputs: [], quietUserInputs: [] } as const;
 const NO_PENDING_APPROVALS: ReturnType<typeof derivePendingApprovals> = [];
 const NO_PENDING_USER_INPUTS: ReturnType<typeof derivePendingUserInputs> = [];
 
@@ -173,16 +173,24 @@ function deriveActivePendingDraft(
             ];
           }),
         );
-  const activePendingProgress = activePendingUserInput
+  const progress = activePendingUserInput
     ? derivePendingUserInputProgress(
         activePendingUserInput.questions,
         activePendingDraftAnswers,
         activePendingQuestionIndex,
       )
     : null;
-  const activePendingResolvedAnswers = activePendingUserInput
+  const resolvedAnswers = activePendingUserInput
     ? buildPendingUserInputAnswers(activePendingUserInput.questions, activePendingDraftAnswers)
     : null;
+  // A choice card sends all its parts at once, when at least one is answered.
+  const choiceCard = activePendingUserInput?.questions[0]?.card === "choice";
+  const activePendingProgress =
+    progress && choiceCard ? { ...progress, isLastQuestion: true } : progress;
+  const activePendingResolvedAnswers =
+    choiceCard && resolvedAnswers && Object.keys(resolvedAnswers).length === 0
+      ? null
+      : resolvedAnswers;
   return {
     activePendingDraftAnswers,
     activePendingQuestionIndex,
@@ -280,7 +288,9 @@ function makePendingCustomAnswerSetter(input: {
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: Pick<ThreadStructure, "thread"> | null;
+  /** The thread's pending requests, read apart from `serverProjection` so tool calls leave it be. */
+  readonly pendingRequests: PendingThreadRequests | null;
   readonly supportsQuestionAttachments: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly setComposerDraftPrompt: (target: ScopedThreadRef | DraftId, prompt: string) => void;
@@ -288,10 +298,12 @@ export function usePendingThreadRequests(input: {
   readonly composerRef: RefObject<ChatComposerHandle | null>;
   readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
 }) {
+  const m = useMessages();
   const {
     environmentId,
     activeThreadId,
     serverProjection,
+    pendingRequests: threadPendingRequests,
     supportsQuestionAttachments,
     composerDraftTarget,
     setComposerDraftPrompt,
@@ -324,14 +336,28 @@ export function usePendingThreadRequests(input: {
       ? composerDraftTarget
       : `${composerDraftTarget.environmentId}:${composerDraftTarget.threadId}`;
   const [respondingRequestIds, setRespondingRequestIds] = useState<RuntimeRequestId[]>([]);
+  // A `later` bar stays open while the agent streams; keep the list's identity until it changes.
+  const [keepQuietUserInputs] = useState(() => {
+    let kept: { readonly key: string; readonly inputs: PendingUserInput[] } = {
+      key: "",
+      inputs: NO_PENDING_USER_INPUTS,
+    };
+    return (inputs: Parameters<typeof derivePendingUserInputs>[0]) => {
+      const key = inputs.map((entry) => `${entry.requestId}:${entry.responseCapability}`).join();
+      if (key !== kept.key) kept = { key, inputs: derivePendingUserInputs(inputs) };
+      return kept.inputs;
+    };
+  });
   const [respondingUserInputRequestIds, setRespondingUserInputRequestIds] = useState<
     RuntimeRequestId[]
   >([]);
   const setPendingUserInputAnswersByRequestId = usePendingUserInputAnswers.setState;
   const setPendingUserInputQuestionIndexByRequestId = usePendingUserInputQuestionIndex.setState;
   const pendingRequests =
-    serverProjection !== null && serverProjection.thread.id === activeThreadId
-      ? derivePendingThreadRequests(serverProjection)
+    serverProjection !== null &&
+    serverProjection.thread.id === activeThreadId &&
+    threadPendingRequests !== null
+      ? threadPendingRequests
       : NO_PENDING_REQUESTS;
   // The projection changes on every streamed event, so shared empties keep the
   // composer and approval panel from re-rendering while nothing is pending.
@@ -343,6 +369,7 @@ export function usePendingThreadRequests(input: {
     pendingRequests.userInputs.length === 0
       ? NO_PENDING_USER_INPUTS
       : derivePendingUserInputs(pendingRequests.userInputs);
+  const quietUserInputs = keepQuietUserInputs(pendingRequests.quietUserInputs);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const activePendingRequestKey = userInputDraftKey(
     environmentId,
@@ -398,16 +425,139 @@ export function usePendingThreadRequests(input: {
   };
   const onRespondToApprovalStable = useStableCallback(onRespondToApproval);
 
+  const updateActivePendingDraftAnswer = (
+    questionId: string,
+    update: (
+      question: PendingUserInput["questions"][number],
+      draft: PendingUserInputDraftAnswer | undefined,
+    ) => PendingUserInputDraftAnswer,
+  ) => {
+    if (!activePendingUserInput) return;
+    setPendingUserInputAnswersByRequestId((existing) => {
+      const question = activePendingUserInput.questions.find((entry) => entry.id === questionId);
+      if (!question) {
+        return existing;
+      }
+
+      return {
+        ...existing,
+        [activePendingRequestKey]: {
+          ...existing[activePendingRequestKey],
+          [questionId]: update(question, existing[activePendingRequestKey]?.[questionId]),
+        },
+      };
+    });
+  };
+  // An option or one-tap reply replaces the answer box. Anything typed there is the user's text,
+  // so it goes back to the thread draft instead of vanishing, with what was attached to it.
+  // False when there is no room for the attachments, so the reply must not be taken.
+  const setActiveAnswerAside = (questionId: string): boolean => {
+    if (!activePendingUserInput) return false;
+    const storedAnswer =
+      readPendingUserInputDraft(draftScope).activePendingDraftAnswers[questionId]?.customAnswer;
+    // An untouched seeded draft is the agent's text, not the user's, so it is not carried.
+    const seededAnswer = activePendingUserInput.questions.find(
+      (question) => question.id === questionId,
+    )?.initialAnswer;
+    const displacedAnswer =
+      seededAnswer !== undefined && storedAnswer?.trim() === seededAnswer.trim()
+        ? undefined
+        : storedAnswer;
+    const currentPrompt =
+      useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
+    const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
+    const questionTarget = activeThreadId
+      ? questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          activePendingUserInput.requestId,
+          questionId,
+        )
+      : null;
+    // The answer can be attachments alone, so they leave the question with or without text.
+    // Without room for them the option is not taken: they would be sent with it.
+    const attachmentIds =
+      activeThreadId && questionTarget
+        ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
+            environmentId,
+            threadId: activeThreadId,
+          })
+        : [];
+    if (attachmentIds === null) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("The attachment limit has been reached.")),
+        data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
+      });
+      return false;
+    }
+    if (nextPrompt !== currentPrompt) {
+      setComposerDraftPrompt(composerDraftTarget, nextPrompt);
+      displacedAnswers.current.push({
+        draft: displacedDraftKey,
+        key: `${activePendingRequestKey}:${questionId}`,
+        text: displacedAnswer ?? "",
+        attachmentIds,
+      });
+      toastManager.add({
+        type: "info",
+        title: m(msg("Your typed text was set aside")),
+        description: m(msg("It will be back in the composer once the question is answered.")),
+        data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
+      });
+      if (questionTarget) {
+        const store = useComposerDraftStore.getState();
+        store.addThreadContexts(
+          composerDraftTarget,
+          threadContextsReferencedByAnswer(
+            displacedAnswer ?? "",
+            store.getComposerDraft(questionTarget)?.threadContexts ?? [],
+          ),
+          { appendReference: false },
+        );
+      }
+    }
+    return true;
+  };
+  const clearAnswerBox = () => {
+    promptRef.current = "";
+    composerRef.current?.resetCursorState({ cursor: 0 });
+  };
+
   const onRespondToUserInput = async (
     requestId: RuntimeRequestId,
     answers: Record<string, unknown>,
+    options?: { readonly setAnswerAside: true },
   ) => {
     if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
       return;
-    const pendingInput = pendingUserInputs.find((input) => input.requestId === requestId);
+    const pendingInput =
+      pendingUserInputs.find((input) => input.requestId === requestId) ??
+      quietUserInputs.find((input) => input.requestId === requestId);
     if (!pendingInput || pendingInput.responseCapability === "not_resumable") return;
     const responseKey = JSON.stringify([environmentId, activeThreadId, requestId]);
     if (userInputResponsesInFlight.current.has(responseKey)) return;
+    // A note still being dictated would land in an answer that is already gone.
+    if (
+      hasActiveVoiceInputForQuestionRequest(
+        environmentId,
+        activeThreadId,
+        requestId,
+        pendingInput.questions,
+      )
+    ) {
+      return;
+    }
+    if (options?.setAnswerAside && requestId === activePendingUserInput?.requestId) {
+      for (const questionId of Object.keys(answers)) {
+        if (!setActiveAnswerAside(questionId)) return;
+        updateActivePendingDraftAnswer(questionId, (_question, draft) => ({
+          ...draft,
+          customAnswer: "",
+        }));
+      }
+      clearAnswerBox();
+    }
     userInputResponsesInFlight.current.add(responseKey);
     const answerDraftKey = userInputDraftKey(environmentId, activeThreadId, requestId);
     const answerDraftBeforePreparation = usePendingUserInputAnswers.getState()[answerDraftKey];
@@ -418,6 +568,12 @@ export function usePendingThreadRequests(input: {
       const attachmentsByQuestionId = new Map<string, UserInputAttachments[string]>();
       const providerAnswers = { ...answers };
       const threadDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+      const pick =
+        typeof composerDraftTarget !== "string" &&
+        threadDraft?.modelSelectionExplicit &&
+        threadDraft.activeProvider
+          ? threadDraft.modelSelectionByProvider[threadDraft.activeProvider]
+          : undefined;
       const questionDrafts = pendingInput.questions.map((question) => {
         const target = questionAttachmentDraftId(
           environmentId,
@@ -483,12 +639,14 @@ export function usePendingThreadRequests(input: {
         );
         return;
       }
+      if (questionDrafts.some(({ target }) => notifyIfDraftWorkPending(target, m))) return;
       const result = await respondToThreadUserInput({
         environmentId,
         input: {
           threadId: activeThreadId,
           requestId,
           answers: providerAnswers,
+          ...questionAnswerModel(pendingInput, serverProjection?.thread.modelSelection, pick),
           ...(attachmentsByQuestionId.size > 0
             ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
             : {}),
@@ -508,6 +666,7 @@ export function usePendingThreadRequests(input: {
       setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
     });
   };
+  const onRespondToUserInputStable = useStableCallback(onRespondToUserInput);
 
   const onDismissUserInput = async (requestId: RuntimeRequestId) => {
     if (!activeThreadId) return;
@@ -541,88 +700,39 @@ export function usePendingThreadRequests(input: {
     }));
   };
 
+  const toggleActivePendingUserInputOption = (questionId: string, optionValue: string) =>
+    updateActivePendingDraftAnswer(questionId, (question, draft) =>
+      togglePendingUserInputOptionSelection(question, draft, optionValue),
+    );
+  // "Pick just one" keeps the pick that comes first in the options' order.
+  const onChangeActivePendingUserInputPickMany = useStableCallback(
+    (questionId: string, pickMany: boolean) =>
+      updateActivePendingDraftAnswer(questionId, (question, draft) => ({
+        ...draft,
+        pickMany,
+        selectedOptionValues: pickMany
+          ? (draft?.selectedOptionValues ?? [])
+          : question.options
+              .map((option) => option.value ?? option.label)
+              .filter((value) => draft?.selectedOptionValues?.includes(value))
+              .slice(0, 1),
+      })),
+  );
+
   const onSelectActivePendingUserInputOption = (questionId: string, optionValue: string) => {
     if (!activePendingUserInput) {
       return false;
     }
-    // The option replaces the custom answer. Anything typed there is the user's text, so it
-    // goes back to the thread draft instead of vanishing, with what was attached to it.
-    const displacedAnswer =
-      readPendingUserInputDraft(draftScope).activePendingDraftAnswers[questionId]?.customAnswer;
-    const currentPrompt =
-      useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
-    const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
-    const questionTarget = activeThreadId
-      ? questionAttachmentDraftId(
-          environmentId,
-          activeThreadId,
-          activePendingUserInput.requestId,
-          questionId,
-        )
-      : null;
-    // The answer can be attachments alone, so they leave the question with or without text.
-    // Without room for them the option is not taken: they would be sent with it.
-    const attachmentIds =
-      activeThreadId && questionTarget
-        ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
-            environmentId,
-            threadId: activeThreadId,
-          })
-        : [];
-    if (attachmentIds === null) {
-      toastManager.add({
-        type: "error",
-        title: m(msg("The attachment limit has been reached.")),
-        data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
-      });
-      return false;
+    // On a choice card typed text is a note sent with the picks, so it stays where it is.
+    if (
+      activePendingUserInput.questions.find((entry) => entry.id === questionId)?.card === "choice"
+    ) {
+      toggleActivePendingUserInputOption(questionId, optionValue);
+      return true;
     }
-    if (nextPrompt !== currentPrompt) {
-      setComposerDraftPrompt(composerDraftTarget, nextPrompt);
-      displacedAnswers.current.push({
-        draft: displacedDraftKey,
-        key: `${activePendingRequestKey}:${questionId}`,
-        text: displacedAnswer ?? "",
-        attachmentIds,
-      });
-      toastManager.add({
-        type: "info",
-        title: m(msg("Your typed text was set aside")),
-        description: m(msg("It will be back in the composer once the question is answered.")),
-        data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
-      });
-      if (questionTarget) {
-        const store = useComposerDraftStore.getState();
-        store.addThreadContexts(
-          composerDraftTarget,
-          threadContextsReferencedByAnswer(
-            displacedAnswer ?? "",
-            store.getComposerDraft(questionTarget)?.threadContexts ?? [],
-          ),
-          { appendReference: false },
-        );
-      }
-    }
-    setPendingUserInputAnswersByRequestId((existing) => {
-      const question = activePendingUserInput.questions.find((entry) => entry.id === questionId);
-      if (!question) {
-        return existing;
-      }
-
-      return {
-        ...existing,
-        [activePendingRequestKey]: {
-          ...existing[activePendingRequestKey],
-          [questionId]: togglePendingUserInputOptionSelection(
-            question,
-            existing[activePendingRequestKey]?.[questionId],
-            optionValue,
-          ),
-        },
-      };
-    });
-    promptRef.current = "";
-    composerRef.current?.resetCursorState({ cursor: 0 });
+    if (!setActiveAnswerAside(questionId)) return false;
+    toggleActivePendingUserInputOption(questionId, optionValue);
+    clearAnswerBox();
     return true;
   };
   const onSelectActivePendingUserInputOptionStable = useStableCallback(
@@ -691,18 +801,22 @@ export function usePendingThreadRequests(input: {
     const { activePendingProgress, activePendingResolvedAnswers } =
       readPendingUserInputDraft(draftScope);
     if (!activePendingProgress) return;
-    if (activePendingProgress.isLastQuestion) {
-      if (
-        activeThreadId &&
-        hasActiveVoiceInputForQuestionRequest(
+    if (
+      activeThreadId &&
+      activePendingProgress.activeQuestion &&
+      notifyIfDraftWorkPending(
+        questionAttachmentDraftId(
           environmentId,
           activeThreadId,
           activePendingUserInput.requestId,
-          activePendingUserInput.questions,
-        )
-      ) {
-        return;
-      }
+          activePendingProgress.activeQuestion.id,
+        ),
+        m,
+      )
+    ) {
+      return;
+    }
+    if (activePendingProgress.isLastQuestion) {
       if (activePendingResolvedAnswers) {
         void onRespondToUserInput(activePendingUserInput.requestId, activePendingResolvedAnswers);
       }
@@ -727,13 +841,16 @@ export function usePendingThreadRequests(input: {
   return {
     pendingApprovals,
     pendingUserInputs,
+    quietUserInputs,
     activePendingApproval,
     activePendingUserInput,
     activePendingIsResponding,
     respondingRequestIds,
     onRespondToApproval: onRespondToApprovalStable,
+    onRespondToUserInput: onRespondToUserInputStable,
     onDismissUserInput: onDismissUserInputStable,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,
+    onChangeActivePendingUserInputPickMany,
     onChangeActivePendingUserInputCustomAnswer,
     onAdvanceActivePendingUserInput,
     onAdvanceActivePendingUserInputStable,

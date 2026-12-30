@@ -1,4 +1,4 @@
-import type { ClientSettings, VoiceMicrophoneEntry } from "@cctools/contracts";
+import type { ClientSettings, VoiceMicrophoneEntry } from "@cctools/contracts/settings";
 
 import type { BrowserMicrophone } from "./browserMicrophones";
 

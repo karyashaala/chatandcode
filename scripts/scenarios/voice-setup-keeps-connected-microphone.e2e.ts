@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@cctools/contracts";
+import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@cctools/contracts/speech";
 import { expect } from "e2e";
 
 import { test, WEB } from "./t3.ts";

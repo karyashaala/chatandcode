@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString } from "@cctools/contracts";
+import { TrimmedNonEmptyString } from "@cctools/contracts/baseSchemas";
 import { compareSemverVersions, parseSemver } from "@cctools/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

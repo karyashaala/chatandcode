@@ -1,8 +1,6 @@
-import {
-  ProviderDriverKind,
-  type ModelCapabilities,
-  type ServerProviderModel,
-} from "@cctools/contracts";
+import type { ModelCapabilities } from "@cctools/contracts/model";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ServerProviderModel } from "@cctools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { getProviderModelCapabilities } from "./providerModels";

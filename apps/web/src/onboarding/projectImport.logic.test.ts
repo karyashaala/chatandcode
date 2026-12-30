@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type AgentSessionProjectCandidate } from "@cctools/contracts";
+import type { AgentSessionProjectCandidate } from "@cctools/contracts/agentSessions";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -1,4 +1,5 @@
-import type { NativeAppIconReference, ToolActivityNativeAppReference } from "@cctools/contracts";
+import type { NativeAppIconReference } from "@cctools/contracts/assets";
+import type { ToolActivityNativeAppReference } from "@cctools/contracts/providerRuntime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

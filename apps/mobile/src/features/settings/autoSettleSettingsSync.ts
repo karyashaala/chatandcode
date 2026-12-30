@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@cctools/contracts";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ServerSettings } from "@cctools/contracts/settings";
 
 export type AutoSettleSettings = Pick<
   ServerSettings,

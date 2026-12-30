@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { OrchestrationV2ThreadProjection, ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@cctools/contracts/orchestrationV2";
 import { isRepositoryCheckpointScope } from "@cctools/client-runtime/state/thread-repositories";
 import { resolveWorkspaceFilePath } from "@cctools/shared/path";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, useEffect, useRef, type ReactNode } from "react";
 
 import { projectEnvironment } from "../state/projects";

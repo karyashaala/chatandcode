@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@cctools/contracts";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
+import type { ServerProvider } from "@cctools/contracts/server";
 import { compareSemverVersions } from "@cctools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

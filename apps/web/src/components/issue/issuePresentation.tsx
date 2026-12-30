@@ -1,4 +1,4 @@
-import type { IssueState, IssueTrackerKind } from "@cctools/contracts";
+import type { IssueState, IssueTrackerKind } from "@cctools/contracts/issue";
 import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "lucide-react";
 

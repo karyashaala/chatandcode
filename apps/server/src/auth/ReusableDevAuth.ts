@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Digest is effectful; this resolves the dev token synchronously at startup.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Digest is effectful; this resolves the dev token synchronously at startup.
 import * as NodeCrypto from "node:crypto";
-import { AuthSessionId } from "@cctools/contracts";
+import { AuthSessionId } from "@cctools/contracts/baseSchemas";
 import * as Mac from "effect/crypto/Mac";
 import * as DateTime from "effect/DateTime";
 import * as Redacted from "effect/Redacted";

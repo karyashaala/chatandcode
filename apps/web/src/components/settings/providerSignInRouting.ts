@@ -1,5 +1,5 @@
 import type { PreparedConnection } from "@cctools/client-runtime/connection";
-import type { EnvironmentId } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { isLoopbackHost } from "@cctools/shared/preview";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";

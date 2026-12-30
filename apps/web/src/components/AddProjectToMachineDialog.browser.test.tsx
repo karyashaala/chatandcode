@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@cctools/contracts";
+import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { ProjectCloneSnapshot } from "@cctools/contracts/projectClone";
 import { scopeProjectRef } from "@cctools/client-runtime/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

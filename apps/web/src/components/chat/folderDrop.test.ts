@@ -1,5 +1,5 @@
 import { BearerConnectionTarget, SshConnectionTarget } from "@cctools/client-runtime/connection";
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { canFallbackLocalFileToPath, folderDropTarget } from "./folderDrop";

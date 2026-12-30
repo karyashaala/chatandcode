@@ -6,8 +6,11 @@ import {
   type ObservedPullRequestStatus,
 } from "@cctools/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@cctools/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@cctools/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { PullRequestSummary } from "@cctools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@cctools/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { rememberBounded } from "./thread-pr-presentation";
 

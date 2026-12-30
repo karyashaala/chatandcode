@@ -2,13 +2,9 @@ import {
   presentThreadShell,
   type EnvironmentThreadShell,
 } from "@cctools/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@cctools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@cctools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 const DEFAULT_TIMESTAMP = "2026-01-01T00:00:00.000Z";

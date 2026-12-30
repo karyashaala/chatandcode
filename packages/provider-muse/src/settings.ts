@@ -1,9 +1,6 @@
 // Shared with the client settings form; keep schema code browser-safe.
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@cctools/contracts";
+import { CustomModelSetting } from "@cctools/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@cctools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

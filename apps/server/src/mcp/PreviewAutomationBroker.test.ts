@@ -2,17 +2,16 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import { expect, it } from "@effect/vitest";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { PreviewTabId } from "@cctools/contracts/preview";
 import {
-  EnvironmentId,
   PreviewAutomationClientDisconnectedError,
-  PreviewTabId,
-  ProviderInstanceId,
-  ThreadId,
+  SERVER_BROWSER_AUTOMATION_CLIENT_ID,
   type PreviewAutomationHost,
   type PreviewAutomationRequest,
   type PreviewAutomationStreamEvent,
-  SERVER_BROWSER_AUTOMATION_CLIENT_ID,
-} from "@cctools/contracts";
+} from "@cctools/contracts/previewAutomation";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -628,41 +627,50 @@ it.effect("accepts responses only from the host that received the request", () =
   }),
 );
 
-it.effect("keeps each thread's current tab when threads share a provider session", () =>
-  Effect.gen(function* () {
-    const broker = yield* makeBroker;
-    const routed: Array<RoutedRequest> = [];
-    const requests = requestsFrom(yield* broker.connect(makeHost(), { preferred: true }));
-    yield* Stream.runForEach(requests, (request) => {
-      routed.push(request);
-      return broker.respond({
-        clientId: "client-1",
-        connectionId: request.connectionId,
-        requestId: request.requestId,
-        ok: true,
-        result: { tabId: request.tabId ?? `tab-${request.threadId}` },
+it.effect(
+  "keeps each thread's current tab in a shared provider session, and its tab owner after a restart",
+  () =>
+    Effect.gen(function* () {
+      const broker = yield* makeBroker;
+      const routed: Array<RoutedRequest> = [];
+      const requests = requestsFrom(yield* broker.connect(makeHost(), { preferred: true }));
+      yield* Stream.runForEach(requests, (request) => {
+        routed.push(request);
+        return broker.respond({
+          clientId: "client-1",
+          connectionId: request.connectionId,
+          requestId: request.requestId,
+          ok: true,
+          result: { tabId: request.tabId ?? `tab-${request.threadId}` },
+        });
+      }).pipe(Effect.forkScoped);
+      yield* Effect.yieldNow;
+      // Codex runs every thread of an instance in one provider session.
+      const otherThread = {
+        ...scope,
+        thread: { ...scope.thread, threadId: ThreadId.make("thread-2") },
+      };
+
+      yield* broker.invoke({ scope, operation: "open", input: {} });
+      yield* broker.invoke({ scope: otherThread, operation: "snapshot", input: {} });
+      yield* broker.invoke({ scope, operation: "snapshot", input: {} });
+      yield* broker.invoke({ scope: otherThread, operation: "snapshot", input: {} });
+      yield* broker.invoke({
+        scope: { ...scope, thread: { ...scope.thread, providerSessionId: "after-restart" } },
+        operation: "snapshot",
+        input: {},
       });
-    }).pipe(Effect.forkScoped);
-    yield* Effect.yieldNow;
-    // Codex runs every thread of an instance in one provider session.
-    const otherThread = {
-      ...scope,
-      thread: { ...scope.thread, threadId: ThreadId.make("thread-2") },
-    };
 
-    yield* broker.invoke({ scope, operation: "open", input: {} });
-    yield* broker.invoke({ scope: otherThread, operation: "snapshot", input: {} });
-    yield* broker.invoke({ scope, operation: "snapshot", input: {} });
-    yield* broker.invoke({ scope: otherThread, operation: "snapshot", input: {} });
-
-    expect(routed.map(({ threadId, tabId }) => [threadId, tabId])).toEqual([
-      ["thread-1", undefined],
-      ["thread-2", undefined],
-      ["thread-1", "tab-thread-1"],
-      ["thread-2", "tab-thread-2"],
-    ]);
-    expect(routed[0]!.agentSessionId).not.toBe(routed[1]!.agentSessionId);
-  }),
+      expect(routed.map(({ threadId, tabId }) => [threadId, tabId])).toEqual([
+        ["thread-1", undefined],
+        ["thread-2", undefined],
+        ["thread-1", "tab-thread-1"],
+        ["thread-2", "tab-thread-2"],
+        ["thread-1", undefined],
+      ]);
+      expect(routed[4]!.agentSessionId).toBe(routed[0]!.agentSessionId);
+      expect(routed[0]!.agentSessionId).not.toBe(routed[1]!.agentSessionId);
+    }),
 );
 
 const connectTabHost = Effect.fn("connectTabHost")(function* (

@@ -1,5 +1,5 @@
 import { scopeThreadRef, scopedThreadKey } from "@cctools/client-runtime/environment";
-import { ThreadId } from "@cctools/contracts";
+import { ThreadId } from "@cctools/contracts/baseSchemas";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "./terminalUiStateStore";

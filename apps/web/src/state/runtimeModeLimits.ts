@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderRuntimeModeLimit,
-} from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ProviderRuntimeModeLimit } from "@cctools/contracts/server";
 import { createContext } from "react";
 
 import { useEnvironmentQuery } from "./query";

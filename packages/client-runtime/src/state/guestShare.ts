@@ -1,4 +1,5 @@
-import { managedCapabilityDenial, type ServerConfig } from "@cctools/contracts";
+import { managedCapabilityDenial } from "@cctools/contracts/managedPolicy";
+import type { ServerConfig } from "@cctools/contracts/server";
 
 /**
  * Whether an environment offers "Share with guest": the user may create links there, and its

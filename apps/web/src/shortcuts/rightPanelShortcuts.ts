@@ -1,4 +1,4 @@
-import type { KeybindingCommand } from "@cctools/contracts";
+import type { KeybindingCommand } from "@cctools/contracts/keybindings";
 
 import { isContextMenuOpen } from "../contextMenuFallback";
 

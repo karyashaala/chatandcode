@@ -1,11 +1,8 @@
 import { availableScratchWorkspaceRoot } from "@cctools/client-runtime/operations/projects";
 import { isScratchProject } from "@cctools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  resolveEnvironmentMachineKind,
-} from "@cctools/contracts";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@cctools/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import {

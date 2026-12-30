@@ -1,4 +1,4 @@
-import type { PullRequestState } from "@cctools/contracts";
+import type { PullRequestState } from "@cctools/contracts/pullRequest";
 
 interface ObservedPullRequest {
   readonly state: PullRequestState;

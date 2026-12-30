@@ -1,11 +1,11 @@
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@cctools/contracts";
+} from "@cctools/contracts/model";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import type { ServerProviderModel } from "@cctools/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

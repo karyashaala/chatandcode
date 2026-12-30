@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@cctools/contracts";
+import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 
 interface FilterProject {
   readonly id: ProjectId;

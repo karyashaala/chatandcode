@@ -1,12 +1,11 @@
+import { TrimmedNonEmptyString } from "@cctools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import { ProviderSetupError } from "@cctools/contracts/providerSetup";
 import {
-  ProviderSetupError,
-  TrimmedNonEmptyString,
   ServerProviderCompatibilityStatus,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderCompatibilityAdvisory,
-} from "@cctools/contracts";
+} from "@cctools/contracts/server";
 import { brokenVersionDetail } from "@cctools/provider-core/server/compatibility";
 import { satisfiesSemverRange } from "@cctools/shared/semver";
 import * as Schema from "effect/Schema";

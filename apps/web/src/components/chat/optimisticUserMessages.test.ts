@@ -1,4 +1,4 @@
-import { MessageId, ThreadId } from "@cctools/contracts";
+import { MessageId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ChatMessage } from "../../types";

@@ -1,4 +1,4 @@
-import type { RuntimeMode } from "@cctools/contracts";
+import type { RuntimeMode } from "@cctools/contracts/providerPolicy";
 import { useGT } from "gt-react";
 import { memo, type ReactNode, useRef } from "react";
 import { EllipsisIcon } from "lucide-react";

@@ -1,8 +1,5 @@
-import {
-  ProviderSetupError,
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-} from "@cctools/contracts";
+import type { ProviderInstanceId } from "@cctools/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@cctools/contracts/providerSetup";
 import * as ProviderAuthFlow from "@cctools/provider-core/server/providerAuthFlow";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

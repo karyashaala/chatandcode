@@ -1,11 +1,8 @@
 import * as NodeModule from "node:module";
 
-import type {
-  CuaWindowPreviewFrame,
-  CuaWindowPreviewState,
-  OrchestrationV2DomainEvent,
-  ThreadId,
-} from "@cctools/contracts";
+import type { CuaWindowPreviewFrame, CuaWindowPreviewState } from "@cctools/contracts/cua";
+import type { OrchestrationV2DomainEvent } from "@cctools/contracts/orchestrationV2";
+import type { ThreadId } from "@cctools/contracts/baseSchemas";
 import type * as CuaSdk from "@trycua/cua-driver";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

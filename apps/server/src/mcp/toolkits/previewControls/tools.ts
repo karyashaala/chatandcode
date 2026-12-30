@@ -1,13 +1,11 @@
-import {
-  clampedPositiveInt,
-  NonNegativeInt,
-  OrchestratorMcpFailure,
-  PreviewAutomationError,
-  PreviewListResult,
-  PreviewTabId,
-} from "@cctools/contracts";
+import { NonNegativeInt } from "@cctools/contracts/baseSchemas";
+import { clampedPositiveInt, OrchestratorMcpFailure } from "@cctools/contracts/orchestratorMcp";
+import { PreviewListResult, PreviewTabId } from "@cctools/contracts/preview";
+import { PreviewAutomationError } from "@cctools/contracts/previewAutomation";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as PreviewManager from "../../../preview/Manager.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";

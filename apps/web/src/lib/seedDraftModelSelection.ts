@@ -1,4 +1,4 @@
-import type { ScopedProjectRef } from "@cctools/contracts";
+import type { ScopedProjectRef } from "@cctools/contracts/environment";
 import { resolveProjectSettings } from "@cctools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@cctools/shared/usageLimits";
 

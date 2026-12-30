@@ -10,11 +10,8 @@ import {
 } from "@cctools/client-runtime/link-batch";
 import { offersLinkedEnvironments } from "@cctools/client-runtime/link-request";
 import { squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-} from "@cctools/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import * as Result from "effect/Result";
 import { T, useGT, useMessages, plural, part, n } from "gt-react-native";
 import { useMemo, useRef, useState } from "react";

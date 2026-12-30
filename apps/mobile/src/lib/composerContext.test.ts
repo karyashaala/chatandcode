@@ -1,11 +1,9 @@
+import { EnvironmentId, MessageId, ThreadId } from "@cctools/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
   type OrchestrationMessageContext,
-  type ServerProviderSkill,
-} from "@cctools/contracts";
+} from "@cctools/contracts/composerContext";
+import type { ServerProviderSkill } from "@cctools/contracts/server";
 import { collectComposerInlineTokens } from "@cctools/shared/composerInlineTokens";
 import { markdownMathRanges } from "@cctools/shared/markdownMath";
 import { serializeAssistantCitation } from "@cctools/shared/assistantCitations";

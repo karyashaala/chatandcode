@@ -4,11 +4,8 @@
  *
  * @module provider-fx/settings
  */
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@cctools/contracts";
+import { CustomModelSetting } from "@cctools/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@cctools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

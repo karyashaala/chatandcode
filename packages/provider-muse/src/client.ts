@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@cctools/contracts";
+import { ProviderDriverKind } from "@cctools/contracts/providerInstance";
 import { defineProviderClient } from "@cctools/provider-core/client";
 
 import { MuseSettings } from "./settings.ts";

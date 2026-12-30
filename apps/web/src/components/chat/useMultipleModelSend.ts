@@ -1,12 +1,9 @@
-import { msg, plural, part } from "gt-react";
+import { useMessages, msg, plural, part } from "gt-react";
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ThreadId,
-} from "@cctools/contracts";
+
+import type { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { RuntimeMode } from "@cctools/contracts/providerPolicy";
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@cctools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
@@ -67,6 +64,7 @@ interface MultipleModelSendInput {
  * user has moved on, through a "Restore prompt" toast.
  */
 export function useMultipleModelSend(input: MultipleModelSendInput) {
+  const m = useMessages();
   const {
     environmentId,
     routeThreadKey,
@@ -141,7 +139,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
       const context = buildOutgoingMessageContext(
         boundAttachmentIds(attachments, attachmentsSnapshot),
       );
-      const title = deriveComposerSendTitle(sendSnapshot);
+      const title = deriveComposerSendTitle(sendSnapshot, m);
       clearComposerDraftContent(composerDraftTarget);
       if (currentRouteThreadKeyRef.current === routeThreadKey) {
         promptRef.current = "";

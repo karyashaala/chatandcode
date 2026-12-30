@@ -1,13 +1,11 @@
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopedThreadKey } from "@cctools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
-import {
-  isListedThreadLineage,
-  type ScopedThreadRef,
-  type ToolActivitySurface,
-} from "@cctools/contracts";
+import { isListedThreadLineage } from "@cctools/contracts/orchestrationV2";
+import { type ScopedThreadRef } from "@cctools/contracts/environment";
+import { type ToolActivitySurface } from "@cctools/contracts/providerRuntime";
 import { useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { part, plural, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, GlobeIcon, MonitorIcon } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";

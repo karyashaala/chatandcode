@@ -1,4 +1,5 @@
-import type { DiscoveredLocalServer, ScopedThreadRef } from "@cctools/contracts";
+import type { ScopedThreadRef } from "@cctools/contracts/environment";
+import type { DiscoveredLocalServer } from "@cctools/contracts/preview";
 import {
   mapAtomCommandResult,
   type AtomCommandResult,

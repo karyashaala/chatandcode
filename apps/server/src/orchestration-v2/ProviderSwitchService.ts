@@ -1,9 +1,6 @@
-import {
-  ModelSelection,
-  OrchestrationV2ThreadProjection,
-  ProviderSessionId,
-  ThreadId,
-} from "@cctools/contracts";
+import { ProviderSessionId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { ModelSelection } from "@cctools/contracts/modelSelection";
+import { OrchestrationV2ThreadProjection } from "@cctools/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@cctools/shared/model";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

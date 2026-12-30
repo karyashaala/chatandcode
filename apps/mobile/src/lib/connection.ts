@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@cctools/contracts";
+import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { type EnvironmentConnectionPhase } from "@cctools/client-runtime/connection";
 
 export interface SavedRemoteConnection {

@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@cctools/contracts";
+import type { DesktopBridge } from "@cctools/contracts/ipc";
 
 const SNAP_SHOT_FOCUS_EVENT = "chatandcode:focus-composer";
 

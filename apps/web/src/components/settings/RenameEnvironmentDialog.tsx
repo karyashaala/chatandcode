@@ -1,9 +1,7 @@
-import {
-  AuthSettingsWriteScope,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@cctools/contracts";
+import { AuthSettingsWriteScope } from "@cctools/contracts/auth";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@cctools/contracts/environment";
+import type { ServerConfig } from "@cctools/contracts/server";
 import { useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 

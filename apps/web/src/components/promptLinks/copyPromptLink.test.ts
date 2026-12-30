@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ComposerContextId } from "@cctools/contracts";
+import { EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import type { ComposerContextId } from "@cctools/contracts/composerContext";
 import { formatComposerContextReference } from "@cctools/shared/composerContextReferences";
 import { parseNewThreadLink } from "@cctools/client-runtime/prompt-links";
 import { describe, expect, it } from "vite-plus/test";

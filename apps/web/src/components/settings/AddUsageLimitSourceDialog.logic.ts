@@ -1,4 +1,5 @@
-import { type UnifiedSettings, UsageLimitSourceId } from "@cctools/contracts";
+import type { UnifiedSettings } from "@cctools/contracts/settings";
+import { UsageLimitSourceId } from "@cctools/contracts/usageLimitSourceId";
 
 export function sourceIdFromUrl(
   url: string,

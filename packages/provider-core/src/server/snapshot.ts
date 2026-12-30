@@ -1,8 +1,6 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProvider,
-  ServerSettingsError,
-} from "@cctools/contracts";
+import type { ProviderUsageLimitsUpdate } from "@cctools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@cctools/contracts/server";
+import type { ServerSettingsError } from "@cctools/contracts/settings";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 import type { ProviderMaintenanceCapabilities } from "./maintenance.ts";

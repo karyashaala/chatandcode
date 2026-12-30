@@ -1,4 +1,6 @@
-import type { EnvironmentId, SecretReference, UnifiedSettings } from "@cctools/contracts";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { SecretReference } from "@cctools/contracts/secretReference";
+import type { UnifiedSettings } from "@cctools/contracts/settings";
 import { parseUrl } from "@cctools/shared/url";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";

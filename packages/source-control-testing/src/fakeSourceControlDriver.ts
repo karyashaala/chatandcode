@@ -1,8 +1,8 @@
-import {
-  SourceControlProviderKind,
-  type PullRequestReviewCapabilities,
-  type PullRequestReviewerCapabilities,
-} from "@cctools/contracts";
+import type {
+  PullRequestReviewCapabilities,
+  PullRequestReviewerCapabilities,
+} from "@cctools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@cctools/contracts/sourceControl";
 import {
   providerAuth,
   type SourceControlProviderDiscoverySpec,

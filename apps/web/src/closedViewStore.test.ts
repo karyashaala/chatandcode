@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@cctools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@cctools/contracts";
+import { type EnvironmentId, ThreadId } from "@cctools/contracts/baseSchemas";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@cctools/contracts/browserProfile";
+import type { PreviewSessionSnapshot } from "@cctools/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";

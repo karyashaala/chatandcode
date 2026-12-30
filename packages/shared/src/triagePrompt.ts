@@ -1,4 +1,4 @@
-import { TRIAGE_PROMPT_FILE_NAME } from "@cctools/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@cctools/contracts/server";
 
 const PLAYBOOK_LINK_START = `[${TRIAGE_PROMPT_FILE_NAME}](`;
 

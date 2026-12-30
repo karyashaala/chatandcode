@@ -6,13 +6,9 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@cctools/client-runtime/state/terminal";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  ThreadId,
-  type EnvironmentId,
-  type TerminalAttachInput,
-} from "@cctools/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@cctools/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@cctools/contracts/terminal";
 import { useMemo } from "react";
 
 import { useEnvironmentQuery } from "./query";

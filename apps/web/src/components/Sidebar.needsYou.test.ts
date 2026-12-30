@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@cctools/contracts";
+import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { sidebarNeedsYouRank } from "./Sidebar.needsYou";

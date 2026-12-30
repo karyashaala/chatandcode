@@ -1,11 +1,11 @@
-import type { ServerProviderUpdateRequiredModel } from "@cctools/contracts";
+import { TrimmedNonEmptyString } from "@cctools/contracts/baseSchemas";
+import type { ServerProviderUpdateRequiredModel } from "@cctools/contracts/server";
 import * as ModelCatalog from "@cctools/provider-core/server/ModelCatalog";
 import type { ServerProviderDraft } from "@cctools/provider-core/server/snapshotProbe";
 import { codexModelFamily } from "@cctools/shared/model";
 import { compareSemverVersions, parseSemver } from "@cctools/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "@cctools/contracts";
 
 const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily };
 
