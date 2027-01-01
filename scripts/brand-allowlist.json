@@ -46,7 +46,7 @@
   },
   {
     "path": "apps/mobile/modules/**",
-    "pattern": "com\\.t\u0033tools\\.(?:agentnotifications|composereditor|markdowntext|nativecontrols|reviewdiff|review-diff(?:\\.[a-z-]+)*|terminal)\\b|\\bT\u0033(?:AgentNotifications|ComposerEditor|MarkdownText|NativeControls|KeyboardCommands|ReviewDiff|Terminal)[A-Za-z0-9_]*\\b|\\b(?:t\u0033-(?:agent-notifications|composer-editor|markdown-text|native-controls|review-diff|terminal)|t\u0033-link:)",
+    "pattern": "com\\.t\u0033tools\\.(?:agentnotifications|composereditor|markdowntext|media(?:\\.[A-Za-z]+)?|nativecontrols|reviewdiff|review-diff(?:\\.[a-z-]+)*|terminal)\\b|\\bT\u0033(?:AgentNotifications|ComposerEditor|MarkdownText|NativeControls|KeyboardCommands|ReviewDiff|Terminal)[A-Za-z0-9_]*\\b|\\b(?:t\u0033-(?:agent-notifications|composer-editor|markdown-text|native-controls|review-diff|terminal)|t\u0033-link:)",
     "reason": "Native module, codegen spec, Android group, queue and inline-link bridge names require a coordinated native rebuild; scoped packages remain visible to RN16.",
     "ticket": "RB16"
   },
@@ -769,7 +769,7 @@
     "ticket": "RF03"
   },
   {
-    "path": "apps/mobile/metro.config.js",
+    "path": "apps/mobile/metro.base.js",
     "pattern": "\\\\\\\\\\.t\u0033",
     "reason": "Keep Metro legacy .t\u0033 state exclusion and add the current directory separately (RF03).",
     "ticket": "RF03"
@@ -1430,7 +1430,7 @@
   },
   {
     "path": "{apps/mobile/modules/t\u0033-voice-transcription,apps/mobile/modules/t\u0033-web-socket}/**",
-    "pattern": "com\\.t\u0033tools\\.voicetranscription|https://t\u0033tools\\.com",
+    "pattern": "com\\.t\u0033tools\\.(?:voicetranscription|websocket)|https://t\u0033tools\\.com",
     "reason": "Native module Android group and podspec homepage change only with a coordinated native rebuild, like the other upstream modules.",
     "ticket": "RB16"
   },
@@ -1494,7 +1494,7 @@
     "ticket": "upstream-merge-2026-12-01"
   },
   {
-    "path": "{apps/server/src/checkpointing/CheckpointStore.test.ts,apps/server/src/orchestration-v2/CheckpointRollbackService.test.ts,apps/server/src/orchestration-v2/RunFinalizationService.test.ts,apps/web/src/session-logic.test.ts,packages/client-runtime/src/state/threadRepositories.test.ts,apps/server/src/ws.test.ts,packages/client-runtime/src/state/wireEfficiency.test.ts}",
+    "path": "{apps/server/src/checkpointing/CheckpointStore.test.ts,apps/server/src/orchestration-v2/CheckpointRollbackService{,.taskFolder}.test.ts,apps/server/src/orchestration-v2/ProviderTurnStartWorkspace.test.ts,apps/server/src/orchestration-v2/RunFinalizationService.test.ts,apps/web/src/session-logic.test.ts,packages/client-runtime/src/state/threadRepositories.test.ts,apps/server/src/ws.test.ts,packages/client-runtime/src/state/wireEfficiency.test.ts}",
     "pattern": "refs/t\u0033/[^\"\\s`]+",
     "reason": "Checkpoint ref fixtures match the production prefix refs/t\u0033/ in CheckpointService.ts.",
     "ticket": "upstream-merge-2026-12-01"
@@ -1512,7 +1512,7 @@
     "ticket": "upstream-merge-2026-12-01"
   },
   {
-    "path": "apps/mobile/src/features/settings/components/BranchNamingSettings.tsx",
+    "path": "apps/{mobile,mobile-nitro}/src/features/settings/WorktreeSettings.tsx",
     "pattern": "\"t\u0033\"",
     "reason": "Example of the kept t\u0033/ branch prefix, as in the web settings copy.",
     "ticket": "upstream-merge-2026-12-01"
@@ -1626,6 +1626,11 @@
     "reason": "Persisted palette ID and icon token, as in apps/mobile."
   },
   {
+    "path": "apps/mobile-nitro/src/state/preferences.logic.test.ts",
+    "pattern": "T\u0033_CHAT_(?:THEME|DARK)",
+    "reason": "The T\u0033 Chat theme names an existing palette, as in apps/mobile."
+  },
+  {
     "path": "apps/web/src/components/files/{epubPage.css,EpubNarration.tsx}",
     "pattern": "\\.?t\u0033-epub-[a-z-]+",
     "reason": "Internal CSS class name for book narration; not shown to users."
@@ -1667,32 +1672,32 @@
   },
   {
     "path": "apps/mobile-nitro/**",
-    "pattern": ".*t\u0033tools.*",
+    "pattern": "com\\\\?[./]t\u0033tools[\\w\\\\./-]*",
     "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
   },
   {
     "path": ".agents/skills/test-t\u0033-mobile/SKILL.md",
-    "pattern": ".*t\u0033tools.*",
+    "pattern": "com\\\\?[./]t\u0033tools[\\w\\\\./-]*",
     "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
   },
   {
     "path": ".github/actions/build-nitro-android/action.yml",
-    "pattern": ".*t\u0033tools.*",
+    "pattern": "com\\\\?[./]t\u0033tools[\\w\\\\./-]*",
     "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
   },
   {
     "path": ".github/scripts/asc-next-build-number*.mjs",
-    "pattern": ".*t\u0033tools.*",
+    "pattern": "com\\\\?[./]t\u0033tools[\\w\\\\./-]*",
     "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
   },
   {
     "path": ".github/workflows/mobile-nitro-cd.yml",
-    "pattern": ".*t\u0033tools.*",
+    "pattern": "com\\\\?[./]t\u0033tools[\\w\\\\./-]*",
     "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
   },
   {
     "path": "apps/web/public/.well-known/assetlinks.json",
-    "pattern": ".*t\u0033tools.*",
+    "pattern": "com\\\\?[./]t\u0033tools[\\w\\\\./-]*",
     "reason": "Upstream's Nitro trial app id, app group and native packages; ChatAndCode does not ship apps/mobile-nitro yet and keeps its ids in step with upstream."
   },
   {
@@ -1719,5 +1724,35 @@
     "path": "packages/provider-pi/src/server/mcpExtension{Source,Source.test}.ts",
     "pattern": "t\u0033_?code",
     "reason": "Pi prompt section key and session alias prefix kept for saved sessions."
+  },
+  {
+    "path": "apps/mobile/deps/README.md",
+    "pattern": "T\u0033 (?:archive|signed release|branch)",
+    "reason": "Names of real workflows and branches in the pingdotgg library forks these archives come from."
+  },
+  {
+    "path": ".github/scripts/ci-changes.cjs",
+    "pattern": "com\\\\/t\u0033tools\\\\/media",
+    "reason": "Path of a native Android package that keeps upstream's id."
+  },
+  {
+    "path": "packages/client-runtime/src/settingsTextDrafts.test.ts",
+    "pattern": "\"t\u0033\"",
+    "reason": "Sample value of the branch prefix setting."
+  },
+  {
+    "path": ".github/scripts/fork-archives.cjs",
+    "pattern": "T\u0033 (?:archive|signed release|branch)",
+    "reason": "Names of real workflows and branches in the pingdotgg library forks these archives come from."
+  },
+  {
+    "path": ".github/workflows/sign-audio-cpp.yml",
+    "pattern": "T\u0033 signed release",
+    "reason": "Name of a real workflow in the pingdotgg fork that signs these archives."
+  },
+  {
+    "path": "{apps/server/src/checkpointing/CheckpointStore.test.ts,apps/server/src/orchestration-v2/ProviderTurnStartWorkspace.test.ts}",
+    "pattern": "refs/t\u0033/",
+    "reason": "Checkpoint git refs keep the ref namespace the server writes; the tests list all of it."
   }
 ]

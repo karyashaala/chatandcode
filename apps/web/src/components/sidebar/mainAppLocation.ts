@@ -16,7 +16,8 @@ export function isAppModalPage(pathname: string) {
 
 export function isSidebarUtilityPage(pathname: string) {
   return (
-    pathname.startsWith("/projects/") || /^\/(pull-requests|issues|workflows)\/?$/.test(pathname)
+    pathname.startsWith("/projects/") ||
+    /^\/(pull-requests|issues|workflows|wrapped)\/?$/.test(pathname)
   );
 }
 
@@ -25,6 +26,7 @@ export function isSidebarUtilityPage(pathname: string) {
 // are still recorded; they are real app URLs, so returning to one is harmless.
 const SHELL_LESS_PATHS = new Set([
   "/pair",
+  "/pair-browser",
   "/connect",
   "/connect-agent",
   "/approve-agent",

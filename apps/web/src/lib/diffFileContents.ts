@@ -16,7 +16,9 @@ import type {
   ReviewDiffPreviewSourceKind,
 } from "@cctools/contracts/review";
 
-import { GIT_IGNORED_WHITESPACE, resolveFileDiffPath } from "./diffRendering";
+import { GIT_IGNORED_WHITESPACE } from "@cctools/client-runtime/whitespace-changes";
+
+import { resolveFileDiffPath } from "./diffRendering";
 
 interface GitDiffFileContentsSource {
   readonly environmentId: EnvironmentId;

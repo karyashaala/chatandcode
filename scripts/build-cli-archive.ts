@@ -580,7 +580,7 @@ const signWindowsExecutable = Effect.fn("signWindowsExecutable")(function* (
   }
   yield* stripStaleAuthenticodeEntry(executablePath);
   if ((yield* HostProcess.Platform) !== "win32") {
-    yield* signWithJsign(executablePath);
+    yield* signWithJsign([executablePath]);
     yield* Effect.log("[cli-archive] Signed chatandcode.exe (Azure Trusted Signing via jsign).");
     return;
   }
@@ -730,6 +730,11 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
+  // A server built without the browser extension still packages; it only cannot hand one out.
+  const browserExtension = path.join(serverDir, "dist/browser-extension");
+  if (yield* fs.exists(browserExtension)) {
+    yield* fs.copy(browserExtension, path.join(contentDir, "browser-extension"));
+  }
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,

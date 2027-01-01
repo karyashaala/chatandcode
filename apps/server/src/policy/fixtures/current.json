@@ -5,6 +5,7 @@
   "settings": {
     "addProjectBaseDirectory": { "value": "", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
+    "allowRemoteComputerControl": { "value": false, "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
     "autoUpdateProviders": { "value": false, "locked": true },
     "automaticGitFetchInterval": { "value": 30000, "locked": true },
@@ -22,6 +23,7 @@
       "locked": true
     },
     "codexMcpToolApprovals": { "value": [], "locked": true },
+    "computerDefaultPreset": { "value": "ask", "locked": true },
     "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
     "defaultAppearance": { "value": "", "locked": true },
     "defaultAppearanceSetAt": { "value": "", "locked": true },
@@ -47,7 +49,6 @@
     "easDeviceHosts": { "value": [], "locked": true },
     "askCardsEnabled": { "value": false, "locked": true },
     "enableAgentBrowserAccess": { "value": false, "locked": true },
-    "enableAgentBrowserTabs": { "value": false, "locked": true },
     "enableCua": { "value": false, "locked": true },
     "enableAgentDeviceAccess": { "value": false, "locked": true },
     "enableDeviceSupport": { "value": false, "locked": true },
@@ -55,6 +56,7 @@
     "enableProviderUpdateChecks": { "value": true, "locked": true },
     "environmentIcon": { "value": null, "locked": true },
     "environmentName": { "value": "", "locked": true },
+    "externalBrowsersEnabled": { "value": false, "locked": true },
     "fallbackModelSelection": { "value": null, "locked": true },
     "deleteOldToolCalls": { "value": false, "locked": true },
     "fastWorktreeCheckout": { "value": false, "locked": true },
@@ -69,6 +71,7 @@
     "mcpServers": { "value": {}, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
     "offeredSourceControlProviders": { "value": {}, "locked": true },
+    "preferExternalBrowser": { "value": false, "locked": true },
     "previousWorktreesDirectories": { "value": [], "locked": true },
     "projectSettingsFolded": { "value": false, "locked": true },
     "promptSuggestionsEnabled": { "value": true, "locked": true },
@@ -176,6 +179,7 @@
         "kiro",
         "pi",
         "muse",
+        "githubCopilot",
         "acpRegistry"
       ],
       "instances": {

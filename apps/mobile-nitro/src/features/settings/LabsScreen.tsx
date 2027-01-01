@@ -1,13 +1,17 @@
 import { backgroundCompactionDescription } from "@cctools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@cctools/client-runtime/connection";
+import {
+  hiddenSettingInUse,
+  hiddenSettingsTitle,
+  hiddenSettingsVisible,
+} from "@cctools/client-runtime/hidden-settings";
 import { runAtomCommand } from "@cctools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@cctools/contracts/auth";
 import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@cctools/contracts/managedPolicy";
 import type { ServerSettingsPatch } from "@cctools/contracts/settings";
 import { msg } from "gt-i18n";
-import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
@@ -23,7 +27,7 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
+import { ActionRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
   readonly environmentId: EnvironmentId;
@@ -32,13 +36,14 @@ interface LabsEnvironment {
 }
 
 type MachineBetaSetting =
-  | "fastWorktreeCheckout"
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "externalBrowsersEnabled"
+  | "backgroundCompactionEnabled"
+  | "enableCua";
 
 const updateSettings = (environmentId: EnvironmentId, patch: ServerSettingsPatch) =>
-  void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+  runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
     environmentId,
     input: { patch },
   });
@@ -64,14 +69,9 @@ export function LabsScreen() {
   const m = useMessages();
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
   const noticeDismissed = useAtomValue(preferencesAtom, (prefs) => prefs.labsWarningAccepted);
-  const groupTint = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupTint);
-  const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
   const environments = useConnectedEnvironments();
   const threadGroups = environments.filter(
     (entry) => entry.config.environment.capabilities.threadGroups,
-  );
-  const fastCheckout = environments.filter(
-    (entry) => entry.config.environment.capabilities.fastWorktreeCheckout === true,
   );
   const oldToolCalls = environments.filter(
     (entry) => entry.config.environment.capabilities.deleteOldToolCalls === true,
@@ -79,39 +79,13 @@ export function LabsScreen() {
   return (
     <SettingsPage>
       {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
-      <GroupedSection
-        key="sidebar"
-        title={m(msg("Sidebar"))}
-        footer={m(
-          msg(
-            "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
-          ),
-        )}
-      >
-        <ToggleRow
-          title={m(msg("Boring sidebar (group by project)"))}
-          value={boringSidebarEnabled}
-          onChange={(value) => void savePreferences({ boringSidebarEnabled: value })}
-        />
-        <ToggleRow
-          title={m(msg("Group color background"))}
-          value={groupTint}
-          onChange={(value) => void savePreferences({ sidebarThreadGroupTint: value })}
-        />
-      </GroupedSection>
+      {/* First, so opening Labs with the search phrase shows it without scrolling. */}
+      <HiddenSettingsSection key="hidden" />
       {threadGroups.length === 0 ? null : (
         <GroupedSection
           key="groups"
           title={m(msg`Beta: ${{ feature: m(msg("Thread groups")) }}`)}
-          footer={m(
-            Platform.OS === "ios"
-              ? msg(
-                  "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
-                )
-              : msg(
-                  "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
-                ),
-          )}
+          footer={m(msg("Group related threads together by long-pressing any thread."))}
         >
           {threadGroups.map((entry) => (
             <MachineBetaRow
@@ -122,40 +96,36 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {fastCheckout.length === 0 ? null : (
-        <GroupedSection
-          key="checkout"
-          title={m(msg`Beta: ${{ feature: m(msg("Fast worktree checkout")) }}`)}
-          footer={m(
-            msg(
-              "On a Mac, clone new worktrees from a checkout cached in the ChatAndCode home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-            ),
-          )}
-        >
-          {fastCheckout.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="fastWorktreeCheckout"
-            />
-          ))}
-        </GroupedSection>
-      )}
       {oldToolCalls.length === 0 ? null : (
         <GroupedSection
           key="old-tool-calls"
           title={m(msg`Beta: ${{ feature: m(msg("Delete old tool calls")) }}`)}
-          footer={m(
-            msg(
-              "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
-            ),
-          )}
+          footer={m(msg("Permanently delete outdated tool calls from old threads."))}
         >
           {oldToolCalls.map((entry) => (
             <MachineBetaRow
               key={entry.environmentId}
               environment={entry}
               setting="deleteOldToolCalls"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="external-browsers"
+          title={m(msg`Beta: ${{ feature: m(msg("Your own browsers")) }}`)}
+          footer={m(
+            msg(
+              "Agents can use Chrome, Firefox or Safari with your sign-ins, through the ChatAndCode extension.",
+            ),
+          )}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="externalBrowsersEnabled"
             />
           ))}
         </GroupedSection>
@@ -175,10 +145,46 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="computer-use"
+          title={m(msg`Beta: ${{ feature: m(msg("Computer Use")) }}`)}
+          footer={m(msg("Let agents see and control desktop apps."))}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow key={entry.environmentId} environment={entry} setting="enableCua" />
+          ))}
+        </GroupedSection>
+      )}
       {environments.length === 0 ? (
         <Note key="empty">{m(msg("Connect an environment to try its betas."))}</Note>
       ) : null}
     </SettingsPage>
+  );
+}
+
+function HiddenSettingsSection() {
+  const m = useMessages();
+  const preferences = useAtomValue(preferencesAtom);
+  if (!hiddenSettingsVisible(preferences)) return null;
+  return (
+    <GroupedSection
+      title={m(hiddenSettingsTitle)}
+      footer={m(msg("Collapse short subagent and PR updates once a newer reply arrives."))}
+    >
+      <ToggleRow
+        title={m(msg("Fold background updates"))}
+        value={preferences.foldBackgroundUpdates}
+        onChange={(foldBackgroundUpdates) => void savePreferences({ foldBackgroundUpdates })}
+      />
+      {hiddenSettingInUse(preferences) ? null : (
+        <ActionRow
+          icon="eye.slash"
+          title={m(msg("Hide again"))}
+          onPress={() => void savePreferences({ hiddenSettingsUnlocked: false })}
+        />
+      )}
+    </GroupedSection>
   );
 }
 
@@ -215,6 +221,7 @@ function LabsNotice() {
       </View>
       <Pressable
         onPress={() => void savePreferences({ labsWarningAccepted: true })}
+        accessibilityTitle={m(msg("Dismiss"))}
         layout={{
           width: 40,
           height: 40,

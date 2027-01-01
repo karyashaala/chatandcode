@@ -1,20 +1,8 @@
-import type { ThreadId } from "@cctools/contracts/baseSchemas";
-import type {
-  ToolActivityIcon,
-  ToolActivitySource,
-  ToolActivitySurface,
-} from "@cctools/contracts/providerRuntime";
+import type { ToolActivityIcon, ToolActivitySource } from "@cctools/contracts/providerRuntime";
 import {
   isT3McpServerName,
   resolveT3McpToolDefinition,
 } from "@cctools/shared/t3McpToolPresentation";
-
-import {
-  cuaToolPresentation,
-  isCuaServerName,
-  rememberCuaToolResult,
-} from "./cuaToolPresentation.ts";
-import { BROWSER_TABS_MCP_SERVER_NAME } from "./mcpSession.ts";
 
 export function normalizeMcpText(value: unknown, maxLength = 160): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -42,17 +30,8 @@ export function mcpToolPresentation(input: {
   readonly iconUrl?: unknown;
   readonly iconUrlDark?: unknown;
   readonly source?: unknown;
-  /**
-   * The app thread, so Cua Driver calls can name the app the agent drives:
-   * Cua addresses apps by pid, which earlier calls in the thread resolved.
-   */
-  readonly threadId?: ThreadId | null;
-  /** The call's arguments, which carry that pid or app. */
-  readonly args?: unknown;
-  readonly status?: "inProgress" | "completed" | "failed";
 }): {
   readonly title?: string;
-  readonly toolSurface?: ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
   readonly toolSource?: ToolActivitySource;
 } {
@@ -63,16 +42,6 @@ export function mcpToolPresentation(input: {
   const server = normalizeMcpText(input.serverName ?? qualified?.[1] ?? input.serverDisplayName);
   const tool = normalizeMcpText(qualified?.[2] ?? input.toolName);
   if (server && tool && resolveT3McpToolDefinition(`${server}.${tool}`)) return {};
-  // Cua Driver calls read as computer use in every provider, like Codex's own.
-  if (server && tool && isCuaServerName(server) && input.threadId) {
-    const cua = cuaToolPresentation({
-      threadId: input.threadId,
-      rawToolName: `mcp__cua-driver__${tool}`,
-      args: input.args,
-      status: input.status ?? "completed",
-    });
-    if (cua) return cua;
-  }
   const title =
     normalizeMcpText(input.title) ??
     (server && tool ? normalizeMcpText(tool.replace(/[_-]+/gu, " ")) : undefined);
@@ -92,11 +61,8 @@ export function mcpToolPresentation(input: {
   const icon = logoUrl
     ? { _tag: "themed-logo" as const, logoUrl, ...(logoUrlDark ? { logoUrlDark } : {}) }
     : undefined;
-  // Browser tab calls drive the user's own browser and sign-ins, so they read as browser use.
-  const browserTabs = server.toLowerCase().replace(/_/gu, "-") === BROWSER_TABS_MCP_SERVER_NAME;
   return {
     ...(title ? { title } : {}),
-    ...(browserTabs ? { toolSurface: "browser" as const } : {}),
     ...(icon ? { toolIcon: icon } : {}),
     toolSource: {
       key: `mcp:${server.toLowerCase()}`,
@@ -105,36 +71,6 @@ export function mcpToolPresentation(input: {
       ...(icon ? { icon } : {}),
     },
   };
-}
-
-/**
- * The Cua Driver context for an MCP item: its thread, input, and status. A
- * completed call also teaches the thread which app each pid is, so later
- * calls can name it.
- */
-export function cuaCallContext(input: {
-  readonly serverName: string | undefined;
-  readonly toolName: string | undefined;
-  readonly threadId: ThreadId | null;
-  readonly status: string;
-  readonly args: unknown;
-  readonly result?: unknown;
-}): {
-  readonly threadId?: ThreadId;
-  readonly args?: unknown;
-  readonly status?: "inProgress" | "completed" | "failed";
-} {
-  if (!isCuaServerName(input.serverName) || !input.toolName || input.threadId === null) return {};
-  const status =
-    input.status === "completed"
-      ? ("completed" as const)
-      : input.status === "running" || input.status === "pending"
-        ? ("inProgress" as const)
-        : ("failed" as const);
-  if (status === "completed" && input.result !== undefined) {
-    rememberCuaToolResult(input.threadId, input.toolName, input.args, input.result);
-  }
-  return { threadId: input.threadId, args: input.args, status };
 }
 
 const STREAMED_TOOL_FIELD_PATTERN =

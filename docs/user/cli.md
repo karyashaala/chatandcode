@@ -27,11 +27,11 @@ See [Install ChatAndCode](./install.md#command-line) for installation (`curl -fs
 
 ## Threads, projects, and workflows
 
-| Command                | Description                                                                                                                                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `chatandcode thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
-| `chatandcode project`  | Manage projects on the host (e.g. `chatandcode project add <path> --track <folder>`).                                                                                                                                                            |
-| `chatandcode workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                           |
+| Command                | Description                                                                                                                                                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatandcode thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--local`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-chatandcode-thread). |
+| `chatandcode project`  | Manage projects on the host (e.g. `chatandcode project add <path> --track <folder>`).                                                                                                                                                                                |
+| `chatandcode workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                               |
 
 ## Environments, auth, themes, and policy
 

@@ -54,7 +54,7 @@ const makeZip = (entries: ReadonlyArray<{ readonly name: string; readonly data: 
   return Buffer.concat([...records, centralDirectory, end]);
 };
 
-const FILES = ["cua-driver.exe", "cua-driver-uia.exe", "cua-cursor-theme.exe"];
+const FILES = ["cua-driver.exe", "cua-driver-uia.exe"];
 const archive = makeZip(FILES.map((name) => ({ name, data: name })));
 
 const makeHarness = Effect.fn("test.makeCuaDriverInstallation")(function* (
@@ -66,7 +66,7 @@ const makeHarness = Effect.fn("test.makeCuaDriverInstallation")(function* (
   const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cua-install-test-" });
   const body = options.archive ?? archive;
   const requests: Array<string> = [];
-  const installation = yield* CuaDriverInstallation.makeCuaDriverInstallation({
+  const installation = yield* CuaDriverInstallation.make({
     baseDir,
     release: {
       version: "9.9.9",

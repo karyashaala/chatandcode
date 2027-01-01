@@ -1,6 +1,7 @@
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
   GitRefName,
+  NonBlankString,
   NonNegativeInt,
   TrimmedNonEmptyString,
   ThreadId,
@@ -28,6 +29,7 @@ import {
   ProjectCreatePayload,
   ProjectUpdatePayload,
 } from "@cctools/contracts/project";
+import { RepositoryIdentity } from "@cctools/contracts/environment";
 import { RuntimeMode, ProviderInteractionMode } from "@cctools/contracts/providerPolicy";
 import {
   SourceControlCloneRepositoryInput,
@@ -36,6 +38,7 @@ import {
 import * as FileSystem from "effect/FileSystem";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as ServerConfig from "../../../config.ts";
+import * as ProviderInstanceRegistry from "../../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -44,6 +47,7 @@ import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchServ
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
@@ -53,6 +57,7 @@ import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.t
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
+import * as LaunchNotices from "../../LaunchNotices.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const shared = {
@@ -67,6 +72,27 @@ const shared = {
     SecureRandom.SecureRandom,
   ],
 };
+/**
+ * A listed project. Clients outside a thread get every `Project` field. An agent's rows only
+ * identify the project; `t3_project_read` returns the rest.
+ */
+const ProjectListRow = Schema.Struct({
+  ...Project.fields,
+  repositoryIdentity: Schema.optional(
+    Schema.NullOr(RepositoryIdentity.mapFields(Struct.mapPick(["locator"], Schema.optional))),
+  ),
+  ...Struct.map(
+    Struct.pick(Project.fields, [
+      "defaultModelSelection",
+      "scripts",
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+    ]),
+    Schema.optional,
+  ),
+});
+export type ProjectListRow = typeof ProjectListRow.Type;
 const ProjectListTool = Tool.make("t3_project_list", {
   ...shared,
   description: "List projects. Pages can shift.",
@@ -76,7 +102,7 @@ const ProjectListTool = Tool.make("t3_project_list", {
     limit: Schema.optional(clampedPositiveInt(100)),
   }),
   success: Schema.Struct({
-    projects: Schema.Array(Project),
+    projects: Schema.Array(ProjectListRow),
     nextCursor: Schema.NullOr(NonNegativeInt),
   }),
 })
@@ -161,7 +187,7 @@ const ThreadLaunchWorkspaceStrategy = Schema.Union([
     branch: Schema.optional(GitRefName),
     startFromOrigin: Schema.optional(Schema.Boolean),
     repositories: Schema.optional(
-      Schema.Array(Schema.Struct({ path: TrimmedNonEmptyString }))
+      Schema.Array(Schema.Struct({ path: NonBlankString }))
         .check(Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX))
         .annotate({
           description: "Tracked Git folders to give a worktree. Default: all, or none above 8.",
@@ -180,6 +206,12 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       Schema.Boolean.annotate({
         description:
           "No project: a new Scratch folder. Not with `projectId` or `workspaceStrategy`.",
+      }),
+    ),
+    chats: Schema.optional(
+      Schema.Literals(["chat", "work"]).annotate({
+        description:
+          "Start it in the user's Chats, not a project: chat (web search only) or work (full tools in the Chats folder). Not with `projectId`, `scratch` or `workspaceStrategy`.",
       }),
     ),
     reviewPullRequest: Schema.optional(
@@ -203,7 +235,11 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
         description: "First prompt. Omit it and `attachments` for idle.",
       }),
     ),
-    attachments: Schema.optional(Schema.Array(McpAttachmentInput).check(Schema.isMaxLength(8))),
+    attachments: Schema.optional(
+      Schema.Array(McpAttachmentInput).check(Schema.isMaxLength(8)).annotate({
+        description: "Fresh t3_attachment_prepare_upload ids, not sent ones.",
+      }),
+    ),
     outputSchema: Schema.optional(
       Schema.Record(Schema.String, Schema.Json).annotate({
         description: "As in `t3_thread_send`. Needs `message`.",
@@ -228,15 +264,18 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     modelSelection: ModelSelection,
     runId: Schema.NullOr(RunId),
     status: Schema.NullOr(OrchestrationV2RunStatus),
+    next: Schema.optional(Schema.String),
   }),
   dependencies: [
     ...shared.dependencies,
     ThreadLaunchService.ThreadLaunchService,
+    LaunchNotices.LaunchNotices,
     ManagedProjectFolders.ManagedProjectFolders,
     GitVcsDriver.GitVcsDriver,
     FileSystem.FileSystem,
     ServerConfig.ServerConfig,
     ServerSettings.ServerSettingsService,
+    ProviderInstanceRegistry.ProviderInstanceRegistry,
     ProviderRegistry.ProviderRegistry,
     DocumentText.DocumentText,
     Digest.Digest,

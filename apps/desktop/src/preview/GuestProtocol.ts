@@ -5,10 +5,12 @@ export const ANNOTATION_CAPTURED_CHANNEL = "preview:annotation-captured";
 export const ANNOTATION_THEME_CHANNEL = "preview:annotation-theme";
 export const ANNOTATION_SEND_ENABLED_CHANNEL = "preview:annotation-send-enabled";
 export const HUMAN_INPUT_CHANNEL = "preview:human-input";
+export const REPORT_FOCUS_CHANNEL = "preview:report-focus";
 // Sent to the hosting <webview> element (ipc-message). The web app mirrors this
 // literal in HostedBrowserWebview because it cannot import from the desktop app.
 export const POINTER_DOWN_HOST_CHANNEL = "preview:pointer-down";
 export const PAGE_UNHANDLED_SHORTCUT_CHANNEL = "preview:page-unhandled-shortcut";
+export const PAGE_PROMPT_CHANNEL = "preview:page-prompt";
 export const RECORDING_CURSOR_CHANNEL = "preview:recording-cursor";
 export const RECORDING_POINTER_CHANNEL = "preview:recording-pointer";
 export const RECORDING_KEY_CHANNEL = "preview:recording-key";

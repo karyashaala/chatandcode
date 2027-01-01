@@ -44,7 +44,7 @@ export function parseDesktopEntry(contents: string, fileStem: string): DesktopEn
     if (key === "Name") name = value;
     else if (key === "Icon") icon = value;
     else if (key === "StartupWMClass") wmClass = value;
-    else if ((key === "NoDisplay" || key === "Hidden") && value === "true") hidden = true;
+    else if (key === "Hidden" && value === "true") hidden = true;
   }
   if (hidden || !name || !icon) return undefined;
   return { name, icon, wmClass, fileStem };
@@ -65,7 +65,14 @@ export function rankDesktopEntry(entry: DesktopEntry, app: ToolActivityNativeApp
   if (app._tag === "app-id" && stem === wanted) return 4;
   if (name === wanted || stem === wanted) return 3;
   if (wanted.startsWith(`${stem}-`) || wanted.startsWith(`${name}-`)) return 2;
-  if (name.length >= 3 && wanted.startsWith(name)) return 1;
+  // A longer word is another app: `Code` must not match `Codex`.
+  if (
+    name.length >= 3 &&
+    wanted.startsWith(name) &&
+    !/[\p{L}\p{N}]/u.test(wanted.charAt(name.length))
+  ) {
+    return 1;
+  }
   return 0;
 }
 
@@ -73,9 +80,13 @@ const applicationDirectories = Effect.fn("NativeAppIconResolver.linux.applicatio
   function* () {
     const path = yield* Path.Path;
     const environment = yield* HostProcess.Environment;
+    const xdgDataHome = environment.XDG_DATA_HOME?.trim();
     const dataHome =
-      environment.XDG_DATA_HOME?.trim() ||
-      (environment.HOME ? path.join(environment.HOME, ".local", "share") : undefined);
+      xdgDataHome && path.isAbsolute(xdgDataHome)
+        ? xdgDataHome
+        : environment.HOME
+          ? path.join(environment.HOME, ".local", "share")
+          : undefined;
     const dataDirs = (environment.XDG_DATA_DIRS?.trim() || "/usr/local/share:/usr/share")
       .split(":")
       .map((entry) => entry.trim())
@@ -97,19 +108,23 @@ const readDesktopEntries = Effect.fn("NativeAppIconResolver.linux.readDesktopEnt
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const entries: DesktopEntry[] = [];
+  // The first launcher with a desktop-file ID shadows later ones, even a hidden one.
+  const seenIds = new Set<string>();
   for (const directory of directories) {
     const fileNames = yield* fileSystem
-      .readDirectory(directory)
+      .glob("**/*.desktop", { root: directory })
       .pipe(Effect.orElseSucceed((): string[] => []));
     for (const fileName of fileNames) {
-      if (!fileName.endsWith(".desktop")) continue;
+      const fileId = fileName.replaceAll("/", "-");
+      if (seenIds.has(fileId)) continue;
+      seenIds.add(fileId);
       const filePath = path.join(directory, fileName);
       const info = yield* fileSystem.stat(filePath).pipe(Effect.option);
       if (info._tag === "None" || info.value.type !== "File") continue;
       if (info.value.size > MAX_DESKTOP_FILE_BYTES) continue;
       const contents = yield* fileSystem.readFileString(filePath).pipe(Effect.option);
       if (contents._tag === "None") continue;
-      const entry = parseDesktopEntry(contents.value, path.basename(fileName, ".desktop"));
+      const entry = parseDesktopEntry(contents.value, fileId.slice(0, -".desktop".length));
       if (entry) entries.push(entry);
     }
   }
@@ -133,7 +148,10 @@ const resolveIconFile = Effect.fn("NativeAppIconResolver.linux.resolveIconFile")
       : null;
   }
   if (icon.includes("/") || icon.includes("\\") || icon.includes("..")) return null;
-  const baseName = path.extname(icon) ? icon.slice(0, -path.extname(icon).length) : icon;
+  const extension = path.extname(icon).toLowerCase();
+  const baseName = (ICON_EXTENSIONS as ReadonlyArray<string>).includes(extension)
+    ? icon.slice(0, -extension.length)
+    : icon;
   for (const directory of iconDirectories) {
     const candidates = directory.endsWith("hicolor")
       ? [

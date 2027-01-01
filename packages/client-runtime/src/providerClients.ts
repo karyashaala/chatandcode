@@ -3,6 +3,7 @@ import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@cctools/con
 import { acpRegistryClient } from "@cctools/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@cctools/provider-core/client";
 import { modelShortName } from "@cctools/provider-core/modelShortName";
+import { copilotClient } from "@cctools/provider-copilot/client";
 import { cursorClient } from "@cctools/provider-cursor/client";
 import { fxClient } from "@cctools/provider-fx/client";
 import { kiroClient } from "@cctools/provider-kiro/client";
@@ -60,6 +61,7 @@ export const providerClients = makeProviderClientRegistry([
   cursorClient,
   fxClient,
   openCodeClient,
+  copilotClient,
   {
     driverKind: ProviderDriverKind.make("antigravity"),
     label: "Antigravity",

@@ -1,17 +1,16 @@
 import { CuaDriverMcpConfiguration, type DesktopCuaDriverRequest } from "@cctools/contracts/cua";
-import { cuaDriverHostOptions } from "@cctools/shared/cuaDriverHostOptions";
+import type { DesktopMacPermissionStates } from "@cctools/contracts/ipc";
+import { cuaDriverHostOptions, releaseEmbeddedCuaHost } from "@cctools/shared/cuaDriverHostOptions";
 import type {
   EmbeddedCuaDriverHost,
   EmbeddedDriverConnection,
   EmbeddedDriverHostOptions,
-  EmbeddedDriverHostState,
 } from "@trycua/cua-driver/embedded";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -20,21 +19,18 @@ import * as Stream from "effect/Stream";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
 
-type HostHandle = Pick<EmbeddedCuaDriverHost, "start" | "stop" | "state" | "uniffiDestroy">;
-
 export interface DesktopCuaDriverDependencies {
   readonly loadEmbedded: () => Promise<{
     readonly EmbeddedCuaDriverHost: {
-      readonly withOptions: (options: EmbeddedDriverHostOptions) => HostHandle;
+      readonly withOptions: (
+        options: EmbeddedDriverHostOptions,
+      ) => Pick<EmbeddedCuaDriverHost, "start" | "stop" | "waitForExit" | "uniffiDestroy">;
     };
-    readonly EmbeddedDriverHostState: Pick<typeof EmbeddedDriverHostState, "Stopped">;
   }>;
-  readonly loadElectron: () => Promise<
-    Pick<
-      typeof import("@trycua/cua-driver/electron"),
-      "requestMacOSPermissions" | "hasRequiredMacOSPermissions"
-    >
-  >;
+  readonly readMacPermissions: () => Promise<DesktopMacPermissionStates>;
+  readonly requestMacPermission: (
+    permission: "accessibility" | "screen-recording",
+  ) => Promise<void>;
 }
 const decodeMcpConfiguration = Schema.decodeEffect(CuaDriverMcpConfiguration);
 
@@ -62,11 +58,46 @@ const defaultDependencies: DesktopCuaDriverDependencies = {
           return host;
         },
       },
-      EmbeddedDriverHostState: module.EmbeddedDriverHostState,
     };
   },
-  loadElectron: () => import("@trycua/cua-driver/electron"),
+  readMacPermissions: async () =>
+    (await import("../permissions/macPermissionStatus.ts")).readMacPermissionStates(),
+  requestMacPermission: async (permission) =>
+    (await import("../permissions/macPermissionStatus.ts")).requestMacPermission(permission),
 };
+
+const MAC_PERMISSION_NAMES = {
+  accessibility: "Accessibility",
+  screenRecording: "Screen Recording",
+} as const;
+
+const joinPermissionNames = (names: readonly string[]) => names.join(" and ");
+
+/** Agent-facing reason Cua Driver cannot start yet, or null when both grants apply to this process. */
+function macPermissionRefusal(states: DesktopMacPermissionStates): string | null {
+  const keys = ["accessibility", "screenRecording"] as const;
+  const denied = keys
+    .filter((key) => states[key] === "denied")
+    .map((key) => MAC_PERMISSION_NAMES[key]);
+  const pending = keys
+    .filter((key) => states[key] === "restart-required")
+    .map((key) => MAC_PERMISSION_NAMES[key]);
+  const sentences = [
+    ...(denied.length > 0
+      ? [
+          `Computer Use needs ${joinPermissionNames(denied)}. Allow ChatAndCode in Settings → Control.`,
+        ]
+      : []),
+    ...(pending.length > 0
+      ? [
+          pending.length > 1
+            ? `${joinPermissionNames(pending)} are granted, but macOS applies them only after ChatAndCode restarts. Restart ChatAndCode from Settings → Control.`
+            : `${joinPermissionNames(pending)} is granted, but macOS applies it only after ChatAndCode restarts. Restart ChatAndCode from Settings → Control.`,
+        ]
+      : []),
+  ];
+  return sentences.length > 0 ? sentences.join(" ") : null;
+}
 
 const resolveEmbeddedDriverPath = (
   environment: NodeJS.ProcessEnv,
@@ -91,23 +122,12 @@ const resolveEmbeddedDriverPath = (
       );
 
 interface OwnedHost {
-  readonly host: HostHandle;
+  readonly host: Pick<EmbeddedCuaDriverHost, "start" | "stop" | "waitForExit" | "uniffiDestroy">;
   readonly abort: AbortController;
   startPromise?: Promise<EmbeddedDriverConnection>;
+  monitorPromise?: Promise<unknown>;
   releasePromise?: Promise<void>;
 }
-
-// Not `waitForExit`: the SDK polls that native future about ten times a second, and its
-// bundled N-API runtime leaks a callback on every poll (~6 KB), which ran Electron's main
-// process out of memory after about 3.5 days. `state()` is a synchronous call.
-const untilHostStopped = (owned: OwnedHost, stopped: EmbeddedDriverHostState) =>
-  Effect.try({
-    try: () => owned.abort.signal.aborted || owned.host.state() === stopped,
-    catch: hostStep("monitor"),
-  }).pipe(
-    Effect.repeat({ until: (done) => done, schedule: Schedule.spaced("1 second") }),
-    Effect.ignore,
-  );
 
 interface HostedDriver {
   readonly owned: OwnedHost;
@@ -146,24 +166,15 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
         owned.abort.abort();
         // A native call may ignore cancellation. Keep its host alive until it
         // settles, then stop it and destroy it exactly once, even after timeout.
-        owned.releasePromise = (async () => {
-          try {
-            await owned.startPromise;
-          } catch {
-            /* Failed starts still own a host. */
-          }
-          try {
-            await owned.host.stop();
-          } catch {
-            /* Destruction must still run. */
-          }
-          try {
-            owned.host.uniffiDestroy();
-          } catch {
-            /* Cleanup cannot crash Electron. */
-          }
-          hosts.delete(owned);
-        })();
+        owned.releasePromise = releaseEmbeddedCuaHost({
+          host: owned.host,
+          startPromise: owned.startPromise,
+          monitorPromise: owned.monitorPromise,
+          swallowDestroyError: true,
+          onReleased: () => {
+            hosts.delete(owned);
+          },
+        });
       }
       return Effect.tryPromise({
         try: () => owned.releasePromise!,
@@ -238,19 +249,27 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
       return;
     }
     if (environment.platform === "darwin") {
-      const helpers = yield* Effect.tryPromise({
-        try: dependencies.loadElectron,
-        catch: hostStep("load-electron"),
-      });
-      const allowed = yield* Effect.try({
-        try: () => helpers.hasRequiredMacOSPermissions(helpers.requestMacOSPermissions()),
+      // The driver child inherits ChatAndCode's grants, so ChatAndCode's own TCC state decides readiness.
+      const permissions = yield* Effect.tryPromise({
+        try: dependencies.readMacPermissions,
         catch: hostStep("macos-permissions"),
       });
-      if (!allowed) {
-        yield* unavailable(
-          request.requestId,
-          "ChatAndCode needs Accessibility and Screen Recording access before Cua Driver can start.",
+      const refusal = macPermissionRefusal(permissions);
+      if (refusal !== null) {
+        // Prompting lists ChatAndCode in System Settings, so first use still finds the switch to flip.
+        yield* Effect.forEach(
+          [
+            ...(permissions.accessibility === "denied" ? (["accessibility"] as const) : []),
+            ...(permissions.screenRecording === "denied" ? (["screen-recording"] as const) : []),
+          ],
+          (permission) =>
+            Effect.tryPromise({
+              try: () => dependencies.requestMacPermission(permission),
+              catch: hostStep("macos-permission-request"),
+            }).pipe(Effect.ignore),
+          { discard: true },
         );
+        yield* unavailable(request.requestId, refusal);
         return;
       }
     }
@@ -289,6 +308,15 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
         ...connection.mcp,
         socketPath: connection.socketPath,
       });
+      yield* Effect.try({
+        try: () => {
+          owned.monitorPromise = owned.host.waitForExit(connection.generation, {
+            signal: owned.abort.signal,
+          });
+          void owned.monitorPromise.catch(() => undefined);
+        },
+        catch: hostStep("monitor"),
+      });
       const hosted: HostedDriver = { owned, connection, requestId: request.requestId };
       active = hosted;
       yield* publisher.publishCuaReport({
@@ -298,7 +326,11 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
         status: "ready",
         mcp,
       });
-      yield* untilHostStopped(owned, module.EmbeddedDriverHostState.Stopped).pipe(
+      yield* Effect.tryPromise({
+        try: () => owned.monitorPromise!,
+        catch: hostStep("monitor"),
+      }).pipe(
+        Effect.ignore,
         Effect.andThen(
           mutex.withPermits(1)(
             Effect.suspend(() => {
@@ -320,20 +352,21 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
     }).pipe(Effect.onError(() => cleanup(owned)));
   });
   const restart = mutex.withPermits(1)(
-    Effect.suspend(() => {
+    Effect.gen(function* () {
       const requestId = active?.requestId;
-      return stop.pipe(
-        Effect.andThen(
-          requestId === undefined
-            ? Effect.void
-            : publisher.publishCuaReport({
-                version: 1,
-                type: "cuaDriverReport",
-                requestId,
-                status: "stopped",
-              }),
-        ),
-      );
+      yield* stop;
+      if (requestId === undefined) return;
+      yield* hosts.size === 0
+        ? publisher.publishCuaReport({
+            version: 1,
+            type: "cuaDriverReport",
+            requestId,
+            status: "stopped",
+          })
+        : unavailable(
+            requestId,
+            "Cua Driver is still stopping. Wait for it to exit before starting another session.",
+          );
     }),
   );
   return DesktopCuaDriver.of({
@@ -342,7 +375,7 @@ export const make = Effect.fn("desktop.cuaDriver.make")(function* (
       Stream.runForEach((request) =>
         mutex.withPermits(1)(
           handle(request).pipe(
-            Effect.timeout("20 seconds"),
+            Effect.timeout("30 seconds"),
             Effect.catchCauseIf(
               (cause) => !Cause.hasInterrupts(cause),
               () =>

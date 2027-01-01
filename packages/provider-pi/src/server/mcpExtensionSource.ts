@@ -5,11 +5,7 @@ import {
   CHATANDCODE_ORCHESTRATION_INSTRUCTIONS,
   chatAndCodeOrchestrationSections,
 } from "@cctools/provider-core/server/orchestrationInstructions";
-import { browserTabsInstructions } from "@cctools/provider-core/server/mcpSession";
-import {
-  COMPUTER_USE_INSTRUCTIONS,
-  PULL_REQUEST_LINKING_INSTRUCTIONS,
-} from "@cctools/provider-core/server/runtimeInstructions";
+import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@cctools/provider-core/server/runtimeInstructions";
 import { SKILL_TRAILING_PUNCTUATION } from "@cctools/shared/composerInlineTokens";
 import { SCRIPT_PUNCTUATION } from "@cctools/shared/markdownLinks";
 
@@ -22,10 +18,8 @@ export const CHATANDCODE_MCP_BEARER_ENV = "CHATANDCODE_MCP_BEARER_TOKEN";
 export const CHATANDCODE_PI_RUNTIME_MODE_ENV = "CHATANDCODE_PI_RUNTIME_MODE";
 export const CHATANDCODE_PI_MCP_EXTENSION_PATH_ENV = "CHATANDCODE_PI_MCP_EXTENSION_PATH";
 export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
-/** The managed Cua Driver's stdio MCP command, as JSON `{ command, args, env }`. */
-export const CHATANDCODE_CUA_MCP_ENV = "CHATANDCODE_CUA_MCP";
-/** Browser tabs' stdio MCP command, as JSON `{ command, args, env, browserName }`. */
-export const CHATANDCODE_BROWSER_TABS_MCP_ENV = "CHATANDCODE_BROWSER_TABS_MCP";
+// Tells the extension how much of the next prompt is handed-off history: "<history length> <prompt length>".
+export const PI_T3_INLINE_CONTEXT_COMMAND = "t3-inline-context";
 export const PI_T3_PREPARED_COMPACTION_COMMAND = "t3-prepared-compaction";
 // Pi reports no compaction settings over RPC, so the extension reports its model's compaction
 // point as this status whenever a turn starts or the model changes.
@@ -112,16 +106,13 @@ export const piMcpConfig = {
   TOKEN_ENV: CHATANDCODE_MCP_BEARER_ENV,
   RUNTIME_MODE_ENV: CHATANDCODE_PI_RUNTIME_MODE_ENV,
   EXTENSION_PATH_ENV: CHATANDCODE_PI_MCP_EXTENSION_PATH_ENV,
-  CUA_ENV: CHATANDCODE_CUA_MCP_ENV,
-  BROWSER_TABS_ENV: CHATANDCODE_BROWSER_TABS_MCP_ENV,
-  COMPUTER_USE_INSTRUCTIONS,
-  BROWSER_TABS_INSTRUCTIONS: browserTabsInstructions("BROWSER_NAME"),
   BROWSER_TOOLS_ENV: CHATANDCODE_MCP_BROWSER_TOOLS_ENV,
   BROWSER_INSTRUCTIONS: CHATANDCODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
   ORCHESTRATION_INSTRUCTIONS: CHATANDCODE_ORCHESTRATION_INSTRUCTIONS.trim(),
   DELEGATE_ONLY_INSTRUCTIONS: chatAndCodeOrchestrationSections(false).join("\n\n"),
   PULL_REQUEST_LINKING_INSTRUCTIONS,
   SERVICE_TIER_COMMAND: PI_T3_SERVICE_TIER_COMMAND,
+  INLINE_CONTEXT_COMMAND: PI_T3_INLINE_CONTEXT_COMMAND,
   PREPARED_COMPACTION_COMMAND: PI_T3_PREPARED_COMPACTION_COMMAND,
   COMPACTION_POINT_STATUS: PI_T3_COMPACTION_POINT_STATUS,
   COMPACTION_POINT_COMMAND: PI_T3_COMPACTION_POINT_COMMAND,

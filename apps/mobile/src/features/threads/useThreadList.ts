@@ -158,14 +158,40 @@ function observeInbox(
 }
 
 /**
+ * A move's hold covers its whole section, while a list may show one side of it; the list keeps
+ * the hold's listed rows, so the hold still matches them.
+ */
+export function listedPendingOrder(
+  pending: LayoutInput["pendingOrder"],
+  threads: LayoutInput["threads"],
+): LayoutInput["pendingOrder"] {
+  if (pending == null) return pending;
+  const listed = new Set(threads.map((thread) => scopedThreadKey(thread.environmentId, thread.id)));
+  if ([...pending.before.keys()].every((id) => listed.has(id))) return pending;
+  const keep = <V>(entries: ReadonlyMap<string, V>) =>
+    new Map([...entries].filter(([id]) => listed.has(id)));
+  return {
+    ...pending,
+    orderedIds: pending.orderedIds.filter((id) => listed.has(id)),
+    before: keep(pending.before),
+    assignments: keep(pending.assignments),
+    confirmed: new Set([...pending.confirmed].filter((id) => listed.has(id))),
+  };
+}
+
+/**
  * Shelf callbacks prevent compiler caching across the whole derivation, so each stage keeps
  * its own memo boundary to preserve the list's identity during unrelated navigation renders.
  */
 export function useThreadList(input: {
   readonly threads: LayoutInput["threads"];
+  /** Every thread, when `threads` is one side: move menus keep the hidden side's keys, as moves do. */
+  readonly allThreads?: LayoutInput["threads"];
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly environmentId: EnvironmentId | null;
   readonly projectRefs: LayoutInput["projectRefs"];
+  /** The projects older settled threads are read for, when not `projectRefs`. */
+  readonly olderSettledProjectRefs?: LayoutInput["projectRefs"];
   readonly searchQuery: string;
   /** Threads that match the search by content, keyed like `threadSearchMatchKey`. */
   readonly searchMatches: ThreadListMessageMatches;
@@ -195,6 +221,10 @@ export function useThreadList(input: {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled, projectFolders = null } = input;
+  const pendingOrder = useMemo(
+    () => listedPendingOrder(input.pendingOrder, threads),
+    [input.pendingOrder, threads],
+  );
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
@@ -216,7 +246,7 @@ export function useThreadList(input: {
       pinned: getThreadListOrderedSection({
         threads,
         section: "pinned",
-        pendingOrder: input.pendingOrder,
+        pendingOrder,
         now: layoutTime,
         queuedThreadKeys: input.queuedThreadKeys,
       }),
@@ -225,19 +255,19 @@ export function useThreadList(input: {
         : getThreadListOrderedSection({
             threads,
             section: "active",
-            pendingOrder: input.pendingOrder,
+            pendingOrder,
             now: layoutTime,
             queuedThreadKeys: input.queuedThreadKeys,
           }),
     }),
-    [threads, input.pendingOrder, layoutTime, input.queuedThreadKeys, activeReorderDisabled],
+    [threads, pendingOrder, layoutTime, input.queuedThreadKeys, activeReorderDisabled],
   );
   const pinnedReorderMask =
-    input.pendingOrder != null
+    pendingOrder != null
       ? ""
       : reorderableSectionMask(orderedReorderSections.pinned, input.pinReorderEnvironmentIds);
   const activeReorderMask =
-    input.pendingOrder != null || activeReorderDisabled
+    pendingOrder != null || activeReorderDisabled
       ? ""
       : reorderableSectionMask(orderedReorderSections.active, input.activeReorderEnvironmentIds);
   // Compute move availability per section; per-row planning is quadratic.
@@ -250,9 +280,9 @@ export function useThreadList(input: {
       ordered.length === 0
         ? []
         : computeThreadMoveAvailability({
-            allThreads: threads,
+            allThreads: input.allThreads ?? threads,
             section,
-            pendingOrder: input.pendingOrder,
+            pendingOrder,
             reorderableEnvironmentIds: reorderableEnvironmentIdsForMask(ordered, reorderMask),
             ordered,
           });
@@ -264,13 +294,16 @@ export function useThreadList(input: {
     ]);
   }, [
     threads,
-    input.pendingOrder,
+    input.allThreads,
+    pendingOrder,
     orderedReorderSections,
     pinnedReorderMask,
     activeReorderMask,
     activeReorderDisabled,
   ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
+  const olderSettledProjectRefs =
+    input.olderSettledProjectRefs === undefined ? input.projectRefs : input.olderSettledProjectRefs;
   const scopes = useMemo(
     () =>
       resolveOlderSettledScopes({
@@ -278,9 +311,9 @@ export function useThreadList(input: {
           input.environmentId === null
             ? [...input.settlementEnvironmentIds]
             : [input.environmentId],
-        projectRefs: input.projectRefs,
+        projectRefs: olderSettledProjectRefs,
       }),
-    [input.environmentId, input.projectRefs, input.settlementEnvironmentIds],
+    [input.environmentId, olderSettledProjectRefs, input.settlementEnvironmentIds],
   );
   const olderSettledShelf = useOlderSettledShelf({
     scopes,
@@ -292,7 +325,7 @@ export function useThreadList(input: {
   const layout = useMemo(
     () =>
       buildThreadListItems({
-        pendingOrder: input.pendingOrder,
+        pendingOrder,
         threads: threads.filter((thread) => thread.archivedAt === null),
         environmentId: input.environmentId,
         projectRefs: input.projectRefs,
@@ -335,7 +368,7 @@ export function useThreadList(input: {
         ),
       }),
     [
-      input.pendingOrder,
+      pendingOrder,
       threads,
       input.environmentId,
       input.projectRefs,

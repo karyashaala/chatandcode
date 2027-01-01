@@ -267,6 +267,59 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 
+    it.effect("lists each ChatAndCode Connect client under the name it sent", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const admin = yield* serverAuth.issueSession({ label: "Owner" });
+        const names = ["ChatAndCode Desktop", "ChatAndCode Web"];
+        for (const label of names) {
+          const { thumbprint: proofKeyThumbprint } = makeDpopKey();
+          const { credential } = yield* serverAuth.issueConnectCredential({
+            proofKeyThumbprint,
+            requireApproval: false,
+          });
+          yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
+            credential,
+            undefined,
+            { ...requestMetadata, label },
+            { proofKeyThumbprint },
+          );
+        }
+
+        const listed = (yield* serverAuth.listClientSessions(admin.sessionId))
+          .filter((session) => session.subject === EnvironmentAuth.CLOUD_CONNECT_SUBJECT)
+          .map((session) => session.client.label);
+        expect(listed.toSorted()).toEqual(names);
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect(
+      "spreads ChatAndCode Connect lifetimes over devices, and keeps a device's newest login last",
+      () =>
+        Effect.gen(function* () {
+          const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+          const lifetime = ({ thumbprint: proofKeyThumbprint }: ReturnType<typeof makeDpopKey>) =>
+            serverAuth.issueConnectCredential({ proofKeyThumbprint, requireApproval: false }).pipe(
+              Effect.flatMap(({ credential }) =>
+                serverAuth.exchangeBootstrapCredentialForAccessToken(
+                  credential,
+                  undefined,
+                  requestMetadata,
+                  { proofKeyThumbprint },
+                ),
+              ),
+              Effect.map((login) => login.expires_in),
+            );
+          const devices = Array.from({ length: 20 }, makeDpopKey);
+          const first = yield* Effect.forEach(devices, lifetime);
+          expect(Math.min(...first)).toBeGreaterThanOrEqual(50 * 60);
+          expect(Math.max(...first)).toBeLessThanOrEqual(60 * 60);
+          expect(new Set(first).size).toBeGreaterThan(10);
+          // A shorter second login would close the device's socket while its app counts on the first.
+          expect(yield* Effect.forEach(devices, lifetime)).toEqual(first);
+        }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("renews a pairing-link DPoP session in place while its device keeps using it", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -698,6 +751,39 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
       ),
     );
 
+    it.effect("a browser host that pairs again keeps its session until it is revoked", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const pair = (scope: "browser-host:serve" | "orchestration:read", proofKey: string) =>
+          serverAuth.issuePairingCredential({ scopes: [scope] }).pipe(
+            Effect.flatMap(({ credential }) =>
+              serverAuth.exchangeBootstrapCredentialForAccessToken(
+                credential,
+                undefined,
+                requestMetadata,
+                { proofKeyThumbprint: proofKey },
+              ),
+            ),
+            Effect.flatMap(({ access_token }) => sessions.verify(access_token)),
+            Effect.map(({ sessionId }) => sessionId),
+          );
+
+        const first = yield* pair("browser-host:serve", "browser-key");
+        expect(yield* pair("browser-host:serve", "browser-key")).toBe(first);
+        // Another browser, or another use of the same key, is a session of its own.
+        const others = [
+          yield* pair("browser-host:serve", "other-key"),
+          yield* pair("orchestration:read", "browser-key"),
+        ];
+        expect(new Set([first, ...others]).size).toBe(3);
+        expect(yield* sessions.listActive()).toHaveLength(3);
+
+        yield* sessions.revoke(first);
+        expect(yield* pair("browser-host:serve", "browser-key")).not.toBe(first);
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("issues startup pairing URLs that bootstrap administrative sessions", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -953,6 +1039,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           expect((yield* serverAuth.authenticateHttpRequest(request)).sessionId).toBe(
             bearer.sessionId,
           );
+
+          // The browser extension sends its own token, and the browser adds the user's cookie.
+          const sessions = yield* SessionStore.SessionStore;
+          const browser = yield* serverAuth.createBrowserSession(
+            (yield* serverAuth.issuePairingCredential()).credential,
+            requestMetadata,
+          );
+          const withCookie = {
+            cookies: { [sessions.cookieName]: browser.sessionToken },
+            headers: {
+              host: "192.168.1.50:3773",
+              origin: "chrome-extension://abcdefghijklmnop",
+              authorization: `${scheme} ${bearer.token}`,
+            },
+          } as never;
+          expect((yield* serverAuth.authenticateHttpRequest(withCookie)).sessionId).toBe(
+            bearer.sessionId,
+          );
         }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 
@@ -972,7 +1076,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const host = "192.168.1.50:3773";
         const socketUrl = `http://${host}/ws`;
         const iat = Math.floor((yield* DateTime.now).epochMilliseconds / 1_000);
-        const upgrade = (ticket: string, use: "rpc" | "media", proof?: string) =>
+        const upgrade = (ticket: string, use: "rpc" | "media" | "browser-host", proof?: string) =>
           serverAuth.authenticateWebSocketUpgrade(
             {
               method: "GET",
@@ -1017,11 +1121,41 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const mediaOnRpc = yield* Effect.flip(upgrade(Redacted.value(media.ticket), "rpc"));
         expect(mediaOnRpc._tag).toBe("ServerAuthInvalidCredentialError");
 
+        // A browser host's socket carries the user's signed-in browser, so its ticket is bound too.
+        const browserHost = yield* serverAuth.issueWebSocketTicket(session, {
+          use: "browser-host",
+        });
+        const unproven = yield* Effect.flip(
+          upgrade(Redacted.value(browserHost.ticket), "browser-host"),
+        );
+        expect(unproven._tag).toBe("ServerAuthInvalidCredentialError");
+        const mediaOnBrowserHost = yield* Effect.flip(
+          upgrade(Redacted.value(media.ticket), "browser-host"),
+        );
+        expect(mediaOnBrowserHost._tag).toBe("ServerAuthInvalidCredentialError");
+        // Nothing but that ticket opens it: not the session's token, nor a ticket for any route.
+        const tokenOnBrowserHost = yield* Effect.flip(
+          serverAuth.authenticateWebSocketUpgrade(
+            {
+              method: "GET",
+              url: "/ws",
+              cookies: {},
+              headers: { host, authorization: `DPoP ${exchanged.access_token}` },
+            } as never,
+            "browser-host",
+          ),
+        );
+        expect(tokenOnBrowserHost._tag).toBe("ServerAuthMissingCredentialError");
+
         // Clients that predate ticket binding still connect with the unbound ticket they mint.
         const legacy = yield* serverAuth.issueWebSocketTicket(session);
         expect((yield* upgrade(Redacted.value(legacy.ticket), "rpc")).sessionId).toBe(
           session.sessionId,
         );
+        const legacyOnBrowserHost = yield* Effect.flip(
+          upgrade(Redacted.value(legacy.ticket), "browser-host"),
+        );
+        expect(legacyOnBrowserHost._tag).toBe("ServerAuthInvalidCredentialError");
       }).pipe(
         Effect.provide(layerEnvironmentAuth({ desktopBootstrapToken: "desktop-bootstrap-token" })),
       ),
@@ -1054,6 +1188,48 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           },
         } as never;
         expect((yield* serverAuth.authenticateHttpRequest(request)).sessionId).toBeTypeOf("string");
+      }).pipe(
+        Effect.provide(layerEnvironmentAuth({ desktopBootstrapToken: "desktop-bootstrap-token" })),
+      ),
+    );
+
+    it.effect("authenticates an RPC upgrade by its DPoP headers, bound to the key", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const key = makeDpopKey();
+        const other = makeDpopKey();
+        const { access_token: token } = yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
+          "desktop-bootstrap-token",
+          ["orchestration:read"],
+          requestMetadata,
+          { proofKeyThumbprint: key.thumbprint },
+        );
+        const iat = Math.floor((yield* DateTime.now).epochMilliseconds / 1_000);
+        const proof = { method: "GET", url: "http://192.168.1.50:3773/ws", token, iat };
+        const upgrade = (headers: Record<string, string>) =>
+          serverAuth.authenticateWebSocketUpgrade(
+            {
+              method: "GET",
+              url: "/ws?orchestrationProtocol=2",
+              cookies: {},
+              headers: { host: "192.168.1.50:3773", ...headers },
+            } as never,
+            "rpc",
+          );
+
+        const accepted = yield* upgrade({ authorization: `DPoP ${token}`, dpop: key.sign(proof) });
+        expect(accepted.proofKeyThumbprint).toBe(key.thumbprint);
+
+        const wrongKey = yield* Effect.flip(
+          upgrade({ authorization: `DPoP ${token}`, dpop: other.sign(proof) }),
+        );
+        expect(
+          wrongKey._tag === "ServerAuthInvalidCredentialError" && wrongKey.dpopFailureReason,
+        ).toBe("key_mismatch");
+        const noProof = yield* Effect.flip(upgrade({ authorization: `Bearer ${token}` }));
+        expect(
+          noProof._tag === "ServerAuthInvalidCredentialError" && noProof.dpopFailureReason,
+        ).toBe("invalid_proof");
       }).pipe(
         Effect.provide(layerEnvironmentAuth({ desktopBootstrapToken: "desktop-bootstrap-token" })),
       ),

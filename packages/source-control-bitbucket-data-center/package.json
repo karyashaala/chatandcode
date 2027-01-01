@@ -1,0 +1,24 @@
+{
+  "name": "@cctools/source-control-bitbucket-data-center",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./shared/definition": "./src/shared/definition.ts",
+    "./server/driver": "./src/server/driver.ts"
+  },
+  "dependencies": {
+    "@cctools/contracts": "workspace:*",
+    "@cctools/provider-core": "workspace:*",
+    "@cctools/shared": "workspace:*",
+    "@cctools/source-control-bitbucket": "workspace:*",
+    "@cctools/source-control-core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cctools/source-control-testing": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -21,6 +21,9 @@ export const BRAND = Object.freeze({
   } as const),
 } as const);
 
+/** Wrapped ranks people against upstream's users. Keep it off until those numbers are ours. */
+export const WRAPPED_ENABLED: boolean = false;
+
 export type BrandStage = "production" | "development" | "preview";
 
 export const stageScheme = (stage: BrandStage) =>

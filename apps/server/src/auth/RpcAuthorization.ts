@@ -75,11 +75,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverProbe]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetConfig]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetNpmRelease]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverCheckComputerUse]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverListApplications]: AuthOrchestrationReadScope,
   // Operate: the check reads the host's browser profiles; the action installs a tool.
-  [WS_METHODS.serverCheckBrowserTabs]: AuthOrchestrationOperateScope,
-  [WS_METHODS.serverRunBrowserTabsAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.serverUpdateProvider]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthStart]: AuthProvidersManageScope,
@@ -150,6 +146,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverRetryResourceTelemetry]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetUsageSummary]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverRefreshUsageRates]: AuthDiagnosticsReadScope,
+  [WS_METHODS.serverGetWrappedHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.serverReportClientError]: AuthOrchestrationReadScope,
@@ -184,6 +181,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.issuesTemplates]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesCandidates]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesLinkedThreads]: AuthOrchestrationReadScope,
+  [WS_METHODS.guestShareList]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersList]: AuthOrchestrationReadScope,
   [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
@@ -265,7 +263,20 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.previewReportProfiles]: AuthPreviewOperateScope,
   [WS_METHODS.previewReportStatus]: AuthPreviewOperateScope,
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
+  [WS_METHODS.externalBrowserBindThread]: AuthPreviewOperateScope,
+  [WS_METHODS.externalBrowserResolveOriginApproval]: AuthPreviewOperateScope,
+  [WS_METHODS.externalBrowserInstall]: AuthPreviewOperateScope,
+  // Tab titles, URLs and session ids of the user's own browser are not for a read-only client.
+  [WS_METHODS.subscribeExternalBrowserEvents]: AuthPreviewOperateScope,
   [WS_METHODS.subscribePreviewEvents]: AuthOrchestrationReadScope,
+  [WS_METHODS.computerStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.computerInstall]: AuthSettingsWriteScope,
+  [WS_METHODS.computerListApps]: AuthOrchestrationReadScope,
+  [WS_METHODS.computerControl]: AuthOrchestrationOperateScope,
+  [WS_METHODS.computerResolveApproval]: AuthOrchestrationOperateScope,
+  [WS_METHODS.subscribeComputerEvents]: AuthOrchestrationReadScope,
+  [WS_METHODS.surfaceGrant]: AuthOrchestrationOperateScope,
+  [WS_METHODS.surfaceRevokeGrant]: AuthOrchestrationOperateScope,
   [WS_METHODS.subscribeHtmlPreviewTheme]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeDiscoveredLocalServers]: AuthOrchestrationReadScope,
   [WS_METHODS.deviceConfigure]: AuthSettingsWriteScope,
@@ -279,7 +290,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.deviceDetail]: AuthOrchestrationReadScope,
   [WS_METHODS.deviceAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.subscribeDeviceState]: AuthOrchestrationReadScope,
-  [WS_METHODS.subscribeCuaWindowPreview]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeServerConfig]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeServerLifecycle]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeAuthAccess]: AuthAccessReadScope,
@@ -355,6 +365,9 @@ const requiredScopesForRpcCall = (
 ): ReadonlyArray<AuthEnvironmentScope> => {
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
+  }
+  if (method === WS_METHODS.serverGetWrappedHistory) {
+    return [AuthDiagnosticsReadScope, AuthOrchestrationReadScope];
   }
   if (method === WS_METHODS.assetsCreateUrl) {
     const { resource } = decodeAssetCreateUrlInput(payload);

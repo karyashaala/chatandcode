@@ -91,7 +91,7 @@ describe("shouldShowComposerContextStrip", () => {
         isDraftHeroState: true,
         persistInActiveThreads: true,
         hasActiveProject: true,
-        isGitRepo: true,
+        workspaceModesOffered: true,
         showEnvironmentIndicator: true,
         isChatThread: true,
       }),

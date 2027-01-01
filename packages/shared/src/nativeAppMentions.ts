@@ -1,63 +1,31 @@
-import { CuaApplication } from "@cctools/contracts/cua";
-import * as Schema from "effect/Schema";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { AppContextRecord, ComposerContextRecord } from "@cctools/contracts/composerContext";
 
-const PREFIX = "t3-app://v1?";
-const isApplication = Schema.is(CuaApplication);
-const LINKS = /\[([^\]\n]{1,200})\]\((t3-app:\/\/v1\?[^\s)]{1,8192})\)/gu;
-
-export function formatNativeAppMention(app: CuaApplication, environmentId: string): string {
-  const params = new URLSearchParams({ name: app.name, environment: environmentId });
-  if (app.bundleId) params.set("bundleId", app.bundleId);
-  if (app.launchPath) params.set("launchPath", app.launchPath);
-  const label = app.name.replace(/[[\]\\\r\n]/gu, " ");
-  return `[${label}](${PREFIX}${params})`;
+/** The thread's own environment and the names of the machines it links to, by environment id. */
+export interface NativeAppMentionMachines {
+  readonly environmentId: EnvironmentId;
+  readonly linked: ReadonlyMap<EnvironmentId, string>;
 }
 
-export function parseNativeAppMention(href: string) {
-  if (!href.startsWith(PREFIX) || href.length > 8192) return null;
-  const params = new URLSearchParams(href.slice(PREFIX.length));
-  const app = {
-    name: params.get("name"),
-    ...(params.has("bundleId") ? { bundleId: params.get("bundleId") } : {}),
-    ...(params.has("launchPath") ? { launchPath: params.get("launchPath") } : {}),
-  };
-  const environmentId = params.get("environment");
-  return isApplication(app) && environmentId && environmentId.length <= 200
-    ? { app, environmentId }
-    : null;
+export function mentionsNativeApp(records: ReadonlyArray<ComposerContextRecord>): boolean {
+  return records.some((record) => record.kind === "app");
 }
 
-export function collectNativeAppMentions(text: string) {
-  return Array.from(text.matchAll(LINKS)).flatMap((match) => {
-    const parsed = parseNativeAppMention(match[2]!);
-    return parsed
-      ? [
-          {
-            ...parsed,
-            source: match[0],
-            href: match[2]!,
-            start: match.index,
-            end: match.index + match[0].length,
-          },
-        ]
-      : [];
-  });
-}
-
-export function projectNativeAppMentions(text: string): string {
-  const mentions = collectNativeAppMentions(text);
-  if (!mentions.length) return text;
-  let result = text;
-  for (let index = mentions.length - 1; index >= 0; index--) {
-    const mention = mentions[index]!;
-    const fields = [
-      `Application: ${mention.app.name}`,
-      `environment: ${mention.environmentId}`,
-      ...(mention.app.bundleId ? [`bundle_id: ${mention.app.bundleId}`] : []),
-      ...(mention.app.launchPath ? [`launch_path: ${mention.app.launchPath}`] : []),
-      "Use the computer-use tools on this environment; resolve the app's current window before interacting.",
-    ];
-    result = result.slice(0, mention.start) + fields.join("\n") + result.slice(mention.end);
+/**
+ * Where a mentioned app runs and how to reach it. Without `machines`, the app is taken to be on
+ * the thread's own machine.
+ */
+export function nativeAppProviderHint(
+  record: AppContextRecord,
+  machines: NativeAppMentionMachines | undefined,
+): string {
+  const target = JSON.stringify(record.bundleId ?? record.name);
+  if (machines === undefined || record.environmentId === machines.environmentId) {
+    return `A desktop app on this computer. Use the computer_* tools with app ${target}.`;
   }
-  return result;
+  const id = JSON.stringify(record.environmentId);
+  const label = machines.linked.get(record.environmentId);
+  return label === undefined
+    ? `A desktop app on another machine, environmentId ${id}, that this one is not linked to. Once linked, use the computer_* tools with that environmentId and app ${target}.`
+    : `A desktop app on ${label.replace(/[\r\n]/gu, " ")}. Use the computer_* tools with environmentId ${id} and app ${target}.`;
 }

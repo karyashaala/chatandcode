@@ -33,6 +33,17 @@ describe("sidebarNeedsYouRank", () => {
   it.each([
     ["pending approval", { ...idle, hasPendingApprovals: true }, 0],
     ["awaiting input", { ...idle, hasPendingUserInput: true }, 0],
+    [
+      "background work only the user can end",
+      {
+        ...idle,
+        hasPendingUserInput: true,
+        pendingBackgroundTasks: [
+          { taskId: "sign-in", kind: "command" as const, needsUserAction: true as const },
+        ],
+      },
+      0,
+    ],
     ["guest request", { ...idle, pendingGuestMessageCount: 1 }, 0],
     ["unseen failure", { ...idle, latestRun: { ...finishedRun, status: "failed" as const } }, 1],
     [

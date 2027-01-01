@@ -11,6 +11,7 @@ import {
   type TurnItemId,
   ThreadId,
 } from "@cctools/contracts/baseSchemas";
+import type { AssistantCitation } from "@cctools/contracts/assistantCitations";
 import type { ResponseContextRecord } from "@cctools/contracts/composerContext";
 import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import type { OrchestrationV2TurnItem } from "@cctools/contracts/orchestrationV2";
@@ -20,6 +21,7 @@ import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import type { CommandOutputView } from "@cctools/client-runtime/state/command-output";
 import type { WorkflowOpening } from "@cctools/client-runtime/state/subagentRuntime";
+import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { createContext, type MouseEvent, type ReactNode } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
 import type { CodexArtifactTemplate } from "@cctools/shared/codexArtifactTemplates";
@@ -52,6 +54,10 @@ export interface TimelineRowSharedState {
   onRespondToApproval:
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
     | undefined;
+  onCiteAssistantText:
+    | ((citation: AssistantCitation, sourceAnchor?: AssistantCitationSourceAnchor) => boolean)
+    | undefined;
+  onAskAssistantTextInSideChat: ((citation: AssistantCitation) => boolean) | undefined;
   citationRequest: AssistantCitationTarget | null;
   /** Absent hides "Reply", as in the guest view. */
   onReplyToResponse: ((response: ResponseContextRecord) => boolean) | undefined;
@@ -129,6 +135,9 @@ export interface TimelineRowActivityState {
 export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);
 
 export const TimelineRowActivityCtx = createContext<TimelineRowActivityState>(null!);
+
+/** Rows, and entries of expanded tool groups, that the current text selection covers. */
+export const SelectedTimelineRowIdsCtx = createContext<ReadonlyArray<string>>([]);
 
 export interface WorkGroupViewState {
   scrollPositions: Map<string, WorkGroupScrollAnchor>;

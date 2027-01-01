@@ -1,5 +1,5 @@
 /**
- * T3's real `t3_background_wait` handler and ThreadManagementService over a Claude session.
+ * ChatAndCode's real `t3_background_wait` handler and ThreadManagementService over a Claude session.
  * Only the adapter is the eval's: like Claude's, it matches task IDs against the session's
  * running background work, which the case lists in `world.backgroundTasks`.
  */
@@ -49,10 +49,15 @@ const providerSessionId = ProviderSessionId.make("provider-session:mcp-tool-use-
 const providerInstanceId = ProviderInstanceId.make("claudeAgent");
 const driver = ProviderDriverKind.make("claudeAgent");
 
-/** Calls T3's `t3_background_wait` with `running` as the session's running background task IDs. */
+/**
+ * Calls ChatAndCode's `t3_background_wait` with `running` as the session's running background task IDs. The
+ * session is too busy to answer the first `stalled` calls, so ChatAndCode's own timeout fails them.
+ */
 export const makeBackgroundWait = Effect.fn("evaluateMcpToolUse.makeBackgroundWait")(function* (
   running: ReadonlyArray<string>,
+  stalled = 0,
 ) {
+  let calls = 0;
   const now = yield* DateTime.now;
   const providerThread = {
     id: providerThreadId,
@@ -69,7 +74,13 @@ export const makeBackgroundWait = Effect.fn("evaluateMcpToolUse.makeBackgroundWa
     driver,
     providerSessionId,
     awaitBackgroundTasks: (input: { readonly taskIds: ReadonlyArray<string> }) =>
-      Effect.succeed({ matched: [...new Set(input.taskIds)].filter((id) => running.includes(id)) }),
+      Effect.suspend(() =>
+        calls++ < stalled
+          ? Effect.never
+          : Effect.succeed({
+              matched: [...new Set(input.taskIds)].filter((id) => running.includes(id)),
+            }),
+      ),
   } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
   const real = yield* Layer.build(
     ThreadManagementService.layer.pipe(

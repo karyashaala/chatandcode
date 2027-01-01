@@ -135,6 +135,7 @@ import {
   AgentSessionImportInput,
   AgentSessionImportProjectChangedError,
   AgentSessionImportProjectNotFoundError,
+  AgentSessionImportRefusedError,
   AgentSessionImportResult,
   AgentSessionScanInput,
   AgentSessionScanResult,
@@ -253,6 +254,7 @@ import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
+  GuestShareListResult,
 } from "./guestShare.ts";
 import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import { ThreadSummaryError, ThreadSummaryResult } from "./threadSummary.ts";
@@ -377,11 +379,37 @@ import {
   PreviewStopLocalServerError,
   PreviewStopLocalServerInput,
   PreviewOpenInput,
+  PreviewReportOffscreenInput,
   PreviewReportStatusInput,
   PreviewResizeInput,
   PreviewAdjustInput,
   PreviewSessionSnapshot,
 } from "./preview.ts";
+import {
+  ExternalBrowserBindThreadInput,
+  ExternalBrowserEvent,
+  ExternalBrowserHostNotConnectedError,
+  ExternalBrowserInstallError,
+  ExternalBrowserInstallInput,
+  ExternalBrowserInstallResult,
+  ExternalBrowserResolveOriginApprovalInput,
+  ExternalBrowsersDisabledError,
+} from "./externalBrowser.ts";
+import {
+  ComputerControlError,
+  ComputerControlInput,
+  ComputerEvent,
+  ComputerInstallInput,
+  ComputerResolveApprovalInput,
+  ComputerStateSnapshot,
+} from "./computer.ts";
+import { CuaApplication, CuaHostStatus } from "./cua.ts";
+import {
+  SurfaceError,
+  SurfaceGrant,
+  SurfaceGrantInput,
+  SurfaceRevokeGrantInput,
+} from "./surface.ts";
 import {
   DeviceActionInput,
   DeviceCloseInput,
@@ -403,16 +431,6 @@ import {
   DeviceSession,
   DeviceShutdownInput,
 } from "./device.ts";
-import {
-  BrowserTabsAction,
-  BrowserTabsError,
-  BrowserTabsStatus,
-  CuaHostStatus,
-  CuaApplication,
-  CuaApplicationsError,
-  CuaWindowPreviewState,
-  CuaWindowPreviewSubscribeInput,
-} from "./cua.ts";
 import {
   ServerConfigStreamEvent,
   DesktopUpdateCommitInput,
@@ -463,6 +481,7 @@ import {
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
+import { WrappedHistory, WrappedReadError } from "./wrapped.ts";
 import {
   StorageCleanupReport,
   DatabaseReclaimError,
@@ -654,6 +673,18 @@ export const WS_METHODS = {
   previewReportStatus: "preview.reportStatus",
   previewStopLocalServer: "preview.stopLocalServer",
 
+  externalBrowserBindThread: "externalBrowser.bindThread",
+  externalBrowserResolveOriginApproval: "externalBrowser.resolveOriginApproval",
+  externalBrowserInstall: "externalBrowser.install",
+
+  computerStatus: "computer.status",
+  computerInstall: "computer.install",
+  computerListApps: "computer.listApps",
+  computerControl: "computer.control",
+  computerResolveApproval: "computer.resolveApproval",
+  surfaceGrant: "surface.grant",
+  surfaceRevokeGrant: "surface.revokeGrant",
+
   deviceConfigure: "device.configure",
   deviceList: "device.list",
   deviceTestHost: "device.testHost",
@@ -668,10 +699,6 @@ export const WS_METHODS = {
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
-  serverCheckComputerUse: "server.checkComputerUse",
-  serverListApplications: "server.listApplications",
-  serverCheckBrowserTabs: "server.checkBrowserTabs",
-  serverRunBrowserTabsAction: "server.runBrowserTabsAction",
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
@@ -730,6 +757,7 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
+  serverGetWrappedHistory: "server.getWrappedHistory",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -755,6 +783,7 @@ export const WS_METHODS = {
   secretsStorePasted: "secrets.storePasted",
   agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
+  guestShareList: "guestShare.list",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
 
@@ -837,10 +866,11 @@ export const WS_METHODS = {
   worktreeSetupCancel: "worktreeSetup.cancel",
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
+  subscribeExternalBrowserEvents: "subscribeExternalBrowserEvents",
+  subscribeComputerEvents: "subscribeComputerEvents",
   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
-  subscribeCuaWindowPreview: "subscribeCuaWindowPreview",
   subscribeServerConfig: "subscribeServerConfig",
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
@@ -865,30 +895,6 @@ const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
     serverTime: Schema.optionalKey(IsoDateTime),
   }),
   error: EnvironmentAuthorizationError,
-});
-
-const WsServerCheckComputerUseRpc = Rpc.make(WS_METHODS.serverCheckComputerUse, {
-  payload: Schema.Struct({}),
-  success: CuaHostStatus,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsServerListApplicationsRpc = Rpc.make(WS_METHODS.serverListApplications, {
-  payload: Schema.Struct({}),
-  success: Schema.Array(CuaApplication),
-  error: Schema.Union([CuaApplicationsError, EnvironmentAuthorizationError]),
-});
-
-const WsServerCheckBrowserTabsRpc = Rpc.make(WS_METHODS.serverCheckBrowserTabs, {
-  payload: Schema.Struct({}),
-  success: BrowserTabsStatus,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsServerRunBrowserTabsActionRpc = Rpc.make(WS_METHODS.serverRunBrowserTabsAction, {
-  payload: Schema.Struct({ action: BrowserTabsAction }),
-  success: BrowserTabsStatus,
-  error: Schema.Union([BrowserTabsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetConfigRpc = Rpc.make(WS_METHODS.serverGetConfig, {
@@ -1082,7 +1088,7 @@ const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
-/** Servers the environment's agents load from their own configs, ready to add to T3's list. */
+/** Servers the environment's agents load from their own configs, ready to add to ChatAndCode's list. */
 const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
@@ -1419,6 +1425,12 @@ const WsServerRefreshUsageRatesRpc = Rpc.make(WS_METHODS.serverRefreshUsageRates
   payload: Schema.Struct({}),
   success: UsagePricing,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerGetWrappedHistoryRpc = Rpc.make(WS_METHODS.serverGetWrappedHistory, {
+  payload: Schema.Struct({}),
+  success: WrappedHistory,
+  error: Schema.Union([EnvironmentAuthorizationError, WrappedReadError]),
 });
 
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
@@ -2049,6 +2061,7 @@ const WsAgentSessionsImportRpc = Rpc.make(WS_METHODS.agentSessionsImport, {
   error: Schema.Union([
     AgentSessionImportProjectChangedError,
     AgentSessionImportProjectNotFoundError,
+    AgentSessionImportRefusedError,
     AgentSessionScanError,
     EnvironmentAuthorizationError,
   ]),
@@ -2350,7 +2363,7 @@ const WsPreviewReportProfilesRpc = Rpc.make(WS_METHODS.previewReportProfiles, {
 });
 
 const WsPreviewReportStatusRpc = Rpc.make(WS_METHODS.previewReportStatus, {
-  payload: PreviewReportStatusInput,
+  payload: Schema.Union([PreviewReportStatusInput, PreviewReportOffscreenInput]),
   error: Schema.Union([PreviewError, EnvironmentAuthorizationError]),
 });
 
@@ -2368,9 +2381,94 @@ const WsSubscribeHtmlPreviewThemeRpc = Rpc.make(WS_METHODS.subscribeHtmlPreviewT
   stream: true,
 });
 
+const WsExternalBrowserBindThreadRpc = Rpc.make(WS_METHODS.externalBrowserBindThread, {
+  payload: ExternalBrowserBindThreadInput,
+  error: Schema.Union([
+    ExternalBrowserHostNotConnectedError,
+    ExternalBrowsersDisabledError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+
+const WsExternalBrowserResolveOriginApprovalRpc = Rpc.make(
+  WS_METHODS.externalBrowserResolveOriginApproval,
+  {
+    payload: ExternalBrowserResolveOriginApprovalInput,
+    error: Schema.Union([
+      ExternalBrowserHostNotConnectedError,
+      ExternalBrowsersDisabledError,
+      EnvironmentAuthorizationError,
+    ]),
+  },
+);
+
+const WsExternalBrowserInstallRpc = Rpc.make(WS_METHODS.externalBrowserInstall, {
+  payload: ExternalBrowserInstallInput,
+  success: ExternalBrowserInstallResult,
+  error: Schema.Union([
+    ExternalBrowserInstallError,
+    ExternalBrowsersDisabledError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+
+const WsSubscribeExternalBrowserEventsRpc = Rpc.make(WS_METHODS.subscribeExternalBrowserEvents, {
+  payload: Schema.Struct({}),
+  success: ExternalBrowserEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsPreviewStopLocalServerRpc = Rpc.make(WS_METHODS.previewStopLocalServer, {
   payload: PreviewStopLocalServerInput,
   error: Schema.Union([PreviewStopLocalServerError, EnvironmentAuthorizationError]),
+});
+
+const WsComputerStatusRpc = Rpc.make(WS_METHODS.computerStatus, {
+  payload: Schema.Struct({}),
+  success: ComputerStateSnapshot,
+  error: Schema.Union([ComputerControlError, EnvironmentAuthorizationError]),
+});
+
+const WsComputerInstallRpc = Rpc.make(WS_METHODS.computerInstall, {
+  payload: ComputerInstallInput,
+  success: CuaHostStatus,
+  error: Schema.Union([ComputerControlError, EnvironmentAuthorizationError]),
+});
+
+const WsComputerListAppsRpc = Rpc.make(WS_METHODS.computerListApps, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(CuaApplication),
+  error: Schema.Union([ComputerControlError, EnvironmentAuthorizationError]),
+});
+
+const WsComputerControlRpc = Rpc.make(WS_METHODS.computerControl, {
+  payload: ComputerControlInput,
+  success: ComputerStateSnapshot,
+  error: Schema.Union([ComputerControlError, EnvironmentAuthorizationError]),
+});
+
+const WsComputerResolveApprovalRpc = Rpc.make(WS_METHODS.computerResolveApproval, {
+  payload: ComputerResolveApprovalInput,
+  error: Schema.Union([ComputerControlError, EnvironmentAuthorizationError]),
+});
+
+const WsSubscribeComputerEventsRpc = Rpc.make(WS_METHODS.subscribeComputerEvents, {
+  payload: Schema.Struct({}),
+  success: ComputerEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsSurfaceGrantRpc = Rpc.make(WS_METHODS.surfaceGrant, {
+  payload: SurfaceGrantInput,
+  success: SurfaceGrant,
+  error: Schema.Union([SurfaceError, EnvironmentAuthorizationError]),
+});
+
+const WsSurfaceRevokeGrantRpc = Rpc.make(WS_METHODS.surfaceRevokeGrant, {
+  payload: SurfaceRevokeGrantInput,
+  error: Schema.Union([SurfaceError, EnvironmentAuthorizationError]),
 });
 
 const WsSubscribeDiscoveredLocalServersRpc = Rpc.make(WS_METHODS.subscribeDiscoveredLocalServers, {
@@ -2443,13 +2541,6 @@ const WsDeviceActionRpc = Rpc.make(WS_METHODS.deviceAction, {
 const WsSubscribeDeviceStateRpc = Rpc.make(WS_METHODS.subscribeDeviceState, {
   payload: Schema.Struct({}),
   success: DeviceServiceState,
-  error: EnvironmentAuthorizationError,
-  stream: true,
-});
-
-const WsSubscribeCuaWindowPreviewRpc = Rpc.make(WS_METHODS.subscribeCuaWindowPreview, {
-  payload: CuaWindowPreviewSubscribeInput,
-  success: CuaWindowPreviewState,
   error: EnvironmentAuthorizationError,
   stream: true,
 });
@@ -2821,6 +2912,12 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
 });
 
+const WsGuestShareListRpc = Rpc.make(WS_METHODS.guestShareList, {
+  payload: Schema.Struct({}),
+  success: GuestShareListResult,
+  error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2891,12 +2988,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
   WsGuestShareCreateRpc,
+  WsGuestShareListRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
-  WsServerCheckComputerUseRpc,
-  WsServerListApplicationsRpc,
-  WsServerCheckBrowserTabsRpc,
-  WsServerRunBrowserTabsActionRpc,
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
@@ -2969,6 +3063,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
+  WsServerGetWrappedHistoryRpc,
   WsServerSignalProcessRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,
@@ -3127,6 +3222,18 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribePreviewEventsRpc,
   WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,
+  WsExternalBrowserBindThreadRpc,
+  WsExternalBrowserResolveOriginApprovalRpc,
+  WsExternalBrowserInstallRpc,
+  WsSubscribeExternalBrowserEventsRpc,
+  WsComputerStatusRpc,
+  WsComputerInstallRpc,
+  WsComputerListAppsRpc,
+  WsComputerControlRpc,
+  WsComputerResolveApprovalRpc,
+  WsSubscribeComputerEventsRpc,
+  WsSurfaceGrantRpc,
+  WsSurfaceRevokeGrantRpc,
   WsSubscribeDiscoveredLocalServersRpc,
   WsDeviceConfigureRpc,
   WsDeviceListRpc,
@@ -3139,7 +3246,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsDeviceDetailRpc,
   WsDeviceActionRpc,
   WsSubscribeDeviceStateRpc,
-  WsSubscribeCuaWindowPreviewRpc,
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,

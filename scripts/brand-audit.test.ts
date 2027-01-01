@@ -1,7 +1,12 @@
 // oxlint-disable typescript/no-unnecessary-template-expression -- split names keep this file out of its own audit.
 import { describe, expect, it } from "vite-plus/test";
 
-import { auditBrandFiles, fixBrandFiles, loadBrandAllowlist } from "./brand-audit.ts";
+import {
+  auditBrandFiles,
+  fixBrandFiles,
+  loadBrandAllowlist,
+  picturesToReview,
+} from "./brand-audit.ts";
 
 const scopedPackage = `@t${3}tools`;
 
@@ -31,6 +36,26 @@ describe("brand audit", () => {
     expect(
       auditBrandFiles([{ path: "src/file.ts", contents: scopedPackage }], []).hits,
     ).toHaveLength(1);
+  });
+
+  it("counts the upstream logo outline in SVG and Android vector files", () => {
+    const start = ["M33", "4509"].join(".");
+    const files = [
+      { path: "mark.svg", contents: `<path d="${start} 93V47.56H15.5309V37" />` },
+      { path: "mark.xml", contents: `android:pathData="${start},93V47.56H15.5309V37"` },
+      { path: "ours.svg", contents: '<path d="M103.004 33.789A47 47 0 1 0 103.004 94.211" />' },
+    ];
+
+    expect(auditBrandFiles(files, []).hits.map((hit) => [hit.path, hit.pattern])).toEqual([
+      ["mark.svg", "logo-shape"],
+      ["mark.xml", "logo-shape"],
+    ]);
+  });
+
+  it("asks for a look at pictures only, outside vendored code", () => {
+    expect(
+      picturesToReview(["a/Splash.PNG", "a/Assets.car", "a/App.tsx", ".repos/x/logo.svg"]),
+    ).toEqual(["a/Splash.PNG", "a/Assets.car"]);
   });
 
   it("rejects an allowlist entry without a reason", () => {

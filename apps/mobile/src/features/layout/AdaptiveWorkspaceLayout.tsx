@@ -107,7 +107,11 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "./workspace/WorkspaceTabsContext";
-import { HomeListOptionsProvider, useHomeListSection } from "../home/home-list-options";
+import {
+  HomeListOptionsProvider,
+  useHomeListSection,
+  useResolvedHomeListSection,
+} from "../home/home-list-options";
 import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
 import {
   newTaskDestination,
@@ -625,6 +629,9 @@ function AdaptiveWorkspaceLayoutContent(
     handleSelectDetail({ name: "Thread", params });
 
   const projects = useProjects();
+  // This layout renders Home's options provider, so it reads the side from the atoms.
+  const { section: homeSection } = useResolvedHomeListSection();
+  const selectedWorkspaceTab = useWorkspaceTabsSelector((state) => state.selectedTab);
   const compactAndroidSettings =
     Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
   // Reads the open page when pressed, so the layout context doesn't change on every navigation.
@@ -633,6 +640,19 @@ function AdaptiveWorkspaceLayoutContent(
     const currentRoute = workspaceRoutesOf(
       state?.routes.slice(0, state.index + 1) ?? [],
     ).workspace.at(-1);
+    // While the sidebar column lists the Chat side, a new thread is a chat, as on Home. Android's
+    // column lists threads on the Threads tab; before iPadOS 26 it lists them on every tab (the
+    // tab sits below this layout). Only Android's Settings list takes the column over.
+    if (
+      homeSection === "chat" &&
+      layout.usesSplitView &&
+      !nativeWorkspace &&
+      !androidSettingsOpen &&
+      (selectedWorkspaceTab ?? "threads") === "threads"
+    ) {
+      handleSelectThreadRoute({ draft: { requestId: uuidv4(), chat: "1" } });
+      return;
+    }
     const params =
       currentRoute?.name === "Thread"
         ? (currentRoute.params as ReactNavigation.RootParamList["Thread"])

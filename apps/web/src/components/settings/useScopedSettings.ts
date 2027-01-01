@@ -1,3 +1,4 @@
+import { scopedSettingsAreMixed } from "@cctools/client-runtime/scoped-settings";
 import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@cctools/contracts/auth";
 import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import {
@@ -28,7 +29,6 @@ import {
   planProjectOverridesClear,
   planScopedSettingsClear,
   planScopedSettingsPatch,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   settlePendingScopedWrites,
   type ProjectOverrideEntry,

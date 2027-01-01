@@ -1,5 +1,6 @@
 import { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import type { ServerConfig } from "@cctools/contracts/server";
+import { resolveMarkedText } from "@cctools/client-runtime/errors";
 import { clampFileAttachmentUploadBytes } from "@cctools/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@cctools/client-runtime/state/attachment-uploads";
 import { mSource, msg } from "gt-react-native";
@@ -92,7 +93,12 @@ export function composerAttachmentUploadBlockReason(
   for (const attachment of input.attachments) {
     if (!canUploadComposerAttachment(attachment, input.serverConfig)) continue;
     const state = input.states[composerAttachmentUploadKey(input.environmentId, attachment.id)];
-    if (state?.status === "failed") return resolve(msg("Retry or remove the failed attachment"));
+    if (state?.status === "failed") {
+      return resolveMarkedText(
+        state.i18nMessage ?? [msg("Retry or remove the failed attachment")],
+        resolve,
+      );
+    }
   }
   return null;
 }

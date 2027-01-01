@@ -6,6 +6,8 @@ import {
   compactT3McpToolOutput,
   homeWidgetIdFromToolItem,
   mcpToolResultOutput,
+  previewRecordingIdFromToolItem,
+  recordingProofFromToolItem,
   SEND_TO_USER_MAX_LENGTH,
   sentMessageFromToolItem,
   toolOutputImages,
@@ -13,8 +15,8 @@ import {
 } from "./toolOutput.ts";
 
 describe("compactDynamicToolOutput", () => {
-  it("extracts IDs through the MCP result envelopes used by ChatAndCode summaries", () => {
-    const metadata = { threadId: "thread-1", messageId: "message-1" };
+  it("extracts IDs and outcomes through the MCP result envelopes used by ChatAndCode summaries", () => {
+    const metadata = { threadId: "thread-1", messageId: "message-1", watching: false };
     const json = JSON.stringify({ ...metadata, response: "Private response body" });
     for (const value of [
       { ...metadata, response: "Private response body" },
@@ -54,6 +56,74 @@ describe("compactDynamicToolOutput", () => {
       }),
     ).toEqual({ isError: true });
     expect(compactT3McpToolOutput("other.send_to_user", output)).toBeUndefined();
+  });
+
+  it("retains recordingProof metadata, preserves attachment id, and drops oversized checkpoints", () => {
+    const proof = {
+      attachmentId: "thread-rec-2",
+      mimeType: "video/mp4",
+      title: "Pantry validation",
+      durationMs: 12_000,
+      width: 1280,
+      height: 800,
+      checkpoints: [
+        { title: "Add item", status: "passed" as const, offsetMs: 0 },
+        {
+          title: "Reject duplicate",
+          status: "failed" as const,
+          offsetMs: 6000,
+          detail: "Duplicate accepted",
+        },
+      ],
+    };
+    const compacted = compactT3McpToolOutput("chatandcode.preview_recording_stop", {
+      structuredContent: { id: "thread-rec-2", recordingProof: proof },
+    });
+    expect(compacted).toEqual({ id: "thread-rec-2", recordingProof: proof });
+    expect(
+      recordingProofFromToolItem({
+        toolName: "mcp__chatandcode__preview_recording_stop",
+        output: compacted,
+      }),
+    ).toEqual(proof);
+    expect(
+      previewRecordingIdFromToolItem({
+        toolName: "mcp__chatandcode__preview_recording_stop",
+        output: { recordingProof: proof },
+      }),
+    ).toBe("thread-rec-2");
+
+    for (const [toolName, surface] of [
+      ["mcp__chatandcode__computer_record", "computer"],
+      ["mcp__chatandcode__device_record", "device"],
+    ] as const) {
+      const surfaced = { ...proof, surface };
+      const compactedSurface = compactT3McpToolOutput(toolName, {
+        structuredContent: {
+          ok: true,
+          action: "stop",
+          id: "thread-rec-2",
+          recordingProof: surfaced,
+        },
+      });
+      expect(compactedSurface).toEqual({ id: "thread-rec-2", recordingProof: surfaced });
+      expect(recordingProofFromToolItem({ toolName, output: compactedSurface })).toEqual(surfaced);
+      expect(previewRecordingIdFromToolItem({ toolName, output: compactedSurface })).toBe(
+        "thread-rec-2",
+      );
+    }
+
+    const hugeCheckpoints = Array.from({ length: 32 }, (_, idx) => ({
+      title: `Step ${idx} ${"a".repeat(120)}`,
+      status: "failed" as const,
+      offsetMs: idx * 1000,
+      detail: "b".repeat(200),
+    }));
+    const oversized = compactDynamicToolOutput({
+      recordingProof: { ...proof, checkpoints: hugeCheckpoints },
+    });
+    expect(oversized?.recordingProof?.attachmentId).toBe("thread-rec-2");
+    expect(oversized?.recordingProof?.checkpoints).toEqual([]);
   });
 
   it("keeps a saved widget's id through the server's compaction and the client's", () => {

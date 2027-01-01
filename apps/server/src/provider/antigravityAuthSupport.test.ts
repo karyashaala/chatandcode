@@ -26,6 +26,7 @@ import {
   antigravityLoginResponse,
   parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
+  splitSessionEnvironment,
 } from "./antigravityAuthSupport.ts";
 
 const authorizationUrl =
@@ -158,6 +159,34 @@ describe("Antigravity process environment", () => {
     });
     expect(personal.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     expect(personal.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
+  });
+
+  it("keeps every ChatAndCode variable of a thread out of a process its siblings share", () => {
+    const instance = { PATH: "/bin", CHATANDCODE_HOME: "/home/t3", CHATANDCODE_THREAD_ID: "outer" };
+    const split = (thread: string) =>
+      splitSessionEnvironment(
+        {
+          ...instance,
+          PROJECT_VARIABLE: "same for the project",
+          CHATANDCODE_THREAD_ID: thread,
+          CHATANDCODE_ADDED_LATER: `owner ${thread}`,
+          CHATANDCODE_ACP_MCP_AUTHORIZATION: `Bearer ${thread}`,
+        },
+        instance,
+      );
+    expect(split("one").process).toEqual(split("two").process);
+    expect(split("one")).toEqual({
+      session: {
+        CHATANDCODE_THREAD_ID: "one",
+        CHATANDCODE_ADDED_LATER: "owner one",
+        CHATANDCODE_ACP_MCP_AUTHORIZATION: "Bearer one",
+      },
+      process: {
+        PATH: "/bin",
+        CHATANDCODE_HOME: "/home/t3",
+        PROJECT_VARIABLE: "same for the project",
+      },
+    });
   });
 });
 

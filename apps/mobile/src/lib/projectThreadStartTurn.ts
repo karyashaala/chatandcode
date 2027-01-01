@@ -2,6 +2,7 @@ import { CommandId, MessageId, ThreadId, type ProjectId } from "@cctools/contrac
 import type { ChatAttachment } from "@cctools/contracts/chatAttachment";
 import type { OrchestrationMessageContext } from "@cctools/contracts/composerContext";
 import type { ModelSelection } from "@cctools/contracts/modelSelection";
+import type { ThreadGroup } from "@cctools/contracts/orchestrationV2";
 import type { ProviderInteractionMode, RuntimeMode } from "@cctools/contracts/providerPolicy";
 import {
   deriveThreadTitleSeed,
@@ -37,6 +38,8 @@ export interface ProjectThreadStartTurnSpec {
   /** A new chat's mode; absent for project tasks. */
   readonly chatSubMode?: "chat" | "work";
   readonly design?: true;
+  /** The group the new thread starts in. */
+  readonly group?: ThreadGroup;
 }
 
 export function buildProjectThreadStartTurnInput(
@@ -75,6 +78,7 @@ export function buildProjectThreadStartTurnInput(
         branch: spec.branch,
         worktreePath: isWorktree ? null : spec.worktreePath,
         createdAt: spec.createdAt,
+        ...(spec.group ? { group: spec.group } : {}),
       },
       ...(isWorktree
         ? {

@@ -1,7 +1,7 @@
+import type { HostPowerSnapshot } from "@cctools/contracts/background";
 import { DesktopHostTelemetryMessage } from "@cctools/contracts/resourceTelemetry";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import type { HostPowerSnapshot } from "@cctools/contracts/background";
 import * as Deferred from "effect/Deferred";
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";

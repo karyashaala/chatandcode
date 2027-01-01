@@ -3,11 +3,12 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
-import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
   BrowserImportSource,
+  InstalledBrowser,
   BrowserImportSourceId,
 } from "./browserImport.ts";
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
@@ -41,42 +42,8 @@ export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
   | { readonly state: "up" };
 
-export interface ContextMenuItemSchemaType {
-  readonly id: string;
-  readonly label: string;
-  readonly detail?: string;
-  readonly destructive?: boolean;
-  readonly disabled?: boolean;
-  readonly header?: boolean;
-  readonly icon?: string;
-  readonly iconImage?: string;
-  readonly separatorBefore?: boolean;
-  readonly checked?: boolean;
-  readonly children?: readonly ContextMenuItemSchemaType[];
-}
-
-export const ContextMenuItemSchema: Schema.Codec<ContextMenuItemSchemaType> = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  detail: Schema.optionalKey(Schema.String),
-  destructive: Schema.optionalKey(Schema.Boolean),
-  disabled: Schema.optionalKey(Schema.Boolean),
-  header: Schema.optionalKey(Schema.Boolean),
-  icon: Schema.optionalKey(Schema.String),
-  iconImage: Schema.optionalKey(Schema.String),
-  separatorBefore: Schema.optionalKey(Schema.Boolean),
-  checked: Schema.optionalKey(Schema.Boolean),
-  children: Schema.optionalKey(
-    Schema.Array(
-      Schema.suspend((): Schema.Codec<ContextMenuItemSchemaType> => ContextMenuItemSchema),
-    ),
-  ),
-});
-
-// Native menus opened from the keyboard select their first item, which is what
-// moves a screen reader into the menu. Electron assumes a mouse unless told.
-export const ContextMenuSource = Schema.Literals(["mouse", "keyboard"]);
-export type ContextMenuSource = typeof ContextMenuSource.Type;
+/** A menu opened from the keyboard focuses its first item, which moves a screen reader into it. */
+export type ContextMenuSource = "mouse" | "keyboard";
 
 export type DesktopUpdateStatus =
   | "disabled"
@@ -253,6 +220,8 @@ export type DesktopSnapShot = typeof DesktopSnapShot.Type;
 
 export const DesktopSnapShotAnimationDestination = Schema.Struct({
   id: DesktopSnapShotId,
+  /** The thread pop-out window `viewportFrame` is in; absent for the main window. */
+  popoutName: Schema.optional(Schema.String),
   viewportFrame: Schema.Struct({
     x: Schema.Number,
     y: Schema.Number,
@@ -1153,6 +1122,44 @@ export const SystemSettingsPaneSchema = Schema.Literals([
 ]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+/** "restart-required": System Settings allows it, but macOS keeps the running app's old answer. */
+export const MacPermissionStateSchema = Schema.Literals(["granted", "denied", "restart-required"]);
+export type MacPermissionState = typeof MacPermissionStateSchema.Type;
+
+export const DesktopMacPermissionStatesSchema = Schema.Struct({
+  screenRecording: MacPermissionStateSchema,
+  accessibility: MacPermissionStateSchema,
+});
+export type DesktopMacPermissionStates = typeof DesktopMacPermissionStatesSchema.Type;
+
+export const DesktopThreadNotificationTarget = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID(4)),
+  environmentId: EnvironmentId.check(Schema.isMaxLength(512)),
+  threadId: ThreadId.check(Schema.isMaxLength(512)),
+  sideChatParentId: Schema.NullOr(ThreadId.check(Schema.isMaxLength(512))),
+});
+export type DesktopThreadNotificationTarget = typeof DesktopThreadNotificationTarget.Type;
+
+export const DesktopThreadNotification = Schema.Struct({
+  ...DesktopThreadNotificationTarget.fields,
+  visitedAtMs: Schema.NullOr(Schema.Finite),
+  completion: Schema.Boolean,
+  tag: Schema.String.check(Schema.isPattern(/^[a-f0-9]{16}$/)),
+  title: Schema.String.check(Schema.isMaxLength(128)),
+  body: Schema.String.check(Schema.isMaxLength(1024)),
+});
+export type DesktopThreadNotification = typeof DesktopThreadNotification.Type;
+
+export type DesktopThreadNotificationEvent =
+  | { type: "activated"; target: DesktopThreadNotificationTarget }
+  | { type: "failed"; notification: DesktopThreadNotification }
+  | {
+      type: "restore";
+      notifications: ReadonlyArray<
+        Pick<DesktopThreadNotification, "id" | "tag" | "environmentId" | "threadId" | "visitedAtMs">
+      >;
+    };
+
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
@@ -1171,9 +1178,19 @@ export interface DesktopBridge {
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  /** Used only on Windows, where Electron drops clicks on a web notification that timed out. */
+  threadNotifications?: {
+    /** Returns whether native delivery started. Windows can report a failure later. */
+    show: (notification: DesktopThreadNotification) => Promise<boolean>;
+    close: (id: string) => Promise<void>;
+    setReady: (ready: boolean) => Promise<void>;
+    onEvent: (listener: (event: DesktopThreadNotificationEvent) => void) => () => void;
+  };
   onSystemResume: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;
+  /** Chromium can hold a `localStorage` write in memory for up to a minute; this commits it to disk. */
+  flushLocalStorage?: () => Promise<void>;
   /**
    * Renderer `window.focus()` cannot raise an Electron window, and on Wayland
    * only the main process can spend a notification click's activation token.
@@ -1201,7 +1218,8 @@ export interface DesktopBridge {
   setLocalEnvironmentEnabled: (enabled: boolean) => Promise<void>;
   /** The environment ID recorded in this app's ChatAndCode home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
-  getLocalEnvironmentBearerToken: () => Promise<string>;
+  /** `rejectedToken` is one the local server refused: it is replaced, never returned again. */
+  getLocalEnvironmentBearerToken: (rejectedToken?: string) => Promise<string>;
   getClientSettings: () => Promise<ClientSettings | null>;
   setClientSettings: (settings: ClientSettings) => Promise<void>;
   getConnectionCatalog: () => Promise<string | null>;
@@ -1213,6 +1231,10 @@ export interface DesktopBridge {
   setupSnapShot: (action: DesktopSnapShotSetupAction) => Promise<void>;
   /** Replaces a running Cua Driver host so newly granted macOS permissions apply. */
   restartCuaDriver: () => Promise<void>;
+  /** The Accessibility and Screen Recording grants Computer Use needs. */
+  getMacPermissionStates: () => Promise<DesktopMacPermissionStates>;
+  /** Relaunches ChatAndCode so macOS applies permissions granted while it ran. */
+  relaunchForMacPermissions: () => Promise<void>;
   previewSnapShotConfig: (
     request: DesktopCaptureConfigRequest,
   ) => Promise<DesktopCaptureConfigPreview | null>;
@@ -1261,11 +1283,6 @@ export interface DesktopBridge {
   pickProjectFavicon: (initialPath?: string) => Promise<string | null>;
   pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
   setTheme: (theme: DesktopTheme) => Promise<void>;
-  showContextMenu: <T extends string>(
-    items: readonly ContextMenuItem<T>[],
-    position?: { x: number; y: number },
-    source?: ContextMenuSource,
-  ) => Promise<T | null>;
   receiveProviderAuthCallback: (authorizationUrl: string) => Promise<string>;
   cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
   startFileDrag: (input: { environmentId: EnvironmentId; path: string }) => Promise<boolean>;
@@ -1296,7 +1313,10 @@ export interface DesktopBridge {
     threadPopoutName?: string,
   ) => () => void;
   getWindowZoomFactor: () => number;
-  /** Whether the main window is minimized or hidden, which its page cannot see while a pop-out is open. */
+  /**
+   * Whether the main window is out of view, which its page cannot see while a pop-out is open or
+   * an agent captures a browser tab.
+   */
   onWindowHiddenStateChange: (listener: (hidden: boolean) => void) => () => void;
   getUpdateState: () => Promise<DesktopUpdateState>;
   /** `minimumVersion` is a track switch's checked release; nothing older is offered after. */
@@ -1465,6 +1485,10 @@ export interface DesktopPreviewBridge {
     readonly sourceProfileDirectory: string;
     readonly targetProfileId: string;
   }) => Promise<BrowserImportResult>;
+  /** Looks only for the browsers' apps, never at their profiles or cookies. */
+  listInstalledBrowsers: () => Promise<ReadonlyArray<InstalledBrowser>>;
+  /** Opens an http(s) page in that installed browser; false when it cannot, for a fallback. */
+  openUrlInBrowser: (sourceId: BrowserImportSourceId, url: string) => Promise<boolean>;
   setAnnotationTheme: (theme: DesktopPreviewAnnotationTheme) => Promise<void>;
   setAnnotationSendEnabled: (tabId: string, enabled: boolean) => Promise<void>;
   annotationVoice: {

@@ -1,12 +1,10 @@
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
-import { promptLinkSourceControl } from "@cctools/client-runtime/prompt-links";
-import { sourceControlClients } from "@cctools/client-runtime/source-control-clients";
+import { promptLinkRepositoryOf } from "@cctools/client-runtime/prompt-links";
 import type { EnvironmentProject } from "@cctools/client-runtime/state/shell";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@cctools/shared/composerContextReferences";
-import { repositoryGroupingKeyOf } from "@cctools/contracts/environment";
 import type { ModelSelection } from "@cctools/contracts/modelSelection";
 import type { ServerProvider } from "@cctools/contracts/server";
 import { trimMessageText } from "@cctools/shared/model";
@@ -40,15 +38,6 @@ export function promptLinkFor(
   return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });
 }
 
-export function promptLinkRepositoryOf(
-  project: Pick<EnvironmentProject, "repositoryIdentity"> | undefined,
-): PromptLinkRepository | null {
-  const identity = project?.repositoryIdentity;
-  if (identity == null) return null;
-  const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
-  return promptLinkSourceControl.repository(`https://${key}`);
-}
-
 export function composerPromptLink(input: {
   readonly target: ComposerThreadTarget;
   readonly project: EnvironmentProject | undefined;
@@ -71,7 +60,7 @@ export function composerPromptLink(input: {
       null)
     : null;
   return promptLinkFor(prompt, {
-    repository: promptLinkRepositoryOf(input.project),
+    repository: promptLinkRepositoryOf(input.project?.repositoryIdentity),
     provider,
     model: provider === null ? null : (selection?.model ?? null),
   });

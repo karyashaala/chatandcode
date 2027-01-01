@@ -1,5 +1,6 @@
-import { HStack, Image, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  buttonStyle,
   containerBackground,
   font,
   foregroundStyle,
@@ -106,11 +107,11 @@ export function AgentActivityWidget(
 
   // Widget taps open the containing app, and every build accepts the prod
   // scheme as a link prefix, so dev and preview builds route this too.
-  const linkRow = rows[0];
-  const deepLink =
-    linkRow && linkRow.deepLink.startsWith("/") && !linkRow.deepLink.startsWith("//")
-      ? `chatandcode://${linkRow.deepLink.slice(1)}`
+  const rowDeepLink = (row: AgentActivityRowProps | undefined): string | null =>
+    row && row.deepLink.startsWith("/") && !row.deepLink.startsWith("//")
+      ? `chatandcode://${row.deepLink.slice(1)}`
       : null;
+  const deepLink = rowDeepLink(rows[0]);
 
   const background = accessory ? "clear" : isLightScheme ? "#ffffff" : "#1c1c1e";
   const rootModifiers = [
@@ -121,10 +122,8 @@ export function AgentActivityWidget(
   // The template image ignores frame/foregroundStyle applied to itself; size
   // and tint it through a container the resizable image fills.
   const renderLogo = (height: number) => (
-    <HStack
-      modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(primaryForeground)]}
-    >
-      <Image assetName="T3Mark" modifiers={[resizable()]} />
+    <HStack modifiers={[frame({ width: height, height }), foregroundStyle(primaryForeground)]}>
+      <Image assetName="BrandMark" modifiers={[resizable()]} />
     </HStack>
   );
 
@@ -177,6 +176,18 @@ export function AgentActivityWidget(
       </HStack>
     );
 
+  // Only the medium family supports a link per row; the others open widgetURL.
+  const renderLinkedRow = (row: AgentActivityRowProps, key: string) => {
+    const destination = small || accessory ? null : rowDeepLink(row);
+    return destination ? (
+      <Link key={key} destination={destination} modifiers={[buttonStyle("plain")]}>
+        {renderRow(row, key)}
+      </Link>
+    ) : (
+      renderRow(row, key)
+    );
+  };
+
   return (
     <VStack alignment="leading" spacing={accessory ? 2 : 8} modifiers={rootModifiers}>
       <HStack spacing={6} alignment="center">
@@ -209,7 +220,7 @@ export function AgentActivityWidget(
       </HStack>
       {shown.length > 0 ? (
         <VStack alignment="leading" spacing={accessory ? 1 : small ? 6 : 5}>
-          {shown.map((row, index) => renderRow(row, `${row.threadId}:${index}`))}
+          {shown.map((row, index) => renderLinkedRow(row, `${row.threadId}:${index}`))}
         </VStack>
       ) : (
         <Text modifiers={[font({ size: 12 }), foregroundStyle(secondaryForeground), lineLimit(2)]}>

@@ -24,7 +24,11 @@ import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as CloudManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
+import * as ComputerControlService from "../computer/ComputerControlService.ts";
 import * as DeviceService from "../device/DeviceService.ts";
+import * as ExternalBrowserGateway from "../preview/ExternalBrowserGateway.ts";
+import * as ExternalBrowserInstaller from "../preview/ExternalBrowserInstaller.ts";
+import * as SurfaceMediaHub from "../surface/SurfaceMediaHub.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
 import * as HomeWidgets from "../homeWidgets.ts";
@@ -33,6 +37,7 @@ import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as IssueTrackerConnections from "../issue/IssueTrackerConnections.ts";
 import * as IssueTrackerRegistry from "../issue/IssueTrackerRegistry.ts";
+import * as LaunchNotices from "../mcp/LaunchNotices.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
@@ -229,6 +234,15 @@ const layerIdentityAndStores = Layer.mergeAll(
 ).pipe(Layer.provideMerge(layerSecrets));
 
 const layerVcs = Layer.mergeAll(
+  ExternalBrowserGateway.layer.pipe(
+    Layer.provide(SurfaceMediaHub.layer),
+    Layer.provideMerge(ExternalBrowserInstaller.layer),
+  ),
+  // Registration stores tool definitions only; it never calls the computer handlers.
+  Layer.succeed(
+    ComputerControlService.ComputerControlService,
+    {} as ComputerControlService.ComputerControlService["Service"],
+  ),
   ServerBrowser.layer,
   GitVcsDriver.layer,
   VcsDriverRegistry.layer,
@@ -302,6 +316,7 @@ const layerPeerForwarding = PeerForwarding.layer.pipe(Layer.provideMerge(layerPe
 const layerPeersAndHandoff = Layer.mergeAll(
   PeerLinkRequests.layer,
   RemoteDelegation.layer,
+  LaunchNotices.layer,
   ThreadHandoff.layer,
   HandoffImport.layer,
   ThreadIssueService.layer,

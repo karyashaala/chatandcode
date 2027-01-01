@@ -161,7 +161,8 @@ function SettingsContentLayout() {
   const contentScopeKey =
     pathname === "/settings/diagnostics" ||
     pathname === "/settings/providers" ||
-    pathname === "/settings/tools"
+    pathname === "/settings/tools" ||
+    pathname === "/settings/computer"
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
@@ -182,7 +183,12 @@ function SettingsContentLayout() {
               <AppRouteModalClose />
             </div>
           </header>
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
+          {/* Switches render a `position: fixed` input. Uncontained, it escapes the masked scroller
+              and Chromium 136 and older paint the mask itself, a black pane. */}
+          <div
+            key={`${contentScopeKey}:${restoreSignal}`}
+            className="contain-layout min-h-0 flex flex-1 flex-col"
+          >
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />
             </SettingsScopeBoundary>
@@ -204,7 +210,8 @@ function SettingsRouteLayout() {
       singleEnvironment={
         pathname === "/settings/providers" ||
         pathname === "/settings/secrets" ||
-        pathname === "/settings/tools"
+        pathname === "/settings/tools" ||
+        pathname === "/settings/computer"
       }
       deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
       onChange={(next) => {

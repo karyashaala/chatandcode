@@ -28,16 +28,7 @@ import type { PreviewAutomationLoadError } from "@cctools/contracts/previewAutom
 import * as HostProcess from "@cctools/shared/HostProcess";
 import { matchesKeybindingShortcut, resolveEventKeys } from "@cctools/shared/keybindings";
 import { normalizePreviewUrl } from "@cctools/shared/preview";
-import {
-  BrowserWindow,
-  ClipboardItem,
-  app,
-  type Session,
-  clipboard,
-  nativeImage,
-  shell,
-  webContents,
-} from "electron";
+import { BrowserWindow, app, type Session, nativeImage, shell, webContents } from "electron";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -63,6 +54,7 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import { msg } from "gt-i18n";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { writeClipboardPng } from "../electron/ElectronClipboard.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
@@ -84,11 +76,13 @@ import {
   CANCEL_PICK_CHANNEL,
   ELEMENT_PICKED_CHANNEL,
   HUMAN_INPUT_CHANNEL,
+  PAGE_PROMPT_CHANNEL,
   PAGE_UNHANDLED_SHORTCUT_CHANNEL,
   RECORDING_CURSOR_CHANNEL,
   RECORDING_INPUT_CHANNEL,
   RECORDING_CONTROLLER_CHANNEL,
   RECORDING_POINTER_CHANNEL,
+  REPORT_FOCUS_CHANNEL,
   START_PICK_CHANNEL,
   THUMB_PRESS_CHANNEL,
 } from "./GuestProtocol.ts";
@@ -428,6 +422,7 @@ const PAGE_FIRST_FORWARDED_COMMANDS: ReadonlySet<PreviewForwardedShortcut["comma
   "preview.zoomIn",
   "preview.zoomOut",
   "preview.resetZoom",
+  "terminal.toggle",
 ]);
 
 const decodePageShortcutKeys = Schema.decodeUnknownOption(
@@ -518,7 +513,7 @@ const isPreviewEditingShortcut = (input: Electron.Input, platform: NodeJS.Platfo
   const key = input.key.toLowerCase();
   // Option changes the DOM key for macOS Paste and Match Style (for example, to ◊).
   if (isMac && input.alt && input.shift && input.code === "KeyV") return true;
-  if (key === "v" && input.shift) return input.alt === isMac;
+  if (key === "v" && input.shift) return !input.alt || isMac;
   if (input.alt) return false;
   if (key === "z") return !input.shift || platform !== "win32";
   if (input.shift) return false;
@@ -1600,6 +1595,18 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       );
     };
     const humanInput = (_event: unknown, rawSignal?: unknown): void => {
+      // Without a focused frame Chromium sends the guest's keys to the host window. An agent's press
+      // must not repair that: it would take the keyboard from whoever is typing in the app.
+      if (
+        isPreviewInputSignal(rawSignal) &&
+        rawSignal.kind === "pointer" &&
+        rawSignal.button <= 2 &&
+        !wc.isDestroyed() &&
+        wc.focusedFrame === null &&
+        browserHost.pressedLocally(wc)
+      ) {
+        wc.send(REPORT_FOCUS_CHANNEL);
+      }
       runFork(handleHumanInput(rawSignal));
     };
     // Chromium navigates the outermost WebContents (the host app) on thumb buttons, even from guest iframes.
@@ -1689,6 +1696,23 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           shiftKey: input.shift,
           altKey: input.alt,
         });
+      if (
+        hostPlatform !== "darwin" &&
+        input.type === "keyDown" &&
+        input.key === "F11" &&
+        !input.control &&
+        !input.meta &&
+        !input.shift &&
+        !input.alt &&
+        currentMainWindow &&
+        host === currentMainWindow.webContents &&
+        holdsKeyboardFocus(wc) &&
+        (input.isAutoRepeat || !forwarded || currentMainWindow.isFullScreen())
+      ) {
+        event.preventDefault();
+        if (!input.isAutoRepeat) currentMainWindow.setFullScreen(!currentMainWindow.isFullScreen());
+        return;
+      }
       if (forwarded && host) {
         // The page keeps these keys. Only the main-frame preload can report one it
         // left unhandled, so a focused iframe (e.g. Google Docs' input) keeps its own find or zoom.
@@ -1734,6 +1758,19 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       if (!forwarded || !PAGE_FIRST_FORWARDED_COMMANDS.has(forwarded.command)) return;
       host.send(MENU_ACTION_CHANNEL, forwarded.command);
     };
+    const pagePrompt = (event: Electron.IpcMainEvent, message: unknown, defaultValue: unknown) => {
+      if (
+        event.senderFrame !== wc.mainFrame ||
+        typeof message !== "string" ||
+        typeof defaultValue !== "string"
+      ) {
+        event.returnValue = null;
+        return;
+      }
+      void browserHost.promptPage(wc, message, defaultValue).then((answer) => {
+        event.returnValue = answer;
+      });
+    };
     yield* Scope.addFinalizer(
       scope,
       attempt({ operation: "detachListeners", tabId, webContentsId: wc.id }, () => {
@@ -1757,6 +1794,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         wc.ipc.off(HUMAN_INPUT_CHANNEL, humanInput);
         wc.ipc.off(RECORDING_INPUT_CHANNEL, recordingInput);
         wc.ipc.off(PAGE_UNHANDLED_SHORTCUT_CHANNEL, pageUnhandledShortcut);
+        wc.ipc.off(PAGE_PROMPT_CHANNEL, pagePrompt);
         detachPasskeys();
       }).pipe(Effect.ignore),
     );
@@ -1778,6 +1816,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         wc.ipc.on(HUMAN_INPUT_CHANNEL, humanInput);
         wc.ipc.on(RECORDING_INPUT_CHANNEL, recordingInput);
         wc.ipc.on(PAGE_UNHANDLED_SHORTCUT_CHANNEL, pageUnhandledShortcut);
+        wc.ipc.on(PAGE_PROMPT_CHANNEL, pagePrompt);
         detachPasskeys = passkeys.attachGuest(wc);
         wc.setWindowOpenHandler((details) => {
           const action = previewWindowOpenAction(details);
@@ -2316,6 +2355,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     }
     yield* leaveBusyPage(wc);
     leavingGuests.add(wc.id);
+    browserHost.personTookPage(wc);
     if (wc.getURL() === url) {
       yield* attempt({ operation: "navigate.reload", tabId, webContentsId: wc.id }, () =>
         wc.reload(),
@@ -2351,6 +2391,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     yield* leaveBusyPage(wc);
     yield* attempt({ operation, tabId, webContentsId: wc.id }, () => {
       leavingGuests.add(wc.id);
+      browserHost.personTookPage(wc);
       use(wc);
     });
   });
@@ -2391,7 +2432,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     const webContentsId = (yield* SynchronizedRef.get(tabsRef)).get(tabId)?.webContentsId;
     if (webContentsId == null) return;
     const wc = webContents.fromId(webContentsId);
-    if (!wc || wc.isDestroyed() || !wc.isDevToolsOpened()) return;
+    if (!wc || wc.isDestroyed()) return;
+    // No isDevToolsOpened() check: it is false while DevTools is opening, and this cancels that.
     yield* attempt({ operation: "closeDevTools", tabId, webContentsId }, () => wc.closeDevTools());
   });
 
@@ -3716,14 +3758,15 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     if (image.isEmpty()) {
       return yield* new PreviewArtifactImageLoadError({ artifactPath: resolvedPath });
     }
-    yield* attemptPromise(
-      { operation: "copyArtifactToClipboard.write", artifactPath: resolvedPath },
-      () =>
-        clipboard.write([
-          new ClipboardItem({
-            "image/png": new Blob([Uint8Array.from(image.toPNG())], { type: "image/png" }),
+    yield* writeClipboardPng(image.toPNG()).pipe(
+      Effect.mapError(
+        (cause) =>
+          new PreviewOperationError({
+            operation: "copyArtifactToClipboard.write",
+            artifactPath: resolvedPath,
+            cause,
           }),
-        ]),
+      ),
     );
   });
 

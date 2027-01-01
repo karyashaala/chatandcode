@@ -1,4 +1,4 @@
-import { scopedThreadKey } from "@cctools/client-runtime/environment";
+import { scopeProjectRef, scopedThreadKey } from "@cctools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/models";
 import { threadCanChangeProject } from "@cctools/client-runtime/state/peerLinks";
 import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
@@ -13,6 +13,7 @@ import {
 } from "../commandPaletteStore";
 import { registerThreadOverlay } from "../components/chat/threadOverlayRetention";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { readProject } from "./entities";
 import { projectEnvironment } from "./projects";
 import { serverEnvironment } from "./server";
 
@@ -29,7 +30,7 @@ export interface ThreadWorkspaceDialogRequest {
   readonly id: number;
   readonly thread: ScopedThreadRef;
   readonly mode: "project" | "scratch";
-  /** Preselected destination, set when the thread was dropped on a project folder. */
+  /** Listed first, set when the thread was dropped on a project folder. */
   readonly projectId?: ProjectId;
 }
 
@@ -82,10 +83,14 @@ export function closeThreadWorkspaceDialog(request: ThreadWorkspaceDialogRequest
 
 /** The limits "Move to project" in the thread menu and a drop on a project folder share. */
 export function canMoveThreadWorkspace(
-  thread: Pick<EnvironmentThreadShell, "environmentId" | "lineage" | "handoff">,
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "lineage" | "handoff">,
 ) {
   return (
-    threadCanChangeProject(thread) &&
-    appAtomRegistry.get(canMoveThreadWorkspaceAtom(thread.environmentId))
+    threadCanChangeProject(
+      thread,
+      readProject(scopeProjectRef(thread.environmentId, thread.projectId)),
+      appAtomRegistry.get(serverEnvironment.configValueAtom(thread.environmentId))
+        ?.chatsWorkspaceRoot,
+    ) && appAtomRegistry.get(canMoveThreadWorkspaceAtom(thread.environmentId))
   );
 }

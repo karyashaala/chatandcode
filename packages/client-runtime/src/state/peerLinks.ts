@@ -29,7 +29,12 @@ import {
 } from "../linkedThread.ts";
 import { request, subscribe } from "../rpc/client.ts";
 import { type EnvironmentCatalogState, environmentTurnedOff } from "./connections.ts";
-import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./models.ts";
+import {
+  type EnvironmentProject,
+  type EnvironmentThreadShell,
+  threadRuntimeIsActive,
+} from "./models.ts";
+import { isChatsProject } from "./projects.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
@@ -298,12 +303,19 @@ export function subscribeMovedThreadDrafts(input: {
 export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
   handoff == null || handoff.state === "failed";
 
+/**
+ * Pass the thread's project and its environment's Chats root to refuse a chat, as the server does.
+ * With the root known, a project not loaded yet is refused too; without it, only the thread decides.
+ */
 export const threadCanChangeProject = (
   thread: Pick<EnvironmentThreadShell, "lineage" | "handoff">,
+  project?: Pick<EnvironmentProject, "workspaceRoot"> | null,
+  chatsWorkspaceRoot?: string | null,
 ): boolean =>
   thread.lineage.sideChat !== true &&
   thread.lineage.relationshipToParent !== "subagent" &&
-  threadCanStartHandoff(thread.handoff);
+  threadCanStartHandoff(thread.handoff) &&
+  (chatsWorkspaceRoot == null || (project != null && !isChatsProject(project, chatsWorkspaceRoot)));
 
 /** Whether the host's thread shells say when a move is blocked, so `threadCanMoveNow` can be trusted. */
 export const hostReportsMoveBlockers = (

@@ -19,8 +19,14 @@ import {
   resolveAttachmentPathById,
 } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
+import { unavailable as projectUnavailable } from "../../mcp/threadAccess.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
+import {
+  CHATS_PROJECT_MOVE_REFUSAL,
+  isChatsWorkspaceRoot,
+} from "../../project/chatsWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
+import * as ProjectService from "../../project/ProjectService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
@@ -43,7 +49,7 @@ export class HandoffImport extends Context.Service<
         ) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
       },
       OrchestratorMcpFailure,
-      ManagedProjectFolders.ManagedProjectFolders
+      ManagedProjectFolders.ManagedProjectFolders | ProjectService.ProjectService
     >;
     readonly applyBundle: (input: {
       readonly projectId: ProjectId;
@@ -104,12 +110,29 @@ const make = Effect.gen(function* () {
     "HandoffImport.destination",
   )(function* (input, uploadOwner) {
     const { scratch } = input;
+    const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
     if (scratch === undefined) {
       if (input.projectId === undefined)
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message: "A move needs a project or a No project folder.",
         });
+      const projects = yield* ProjectService.ProjectService;
+      const project = yield* projects
+        .getShell(input.projectId)
+        .pipe(Effect.mapError(projectUnavailable));
+      if (Option.isNone(project)) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "The project was not found.",
+        });
+      }
+      if (isChatsWorkspaceRoot(project.value.workspaceRoot, folders.chatsRoot)) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: CHATS_PROJECT_MOVE_REFUSAL,
+        });
+      }
       return { projectId: input.projectId };
     }
     if (
@@ -124,7 +147,6 @@ const make = Effect.gen(function* () {
         message: "A No project move picks its own folder and cannot include a Git checkout.",
       });
     }
-    const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const unavailable = (error: ManagedProjectFolders.ScratchError) =>
       new OrchestratorMcpFailure({ code: "invalid_request", message: error.message });
     const { projectId } = yield* folders.ensureScratchProject.pipe(Effect.mapError(unavailable));
@@ -194,17 +216,10 @@ const make = Effect.gen(function* () {
       // keeps. A branch like "\u00a0.\u00a0" trims to ".", which would name the parent itself.
       const trimmed = (input.bundle.branch ?? "").replace(/\//g, "-").trim();
       const name = trimmed === "" || trimmed === "." ? `handoff-${input.handoffId}` : trimmed;
-      const preferred = path.join(parent, path.basename(input.repoRoot), name);
-      // An earlier move of the same branch may still have its checkout there.
-      const worktreePath = (yield* fileSystem
-        .exists(preferred)
-        .pipe(Effect.orElseSucceed(() => true)))
-        ? `${preferred}-${input.handoffId.slice(0, 8)}`
-        : preferred;
       const applied = yield* git
         .apply({
           repoRoot: input.repoRoot,
-          worktreePath,
+          worktreePath: path.join(parent, path.basename(input.repoRoot), name),
           handoffId: input.handoffId,
           bundlePath,
           branch: input.bundle.branch,
@@ -225,7 +240,7 @@ const make = Effect.gen(function* () {
           ),
         );
       return {
-        worktreePath,
+        worktreePath: applied.worktreePath,
         branch: applied.branch,
         undo: applied.undo,
         commit: cleanupPendingUpload,

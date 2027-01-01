@@ -1,4 +1,7 @@
-import { createListedThreadGroupsCache } from "@cctools/client-runtime/state/thread-groups";
+import {
+  createListedThreadGroupsCache,
+  createThreadGroupDestinationsCache,
+} from "@cctools/client-runtime/state/thread-groups";
 import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
@@ -22,9 +25,15 @@ import {
   type EnvironmentThreadShell,
 } from "@cctools/client-runtime/state/shell";
 import { pickableProjectGroups } from "@cctools/client-runtime/state/project-grouping";
+import {
+  resolveSideProjectRefs,
+  splitSidebarThreads,
+} from "@cctools/client-runtime/state/projects";
 import { threadSearchMatchKey } from "@cctools/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@cctools/client-runtime/state/thread-selection";
-import type { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
+import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@cctools/contracts/environment";
+import type { ThreadGroup } from "@cctools/contracts/orchestrationV2";
 import type { SidebarProjectGroupingMode } from "@cctools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -71,7 +80,7 @@ import {
 } from "../../native/native-layout-metrics";
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
-import { requestThreadMessageJump } from "../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@cctools/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import {
   useThreadListProjectFolders,
@@ -207,6 +216,7 @@ interface HomeScreenProps {
   readonly onDeletePendingTask: (pendingTask: PendingNewTask) => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
+  readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
 }
 
 const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
@@ -426,23 +436,11 @@ export function HomeScreen(props: HomeScreenProps) {
   // everything else on Code. Queued and draft tasks follow their project.
   const { chatsProjectKeys, section, threads, pendingTasks } = props;
   const { sectionThreads, sectionPendingTasks } = useMemo(() => {
-    const onChat = section === "chat";
-    const isChatsProjectKey = (environmentId: EnvironmentId, projectId: ProjectId) =>
-      chatsProjectKeys.has(scopedProjectKey(environmentId, projectId));
-    return {
-      sectionThreads:
-        chatsProjectKeys.size === 0
-          ? onChat
-            ? []
-            : threads
-          : threads.filter(
-              (thread) => isChatsProjectKey(thread.environmentId, thread.projectId) === onChat,
-            ),
-      sectionPendingTasks: pendingTasks.filter(
-        (pendingTask) =>
-          isChatsProjectKey(pendingTask.environmentId, pendingTask.projectId) === onChat,
-      ),
-    };
+    const sides = splitSidebarThreads(threads, chatsProjectKeys);
+    const pendingSides = splitSidebarThreads(pendingTasks, chatsProjectKeys);
+    return section === "chat"
+      ? { sectionThreads: sides.chatThreads, sectionPendingTasks: pendingSides.chatThreads }
+      : { sectionThreads: sides.codeThreads, sectionPendingTasks: pendingSides.codeThreads };
   }, [chatsProjectKeys, section, threads, pendingTasks]);
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
@@ -461,6 +459,16 @@ export function HomeScreen(props: HomeScreenProps) {
   const scopedProjectGroup = findHomeProjectScope(
     pickableProjectGroups(projectScopes),
     projectScopeKey,
+  );
+  const sideProjectRefs = useMemo(
+    () =>
+      resolveSideProjectRefs({
+        side: section,
+        projects,
+        chatsProjectKeys,
+        scopedProjectRefs: scopedProjectGroup?.projectRefs ?? null,
+      }),
+    [section, projects, chatsProjectKeys, scopedProjectGroup],
   );
   // Designs belong to one project folder of one machine: never Scratch or the Chats project.
   const navigation = useNavigation();
@@ -497,9 +505,10 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListSearchMatches({
     threads: props.threads,
     projects: props.projects,
+    projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: scopedProjectGroup?.projectRefs ?? null,
+    projectRefs: sideProjectRefs,
     query: props.searchQuery,
     selectedThreadKey,
   });
@@ -553,7 +562,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    enabled: boringSidebarEnabled && section !== "chat",
     projectScopes,
     threads: sectionThreads,
     filterScope: scopedProjectGroup,
@@ -575,6 +584,25 @@ export function HomeScreen(props: HomeScreenProps) {
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
+  const [readGroupDestinations] = useState(createThreadGroupDestinationsCache);
+  const groupDestinationsOf = readGroupDestinations({
+    threads: props.threads,
+    projectLabel: (projectRef) => {
+      const key = scopedProjectKey(projectRef.environmentId, projectRef.projectId);
+      const project = projectByKey.get(key);
+      return project &&
+        project.archivedAt == null &&
+        props.environments.some(
+          (environment) =>
+            environment.environmentId === projectRef.environmentId &&
+            environment.connectionState === "connected",
+        ) &&
+        rowPermissionsByEnvironmentId.get(projectRef.environmentId)?.canGroupThreads === true
+        ? (projectDisplayNameByKey.get(key) ?? project.title)
+        : null;
+    },
+    environmentLabel: (environmentId) => environmentLabelsById.get(environmentId) ?? null,
+  });
   const {
     locale: snoozeMenuLocale,
     minute: snoozePresetMinute,
@@ -590,9 +618,11 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledFailed,
   } = useThreadList({
     threads: sectionThreads,
+    allThreads: threads,
     pendingTasks: sectionPendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
+    olderSettledProjectRefs: sideProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -671,6 +701,7 @@ export function HomeScreen(props: HomeScreenProps) {
     // The Designs chip is the only way into a project's designs, so it outlasts an empty list.
     openDesigns !== undefined ||
     (boringSidebarEnabled &&
+      section !== "chat" &&
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         scopedProjectGroup !== null ||
         (threadListLayout.projectFolders?.length ?? 0) > 0));
@@ -830,6 +861,8 @@ export function HomeScreen(props: HomeScreenProps) {
           snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
           snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
           actions={props.bulkActions}
+          newThreadDestinations={groupDestinationsOf(item.heading.group.id)}
+          onNewThreadInGroup={props.onNewThreadInGroup}
           onToggle={toggleThreadGroup}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
@@ -1243,7 +1276,10 @@ export function HomeScreen(props: HomeScreenProps) {
                   shelfAnchor.sync();
                   activateVisibleRows(homeListItems);
                 }}
-                onTouchStart={(event) => trackListTouches(event, true)}
+                onTouchStart={(event) => {
+                  threadSearch.holdOrder?.();
+                  trackListTouches(event, true);
+                }}
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}

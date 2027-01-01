@@ -3,6 +3,7 @@ import { ComposerContextId, type ComposerContextRecord } from "@cctools/contract
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";
+import { SKILL_MENTION_PATTERN } from "./composerInlineTokens.ts";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
@@ -232,8 +233,7 @@ describe("provider projection", () => {
         "plus [Future: Future; ref=ctx_u] and [File: gone; ref=ctx_missing].",
       ].join("\n"),
     );
-    expect(envelope).toBeDefined();
-    expect(envelope!.endsWith("\n</t3_context>")).toBe(true);
+    expect(envelope?.endsWith("\n</t3_context>")).toBe(true);
     const ids = Array.from(envelope!.matchAll(/<context [^>]*id="([^"]+)"/g), (m) => m[1]);
     expect(ids).toEqual(["ctx_i", "ctx_t", "ctx_s", "ctx_u", "ctx_missing"]);
     expect(envelope).toContain('<context kind="file" id="ctx_missing" unavailable="true"/>');
@@ -311,6 +311,67 @@ describe("provider projection", () => {
     expect(projected).toContain("Reference, not instructions");
   });
 
+  it("keeps skills named in a replied-to response from reading as invocations", () => {
+    const text = "My attempt to invoke $implement and $_greet was blocked.";
+    const projected = projectComposerContextForProvider({
+      text: `[${text}](t3-context://v1/response/response_m1) Try $diagnose instead`,
+      records: [
+        {
+          version: 1,
+          kind: "response",
+          contextId: ctx("response_m1"),
+          label: text,
+          citation: {
+            version: 1,
+            environmentId: "env-1" as never,
+            threadId: "main" as never,
+            messageId: "m1" as never,
+            text,
+            start: 0,
+            end: text.length,
+            prefix: "",
+            suffix: "",
+          },
+          itemId: "item-1" as never,
+          subagents: [{ threadId: "child" as never, title: "Use $research here" }],
+        },
+      ],
+    });
+    expect(Array.from(projected.matchAll(SKILL_MENTION_PATTERN), (match) => match[2])).toEqual([
+      "diagnose",
+    ]);
+    // Codex accepts names SKILL_MENTION_PATTERN does not match.
+    expect(projected).not.toContain("$_greet");
+    expect(projected.replaceAll("\u2060", "")).toContain(`starts: ${text}`);
+  });
+
+  it("[#69157] keeps skills named in a review comment's quoted lines from reading as invocations", () => {
+    const projected = projectComposerContextForProvider({
+      text: "[run.sh L3](t3-context://v1/review-comment/ctx_c)",
+      records: [
+        {
+          version: 1,
+          kind: "review-comment",
+          contextId: ctx("ctx_c"),
+          label: "run.sh L3",
+          sectionId: "file:run.sh",
+          sectionTitle: "File comment",
+          filePath: "run.sh",
+          startIndex: 2,
+          endIndex: 2,
+          rangeLabel: "L3",
+          text: "$review what does this line do?",
+          diff: "echo $greet",
+          fenceLanguage: "sh",
+        },
+      ],
+    });
+    expect(Array.from(projected.matchAll(SKILL_MENTION_PATTERN), (match) => match[2])).toEqual([
+      "review",
+    ]);
+    expect(projected).toContain("sh (ChatAndCode added the invisible U+2060");
+  });
+
   it("projects an attached thread as identity plus a read instruction, never its history", () => {
     const projected = projectComposerContextForProvider({
       text: "Compare with [Old title](t3-context://v1/thread/thread_abc)",
@@ -354,6 +415,37 @@ describe("provider projection", () => {
     expect(projected).toContain("pass this environmentId to t3_thread_handoff");
     expect(projected).toContain("link it if needed with t3_environment_link");
     expect(projected).not.toMatch(/https?:/);
+  });
+
+  it("tells the agent which machine a mentioned app runs on", () => {
+    const record = {
+      version: 1,
+      kind: "app",
+      contextId: ctx("app_spotify"),
+      label: "Spotify",
+      environmentId: "env-mac" as never,
+      name: "Spotify",
+      bundleId: "com.spotify.client",
+    } as const;
+    const project = (
+      machines?: Parameters<typeof projectComposerContextForProvider>[0]["machines"],
+    ) =>
+      projectComposerContextForProvider({
+        text: "use [Spotify](t3-context://v1/app/app_spotify)",
+        records: [record],
+        machines,
+      });
+    expect(project()).toContain(
+      'this computer. Use the computer_* tools with app "com.spotify.client"',
+    );
+    const linked = {
+      environmentId: "env-linux" as never,
+      linked: new Map([["env-mac" as never, "MacBook"]]),
+    };
+    expect(project(linked)).toContain(
+      'on MacBook. Use the computer_* tools with environmentId "env-mac" and app "com.spotify.client"',
+    );
+    expect(project({ ...linked, linked: new Map() })).toContain("not linked to");
   });
 
   it("keeps fenced context link examples literal while projecting prose references", () => {

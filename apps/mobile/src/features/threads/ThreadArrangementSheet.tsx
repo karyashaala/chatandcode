@@ -4,8 +4,17 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
 import { effectiveSnoozed } from "@cctools/client-runtime/state/thread-settled";
+import { adjacentGroupMembers } from "@cctools/client-runtime/state/thread-groups";
+import {
+  resolveChatsProjectKeys,
+  resolveSideProjectRefs,
+  splitSidebarThreads,
+} from "@cctools/client-runtime/state/projects";
+import { threadArrangementPreviewTops } from "@cctools/client-runtime/state/thread-order";
 import {
   getThreadListOrderedSection,
+  partitionThreadList,
+  resolveOlderSettledScopes,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadListInboxReturns,
@@ -27,6 +36,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { deriveThreadArrangementSizing } from "../../lib/layout";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { useProjects } from "../../state/entities";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
   steadyNavigationThreadShellsAtom,
@@ -45,7 +55,9 @@ import {
   threadArrangementOpenAtom,
 } from "../../state/thread-order";
 import { queuedThreadKeysAtom } from "../../state/use-thread-outbox";
+import { useResolvedHomeListSection } from "../home/home-list-options";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { listedPendingOrder } from "./useThreadList";
 import {
   createThreadMovePlanner,
   threadDragAction,
@@ -74,6 +86,7 @@ type Drag = {
   startY: number;
   translation: number;
   destination: Destination | null;
+  orderKeys?: ReadonlyMap<string, string> | undefined;
 };
 
 const SECTION_LABELS = {
@@ -194,6 +207,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   });
   const threads = useAtomValue(steadyNavigationThreadShellsAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
+  const projects = useProjects();
+  const { section: side } = useResolvedHomeListSection();
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const queuedThreadKeys = useAtomValue(queuedThreadKeysAtom);
   const pendingOrder = useAtomValue(pendingThreadOrderAtom);
@@ -206,45 +221,87 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const now = useThreadListNow(threads);
   const [expanded, setExpanded] = useState({ snoozed: false, settled: false });
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
-  // Older settled threads load in pages, as in the thread list.
-  const olderSettledShelf = useOlderSettledShelf({
-    scopes: [...configs.keys()].map((environmentId) => ({ environmentId, projectIds: null })),
-    expanded: expanded.settled,
-    visibleCount: settledVisibleCount,
-  });
+  // The sheet arranges Home's current side; moves still plan against every thread.
   const sections = useMemo(() => {
-    const shared = {
-      threads,
+    const chatsProjectKeys = resolveChatsProjectKeys(projects, configs);
+    const { chatThreads, codeThreads } = splitSidebarThreads(threads, chatsProjectKeys);
+    const sideThreads = side === "chat" ? chatThreads : codeThreads;
+    // Ordered as Home orders the side: a pending move's hold cut to this side's rows.
+    const sidePendingOrder = listedPendingOrder(pendingOrder, sideThreads);
+    const sideSection = (section: "pinned" | "active") =>
+      getThreadListOrderedSection({
+        threads: sideThreads,
+        section,
+        now,
+        queuedThreadKeys,
+        pendingOrder: sidePendingOrder,
+      });
+    const pinned = sideSection("pinned");
+    const active = sideSection("active");
+    // Unpinned members of a pinned group list under it, as in the thread list, with no place to arrange.
+    const followers = partitionThreadList({
+      threads: sideThreads,
       now,
       queuedThreadKeys,
-      pendingOrder,
-    };
-    const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
-    const active = getThreadListOrderedSection({ ...shared, section: "active" });
-    const visible = new Set([...pinned, ...active].map(keyOf));
-    const parked = threads.filter(
+    }).pinnedThreads.filter((thread) => thread.pinnedAt == null);
+    const visible = new Set([...pinned, ...active, ...followers].map(keyOf));
+    const parked = sideThreads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
     );
     return {
-      pinned,
-      active: boringSidebarEnabled
-        ? sortWorkingThreadsBySend(active)
-        : workingShelfEnabled
-          ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads)
-          : active,
+      chatsProjectKeys,
+      sideThreads,
+      pinned: adjacentGroupMembers([...pinned, ...followers]),
+      arrangeablePinned: pinned,
+      followers,
+      // Chats have no project folders, so only the Code side sorts by send (as on Home).
+      active:
+        boringSidebarEnabled && side !== "chat"
+          ? sortWorkingThreadsBySend(active)
+          : workingShelfEnabled
+            ? adjacentGroupMembers(
+                sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, sideThreads),
+                true,
+              )
+            : active,
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
-  }, [threads, now, queuedThreadKeys, pendingOrder, workingShelfEnabled, boringSidebarEnabled]);
+  }, [
+    threads,
+    projects,
+    configs,
+    side,
+    now,
+    queuedThreadKeys,
+    pendingOrder,
+    workingShelfEnabled,
+    boringSidebarEnabled,
+  ]);
+  // Older settled threads load in pages, as in the thread list.
+  const olderSettledShelf = useOlderSettledShelf({
+    scopes: resolveOlderSettledScopes({
+      environmentIds: [...configs.keys()],
+      projectRefs: resolveSideProjectRefs({
+        side,
+        projects,
+        chatsProjectKeys: sections.chatsProjectKeys,
+        scopedProjectRefs: null,
+      }),
+    }),
+    expanded: expanded.settled,
+    visibleCount: settledVisibleCount,
+  });
   const listedSettled = sections.settled.filter(olderSettledShelf.isListed);
   const olderSettledFailed = useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
   const visibleSettled = listedSettled.slice(0, settledVisibleCount);
-  const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
-  const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
+  const settledCount =
+    sections.settled.length + olderSettledShelf.unloadedCount(sections.sideThreads);
+  const activeAutoSorted = workingShelfEnabled || (boringSidebarEnabled && side !== "chat");
   const planners = useMemo(() => {
     const planner = (section: "pinned" | "active") =>
       createThreadMovePlanner({
-        ordered: sections[section],
+        ordered: section === "pinned" ? sections.arrangeablePinned : sections.active,
         allThreads: threads,
         section,
         reorderableEnvironmentIds:
@@ -321,18 +378,28 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       latest.current.rows.find((row) => contentY < row.offset + row.height) ??
       latest.current.rows.at(-1);
     let destination: Destination | null = null;
+    let assignments: ReturnType<typeof planners.pinned> = null;
     if (
       target &&
       y >= 0 &&
       y <= height &&
       (target.section === "pinned" || target.section === "active" || target.section === "settled")
     ) {
-      const candidate: Destination = {
-        section: target.section,
-        targetId: target.thread ? target.key : null,
-        placement:
-          !target.thread || contentY < target.offset + target.height / 2 ? "before" : "after",
-      };
+      // A follower holds no place, so a drop on it lands after the pin above it.
+      const anchor =
+        target.section === "pinned" && target.thread && target.thread.pinnedAt == null
+          ? latest.current.rows.findLast(
+              (row) => row.thread?.pinnedAt != null && row.offset < target.offset,
+            )
+          : undefined;
+      const candidate: Destination = anchor
+        ? { section: "pinned", targetId: anchor.key, placement: "after" }
+        : {
+            section: target.section,
+            targetId: target.thread ? target.key : null,
+            placement:
+              !target.thread || contentY < target.offset + target.height / 2 ? "before" : "after",
+          };
       if (
         target.section === "settled" ||
         (target.section === "active" && latest.current.activeAutoSorted)
@@ -342,8 +409,10 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
           latest.current.configs.has(current.thread.environmentId)
         )
           destination = { section: target.section, targetId: null, placement: "before" };
-      } else if (latest.current.planners[target.section](keyOf(current.thread), candidate) !== null)
-        destination = candidate;
+      } else {
+        assignments = latest.current.planners[target.section](keyOf(current.thread), candidate);
+        if (assignments) destination = candidate;
+      }
     }
     if (
       current.destination?.targetId !== destination?.targetId ||
@@ -351,7 +420,10 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       current.destination?.placement !== destination?.placement
     ) {
       current.destination = destination;
-      setPreview({ ...current });
+      const orderKeys = assignments
+        ? new Map(assignments.map(({ id, orderKey }) => [id, orderKey]))
+        : undefined;
+      setPreview({ ...current, orderKeys });
     }
     if (rearm) armAutoscroll();
   }
@@ -418,6 +490,22 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
           row.key === (destination.targetId ?? destination.section),
       )
     : undefined;
+  const previewTops =
+    sourceRow?.thread && destination?.section
+      ? threadArrangementPreviewTops({
+          sections,
+          threads,
+          source: sourceRow.thread,
+          section: destination.section,
+          keys: visiblePreview?.orderKeys ?? new Map(),
+          now,
+          boringSidebarEnabled,
+          workingShelfEnabled,
+          returnedAt: threadListInboxReturns.returnedAt,
+          headerHeight,
+          rowHeight,
+        })
+      : undefined;
   const insertionOffset = targetRow
     ? targetRow.offset +
       (!targetRow.thread || destination?.placement === "after" ? targetRow.height : 0)
@@ -460,6 +548,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                   extraData={{
                     visiblePreview,
                     insertionOffset,
+                    previewTops,
                     dropBusy,
                     pendingOrder,
                     listEnvironments,
@@ -478,6 +567,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                   getFixedItemSize={(row) => row.height}
                   renderItem={({ item }) => {
                     const thread = item.thread;
+                    const previewTop =
+                      item.key === sourceRow?.key ? undefined : previewTops?.get(item.key);
                     const planner =
                       item.section === "pinned" || item.section === "active"
                         ? planners[item.section]
@@ -509,19 +600,23 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                         })
                       : [];
                     return (
+                      // A translated row must not carry its old transform into its new list slot.
                       <ArrangementRow
+                        key={item.offset}
                         height={item.height}
                         dragging={visiblePreview !== null}
                         lifted={item.key === sourceRow?.key}
                         offset={
-                          sourceRow && insertionOffset !== undefined
-                            ? threadDragGapOffset(
-                                item.offset,
-                                sourceRow.offset,
-                                sourceRow.height,
-                                insertionOffset,
-                              )
-                            : 0
+                          previewTop !== undefined
+                            ? previewTop - item.offset
+                            : sourceRow && insertionOffset !== undefined
+                              ? threadDragGapOffset(
+                                  item.offset,
+                                  sourceRow.offset,
+                                  sourceRow.height,
+                                  insertionOffset,
+                                )
+                              : 0
                         }
                       >
                         {thread ? (
@@ -535,6 +630,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                                 dropBusy ||
                                 pendingOrder !== null ||
                                 holdingRows ||
+                                (item.section === "pinned" && thread.pinnedAt == null) ||
                                 (!listEnvironments.pinReorderEnvironmentIds.has(
                                   thread.environmentId,
                                 ) &&

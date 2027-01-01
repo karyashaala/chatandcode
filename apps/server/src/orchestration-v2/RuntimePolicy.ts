@@ -12,7 +12,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
-import { chatsWorkspaceRootFor } from "../project/chatsWorkspaceRoot.ts";
+import { chatsWorkspaceRootFor, isChatsWorkspaceRoot } from "../project/chatsWorkspaceRoot.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@cctools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -161,46 +161,35 @@ export const layerFromProjectStore: Layer.Layer<
           instance === undefined
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
-        let conversationMode: "code" | "chat" = "code";
-        const cwd =
-          input.thread.worktreePath ??
-          (yield* projects.get(input.thread.projectId).pipe(
-            Effect.mapError(
-              (cause) =>
-                new RuntimePolicyResolveError({
-                  projectId: input.thread.projectId,
-                  providerInstanceId: input.modelSelection.instanceId,
-                  cause,
-                }),
-            ),
-            Effect.flatMap(
-              Option.match({
-                onNone: () =>
-                  Effect.fail(
-                    new RuntimePolicyResolveError({
-                      projectId: input.thread.projectId,
-                      providerInstanceId: input.modelSelection.instanceId,
-                      cause: "Project not found.",
-                    }),
-                  ),
-                onSome: (project) => {
-                  conversationMode =
-                    path.resolve(project.workspaceRoot) === chatsRoot &&
-                    input.thread.chatSubMode !== "work"
-                      ? "chat"
-                      : "code";
-                  return Effect.succeed(project.workspaceRoot);
-                },
+        const project = yield* projects.get(input.thread.projectId).pipe(
+          Effect.mapError(
+            (cause) =>
+              new RuntimePolicyResolveError({
+                projectId: input.thread.projectId,
+                providerInstanceId: input.modelSelection.instanceId,
+                cause,
               }),
-            ),
-          ));
+          ),
+        );
+        if (Option.isNone(project)) {
+          return yield* new RuntimePolicyResolveError({
+            projectId: input.thread.projectId,
+            providerInstanceId: input.modelSelection.instanceId,
+            cause: "Project not found.",
+          });
+        }
+        const cwd = input.thread.worktreePath ?? project.value.workspaceRoot;
         const policy = {
-          conversationMode,
+          conversationMode:
+            isChatsWorkspaceRoot(project.value.workspaceRoot, chatsRoot) &&
+            input.thread.chatSubMode !== "work"
+              ? "chat"
+              : "code",
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
-        };
+        } satisfies ProviderAdapter.ProviderAdapterRuntimePolicy;
         if (input.includeWorkspace === false)
           return ProviderAdapter.ProviderAdapterRuntimePolicy.make(policy);
         // The turn can still run in its own cwd, as a single-folder thread does.

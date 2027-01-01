@@ -79,16 +79,25 @@ export function deniedBy(
 
 /**
  * Settings since removed. A policy that locked one off still applies: links and the MCP gateway
- * become limits, and Simlock pools a locked empty list.
+ * become limits, and Simlock pools a locked empty list. Browser tabs left with the old Computer
+ * Use, whose policy is now `enableCua`, so that key is dropped.
  */
 const withRetiredSettings = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
   const {
     linkedEnvironmentsEnabled: links,
     mcpGatewayEnabled: gateway,
     simlockDeviceHostsEnabled: simlock,
+    enableAgentBrowserTabs: browserTabs,
     ...settings
   } = document.settings ?? {};
-  if (links === undefined && gateway === undefined && simlock === undefined) return document;
+  if (
+    links === undefined &&
+    gateway === undefined &&
+    simlock === undefined &&
+    browserTabs === undefined
+  ) {
+    return document;
+  }
   const lockedOff = (entry: typeof links) => entry?.locked === true && entry.value === false;
   const limits = {
     ...(lockedOff(links) ? { linkedEnvironments: false } : {}),

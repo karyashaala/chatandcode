@@ -5,7 +5,10 @@ import {
   canEditPullRequestMaintainerEdits,
   canResolvePullRequestThread,
 } from "@cctools/client-runtime/pull-request-editing";
-import { canReactPullRequestComment } from "@cctools/client-runtime/pull-request-reactions";
+import {
+  canReactPullRequestComment,
+  canReactPullRequestDescription,
+} from "@cctools/client-runtime/pull-request-reactions";
 import type { EnvironmentId } from "@cctools/contracts/baseSchemas";
 import type {
   PullRequestComment,
@@ -89,7 +92,7 @@ export function usePullRequestPermissions(
         pr?.capabilities.labels === true &&
         pr.viewerPermissions.labels !== false,
       canSetLabels,
-      canReact: connected && canSetReaction && pr?.capabilities.reactions === true,
+      canReact: connected && canSetReaction && pr !== null && canReactPullRequestDescription(pr),
       canReactComment: (comment: Pick<PullRequestComment, "kind">) =>
         connected && canSetReaction && pr !== null && canReactPullRequestComment(pr, comment),
       canRequestReviewers:

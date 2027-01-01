@@ -15,10 +15,6 @@ export interface ChatAndCodeToolAvailability {
   readonly browser: boolean;
   readonly device: boolean;
   readonly nativeSubagents?: boolean;
-  /** The managed `cua-driver` MCP server is attached to this turn. */
-  readonly computerUse?: boolean;
-  /** The browser `chrome-devtools` drives, when browser tabs are attached. */
-  readonly browserTabs?: string;
   readonly homeWidgets?: boolean;
 }
 
@@ -63,12 +59,7 @@ export function buildCodexAdditionalContext(
     ),
     t3_code_runtime: {
       kind: "application",
-      value: buildRuntimeInstructions({
-        harness: "Codex",
-        ...runtime,
-        computerUse: typeof toolsAvailable !== "boolean" && toolsAvailable.computerUse === true,
-        browserTabs: typeof toolsAvailable === "boolean" ? undefined : toolsAvailable.browserTabs,
-      }),
+      value: buildRuntimeInstructions({ harness: "Codex", ...runtime }),
     },
     ...(tools ? { t3_code_tools: { kind: "application", value: tools } } : {}),
   };

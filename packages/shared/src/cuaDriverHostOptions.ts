@@ -14,7 +14,8 @@ export function cuaDriverHostOptions(
     dangerouslyBypassApprovals: false,
     inheritStderr: true,
     captureStderr: false,
-    noOverlay: false,
+    // Uncomposited Linux X11 renders Cua Driver's virtual cursor overlay as an opaque black blob.
+    noOverlay: platform === "linux" && !wayland,
     environment: wayland
       ? [
           {
@@ -24,4 +25,44 @@ export function cuaDriverHostOptions(
         ]
       : [],
   };
+}
+
+/**
+ * Waits for any in-flight start/exit monitor to settle, stops the native host, and destroys its
+ * UniFFI handle exactly once, calling `onReleased` even when `uniffiDestroy` throws.
+ */
+export async function releaseEmbeddedCuaHost(options: {
+  readonly host: {
+    readonly stop: () => Promise<unknown>;
+    readonly uniffiDestroy: () => void;
+  };
+  readonly startPromise?: Promise<unknown> | undefined;
+  readonly monitorPromise?: Promise<unknown> | undefined;
+  readonly swallowDestroyError?: boolean | undefined;
+  readonly onReleased: () => void;
+}): Promise<void> {
+  try {
+    await options.startPromise;
+  } catch {
+    /* Failed starts still own a host. */
+  }
+  try {
+    await options.host.stop();
+  } catch {
+    /* Destruction must still run. */
+  }
+  try {
+    await options.monitorPromise;
+  } catch {
+    /* Cancellation ends the monitor. */
+  }
+  try {
+    options.host.uniffiDestroy();
+  } catch (error) {
+    if (!options.swallowDestroyError) {
+      throw error;
+    }
+  } finally {
+    options.onReleased();
+  }
 }

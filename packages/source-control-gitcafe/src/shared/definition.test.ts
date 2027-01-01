@@ -79,3 +79,31 @@ describe("GitCafe issue URLs", () => {
     }
   });
 });
+
+describe("GitCafe repository page URLs", () => {
+  const repositoryUrl = (url: string) => definition.repositoryUrlFromPage?.(new URL(url)) ?? null;
+
+  it("reads repository URLs from commits, releases and list pages but not reserved paths", () => {
+    for (const [pageUrl, expected] of [
+      [
+        "https://git.cafe/karyashaala/chatandcode/commits/main",
+        "https://git.cafe/karyashaala/chatandcode",
+      ],
+      [
+        "https://git.cafe/karyashaala/chatandcode/releases",
+        "https://git.cafe/karyashaala/chatandcode",
+      ],
+      [
+        "https://git.cafe/karyashaala/chatandcode#install",
+        "https://git.cafe/karyashaala/chatandcode",
+      ],
+      [
+        "https://alice:tok@staging.git.cafe:8443/karyashaala/chatandcode/pulls/?state=open#top",
+        "https://alice:tok@staging.git.cafe:8443/karyashaala/chatandcode",
+      ],
+    ] as const) {
+      expect(repositoryUrl(pageUrl), pageUrl).toBe(expected);
+    }
+    expect(repositoryUrl("https://git.cafe/SETTINGS/tokens/releases")).toBeNull();
+  });
+});

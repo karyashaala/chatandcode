@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { EventId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
@@ -183,6 +184,7 @@ const layerWithPolicy = (
   },
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
+    Layer.provide(NodePath.layerPosix),
     Layer.provide(
       Layer.effect(
         ServerConfig.ServerConfig,
@@ -313,14 +315,18 @@ it.layer(layerTest)("RuntimePolicyV2", (it) => {
     Effect.gen(function* () {
       const policy = yield* RuntimePolicy.RuntimePolicyV2;
       const now = yield* DateTime.now;
-      const resolved = yield* policy.resolve({
-        thread: {
-          ...makeThread({ now, worktreePath: null }),
-          projectId: ProjectId.make("project:chats"),
-        },
+      const thread = {
+        ...makeThread({ now, worktreePath: null }),
+        projectId: ProjectId.make("project:chats"),
+      };
+      const resolved = yield* policy.resolve({ thread, modelSelection });
+      assert.equal(resolved.conversationMode, "chat");
+      const worktree = yield* policy.resolve({
+        thread: { ...thread, worktreePath: "/worktrees/chat" },
         modelSelection,
       });
-      assert.equal(resolved.conversationMode, "chat");
+      assert.equal(worktree.conversationMode, "chat");
+      assert.equal(worktree.cwd, "/worktrees/chat");
     }),
   );
 
@@ -328,16 +334,20 @@ it.layer(layerTest)("RuntimePolicyV2", (it) => {
     Effect.gen(function* () {
       const policy = yield* RuntimePolicy.RuntimePolicyV2;
       const now = yield* DateTime.now;
-      const resolved = yield* policy.resolve({
-        thread: {
-          ...makeThread({ now, worktreePath: null }),
-          projectId: ProjectId.make("project:chats"),
-          chatSubMode: "work",
-        },
-        modelSelection,
-      });
+      const thread = {
+        ...makeThread({ now, worktreePath: null }),
+        projectId: ProjectId.make("project:chats"),
+        chatSubMode: "work" as const,
+      };
+      const resolved = yield* policy.resolve({ thread, modelSelection });
       assert.equal(resolved.conversationMode, "code");
       assert.equal(resolved.cwd, "/test-state/chats");
+      const worktree = yield* policy.resolve({
+        thread: { ...thread, worktreePath: "/worktrees/chat" },
+        modelSelection,
+      });
+      assert.equal(worktree.conversationMode, "code");
+      assert.equal(worktree.cwd, "/worktrees/chat");
     }),
   );
 

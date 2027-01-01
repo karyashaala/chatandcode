@@ -22,6 +22,8 @@ import {
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import { CHATS_PROJECT_MOVE_REFUSAL, isChatsWorkspaceRoot } from "./chatsWorkspaceRoot.ts";
+import { isUnreachableFolder } from "../workspace/WorkspacePaths.ts";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 import * as ProjectService from "./ProjectService.ts";
 
@@ -188,6 +190,17 @@ const make = Effect.gen(function* () {
   });
 
   const moves = yield* KeyedLock.make<ThreadId>();
+  const isChatsProject = Effect.fn("ThreadWorkspaceService.isChatsProject")(function* (
+    projectId: ProjectId,
+  ) {
+    const project = yield* projects
+      .getShell(projectId)
+      .pipe(Effect.mapError(fail("Could not read the project.")));
+    if (Option.isNone(project)) {
+      return yield* new ThreadWorkspaceError({ reason: "The project is unavailable." });
+    }
+    return isChatsWorkspaceRoot(project.value.workspaceRoot, managedFolders.chatsRoot);
+  });
   const moveWorkspace: ThreadWorkspaceService["Service"]["moveWorkspace"] = Effect.fn(
     "ThreadWorkspaceService.moveWorkspace",
   )(
@@ -213,6 +226,12 @@ const make = Effect.gen(function* () {
       }
       if (thread.lineage.sideChat && (target.type === "project" || target.type === "scratch")) {
         return yield* new ThreadWorkspaceError({ reason: "Side chats cannot change projects." });
+      }
+      if (
+        (yield* isChatsProject(thread.projectId)) ||
+        (target.type === "project" && (yield* isChatsProject(target.projectId)))
+      ) {
+        return yield* new ThreadWorkspaceError({ reason: CHATS_PROJECT_MOVE_REFUSAL });
       }
       const blocker = yield* threads
         .getThreadRecords(threadId, ["runs", "runtimeRequests"], UNFINISHED_WORK_RECORD_FILTER)
@@ -346,7 +365,7 @@ const make = Effect.gen(function* () {
           const exists = yield* fileSystem.stat(existingPath).pipe(
             Effect.map((stat) => stat.type === "Directory"),
             Effect.catch((error) =>
-              error.reason._tag === "NotFound"
+              isUnreachableFolder(error)
                 ? Effect.succeed(false)
                 : Effect.fail(
                     new ThreadWorkspaceError({

@@ -6,37 +6,37 @@ import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@cctools/contracts/assets";
 import {
-  type RunAttemptId,
   type CommandId,
   type EnvironmentId,
   type MessageId,
-  type ProviderThreadId,
-  type ThreadId,
-  type RunId,
   ProjectId,
+  type ProviderThreadId,
+  type RunAttemptId,
+  type RunId,
+  type ThreadId,
 } from "@cctools/contracts/baseSchemas";
 import {
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ChatFileAttachment,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "@cctools/contracts/chatAttachment";
 import type {
+  MachineMentionRecord,
   OrchestrationMessageContext,
-  ThreadContextRecord,
-  EnvironmentContextRecord,
   ResponseContextRecord,
+  ThreadContextRecord,
 } from "@cctools/contracts/composerContext";
 import type { ScopedProjectRef, ScopedThreadRef } from "@cctools/contracts/environment";
 import type { PreviewAnnotationPayload } from "@cctools/contracts/ipc";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@cctools/contracts/model";
 import type { ModelSelection } from "@cctools/contracts/modelSelection";
 import {
-  findProviderHandoffAtRewindBoundary,
   type OrchestrationV2ProviderTurn,
+  findProviderHandoffAtRewindBoundary,
 } from "@cctools/contracts/orchestrationV2";
 import {
-  isProviderDriverKind,
   ProviderDriverKind,
   type ProviderInstanceId,
+  isProviderDriverKind,
 } from "@cctools/contracts/providerInstance";
 import type { ServerProvider } from "@cctools/contracts/server";
 import type { ThreadLinkedPullRequest } from "@cctools/contracts/threadPullRequest";
@@ -73,11 +73,6 @@ import {
 } from "@cctools/client-runtime/state/runtime";
 import { readComposerImageBytes } from "./chat/composerAttachmentFiles";
 import { videoMimeType } from "@cctools/shared/video";
-import {
-  appendCodexArtifactTemplateUsePrompt,
-  codexArtifactTemplateUsePrompt,
-  type CodexArtifactTemplate,
-} from "@cctools/shared/codexArtifactTemplates";
 import { presentThreadShell } from "@cctools/client-runtime/state/shell";
 import {
   type ChatMessage,
@@ -96,6 +91,7 @@ import {
 } from "../composerDraftStore";
 import * as Schema from "effect/Schema";
 import { threadHasStarted } from "../lib/chatThreadActions";
+import { isEditableFocused } from "../lib/editableFocus";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadDetails } from "../state/threads";
 import {
@@ -180,8 +176,7 @@ export function shouldRenderPreviewMiniPlayer(
   renderedRightPanelSurface: RightPanelSurface | null,
 ): boolean {
   if (source === null) return false;
-  // The computer card has no panel counterpart.
-  if (source.kind === "computer") return true;
+  if (source.kind === "computer") return renderedRightPanelSurface?.kind !== "computer";
   if (source.kind === "browser") {
     return !(
       renderedRightPanelSurface?.kind === "preview" &&
@@ -337,15 +332,6 @@ export function resolveProactiveTurnDiffRevision(input: {
     deferral:
       input.diffAction === "defer" ? { turnId: input.completedTurnId, revision } : undefined,
   };
-}
-
-export function codexArtifactTemplatePromptToAppend(
-  currentDraft: string,
-  template: CodexArtifactTemplate,
-): string | null {
-  return appendCodexArtifactTemplateUsePrompt(currentDraft, template) === currentDraft
-    ? null
-    : codexArtifactTemplateUsePrompt(template);
 }
 
 export const LastInvokedScriptByProjectSchema = Schema.Record(ProjectId, Schema.String);
@@ -1265,14 +1251,12 @@ export function hasServerAcknowledgedLocalDispatch(input: {
   );
 }
 
-// Window return puts the caret in the composer unless focus or a selection is deliberate: another
-// text field, a terminal, an open dialog, menu, or popup, a region, timeline, or sidebar row reached
-// from the keyboard, a region with its own keys (aria-keyshortcuts), or selected text the composer
-// would clear. A plain focused button or a clicked row yields to the composer.
+// Window return puts the caret in the composer unless focus or a selection is deliberate. A focused button or a
+// clicked row yields, as does a click in the scrolling boxes of the conversation or thread details, or in approval
+// text, which keep focus only when reached by keyboard. The selection menu counts as deliberate: Cite's shortcut moves
+// focus there from an HTML preview's frame until key-up.
 export function shouldRefocusComposerOnWindowFocus(
-  activeElement:
-    | (Pick<Element, "tagName" | "closest" | "getAttribute"> & { isContentEditable?: boolean })
-    | null,
+  activeElement: (Element & { isContentEditable?: boolean }) | null,
   selection: Pick<Selection, "isCollapsed"> | null,
 ): boolean {
   if (selection !== null && !selection.isCollapsed) return false;
@@ -1284,13 +1268,15 @@ export function shouldRefocusComposerOnWindowFocus(
     activeElement.tagName === "IFRAME" ||
     activeElement.tagName === "WEBVIEW" ||
     activeElement.isContentEditable === true ||
-    activeElement.getAttribute("role") === "textbox"
+    activeElement.getAttribute("role") === "textbox" ||
+    // The file editor's caret is in a shadow root, so only its host is the active element.
+    (activeElement.shadowRoot !== null && isEditableFocused(activeElement))
   ) {
     return false;
   }
   return (
     activeElement.closest(
-      '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts]',
+      '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts]:not(.messages-timeline-scroll *, [data-approval-detail], [data-thread-details-card] *), [aria-keyshortcuts]:focus-visible, [data-assistant-selection-menu]',
     ) === null
   );
 }
@@ -1499,7 +1485,7 @@ export interface ComposerSendContents {
   readonly previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   readonly reviewComments: ReadonlyArray<ReviewCommentContext>;
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
-  readonly environmentContexts: ReadonlyArray<EnvironmentContextRecord>;
+  readonly environmentContexts: ReadonlyArray<MachineMentionRecord>;
   /** The response the message replies to. `prompt` already leads with its reference. */
   readonly replyTo: ResponseContextRecord | null;
 }

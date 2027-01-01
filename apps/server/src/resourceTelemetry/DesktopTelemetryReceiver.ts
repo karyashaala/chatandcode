@@ -8,11 +8,11 @@ import type { DesktopCuaDriverReport } from "@cctools/contracts/cua";
 import type { DesktopUpdateChannel } from "@cctools/contracts/ipc";
 import {
   DesktopHostTelemetryMessage,
-  DesktopTelemetryControlMessage,
   type DesktopHostTelemetryMessage as DesktopHostTelemetryMessageValue,
   type DesktopHostTelemetrySnapshot,
-  type DesktopShellEnvironmentSnapshot,
   type DesktopRendererGoneReport,
+  type DesktopShellEnvironmentSnapshot,
+  DesktopTelemetryControlMessage,
   type DesktopUpdateStatusReport,
   type ResourceTelemetrySourceStatus,
 } from "@cctools/contracts/resourceTelemetry";

@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as NodeEvents from "node:events";
+import { vi } from "vite-plus/test";
 
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
 
@@ -1073,6 +1074,81 @@ describe("DesktopBrowserHost", () => {
     }),
   );
 
+  // regression: #47934 a page script the agent still awaits lost its download to the user
+  it.effect("keeps a download with the agent while its slow page script is still running", () =>
+    Effect.gen(function* () {
+      using now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+      const host = yield* makeDrawnHost;
+      const debuggee = makeDebuggee();
+      host.attach(key, debuggee.tab);
+      const replies = yield* watchReplies(host);
+
+      const sent = debuggee.nextSend();
+      yield* command(host, 1, "Runtime.evaluate");
+      yield* Effect.promise(() => sent);
+      now.mockReturnValue(16_000);
+      expect(host.humanStartedDownload(debuggee.tab.webContents)).toBe(false);
+
+      debuggee.release();
+      expect(yield* Queue.take(replies)).toBe(1);
+      expect(host.humanStartedDownload(debuggee.tab.webContents)).toBe(false);
+    }),
+  );
+
+  it.effect("keeps downloads with the agent after its script returned, until a person acts", () =>
+    Effect.gen(function* () {
+      let time = 10_000;
+      using _now = vi.spyOn(performance, "now").mockImplementation(() => time);
+      const host = yield* makeDrawnHost;
+      const { webContents } = makeDebuggee().tab;
+      const press = (type: string) => webContents.emit("before-mouse-event" as never, {}, { type });
+      const debuggee = makeDebuggee({
+        answer: (method) => (method === "Input.dispatchMouseEvent" ? undefined : {}),
+      });
+      const tab = { ...debuggee.tab, webContents };
+      host.attach(key, tab);
+      const replies = yield* watchReplies(host);
+      const run = (method: string, params: Record<string, unknown>) =>
+        Effect.gen(function* () {
+          const sent = method === "Input.dispatchMouseEvent" ? debuggee.nextSend() : null;
+          yield* host.handleCommandLine(
+            encodeJson({
+              type: "cdp",
+              ...key,
+              message: encodeJson({ id: 1, method, params, sessionId: "t3-preview-page" }),
+            }),
+          );
+          if (sent) {
+            yield* Effect.promise(() => sent);
+            // Over a rounded cross-site frame Electron reports the press only after the send returns.
+            press("mouseDown");
+            debuggee.release();
+          }
+          yield* Queue.take(replies);
+          time += 60_000;
+          return host.humanStartedDownload(webContents);
+        });
+      const script = { expression: "0", awaitPromise: true, returnByValue: true };
+      const read = { expression: "0", returnByValue: true };
+
+      expect(yield* run("Runtime.evaluate", read), "the server's own read").toBe(true);
+      expect(yield* run("Runtime.evaluate", { ...read, contextId: 7 })).toBe(true);
+      expect(yield* run("Runtime.evaluate", script)).toBe(false);
+      press("mouseMove");
+      expect(host.humanStartedDownload(webContents), "a pointer passing over").toBe(false);
+      press("mouseDown");
+      expect(host.humanStartedDownload(webContents), "a person's press").toBe(true);
+
+      const agentPress = { type: "mousePressed", x: 1, y: 1 };
+      expect(yield* run("Input.dispatchMouseEvent", agentPress)).toBe(false);
+      press("mouseDown");
+      expect(host.humanStartedDownload(webContents), "a press after the agent's").toBe(true);
+      expect(yield* run("Input.dispatchMouseEvent", agentPress)).toBe(false);
+      host.personTookPage(webContents);
+      expect(host.humanStartedDownload(webContents), "the window's own toolbar").toBe(true);
+    }),
+  );
+
   const startNavigation =
     (isSameDocument: boolean) => (debuggee: ReturnType<typeof makeDebuggee>) =>
       debuggee.tab.webContents.emit("did-start-navigation", { isMainFrame: true, isSameDocument });
@@ -1255,5 +1331,62 @@ describe("DesktopBrowserHost", () => {
         expect(dialogEvents.slice(4)).toEqual(["Opening", "Closed"]);
         expect(debuggee.methods).not.toContain("Page.handleJavaScriptDialog");
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("holds a page's prompt for the agent driving it, which Electron never shows", () =>
+    Effect.gen(function* () {
+      const host = yield* DesktopBrowserHost.make;
+      const debuggee = makeDebuggee({ answer: () => ({}) });
+      host.attach(key, debuggee.tab);
+      const dialogEvents: Array<string> = [];
+      const backend = yield* host.events.pipe(
+        Stream.map((line) => decodeEvent(new TextDecoder().decode(line))),
+        Stream.runForEach((event) =>
+          Effect.sync(() => {
+            if (event.type !== "cdp") return;
+            const { method, sessionId } = decodeCdpMessage(event.message);
+            if (method?.includes("Dialog") && sessionId === "t3-preview-page") {
+              dialogEvents.push(method.slice("Page.javascriptDialog".length));
+            }
+          }),
+        ),
+        Effect.forkScoped,
+      );
+      yield* Effect.yieldNow;
+      const raw = (message: Record<string, unknown>) =>
+        host.handleCommandLine(encodeJson({ type: "cdp", ...key, message: encodeJson(message) }));
+      yield* raw({ id: 1, method: "Target.setAutoAttach", params: {} });
+      yield* raw({ id: 2, method: "Target.attachToTarget", params: { targetId: "GUEST" } });
+      yield* settle;
+      const ask = () => Effect.promise(() => host.promptPage(debuggee.tab.webContents, "x", "d"));
+
+      // Nobody at the window can answer it.
+      expect(yield* ask()).toBeNull();
+
+      yield* host.handleCommandLine(
+        encodeJson({ type: "turn", threadId: key.threadId, active: true }),
+      );
+      yield* command(host, 10, "Runtime.evaluate");
+      yield* settle;
+      const answered = yield* Effect.forkScoped(ask());
+      yield* settle;
+      expect(dialogEvents).toEqual(["Opening"]);
+      yield* raw({
+        id: 11,
+        method: "Page.handleJavaScriptDialog",
+        params: { accept: true, promptText: "typed" },
+        sessionId: "t3-preview-page",
+      });
+      expect(yield* Fiber.join(answered)).toBe("typed");
+      yield* settle;
+      expect(dialogEvents).toEqual(["Opening", "Closed"]);
+      expect(debuggee.methods).not.toContain("Page.handleJavaScriptDialog");
+
+      // The page is not left waiting for a backend that is gone.
+      const abandoned = yield* Effect.forkScoped(ask());
+      yield* settle;
+      yield* Fiber.interrupt(backend);
+      expect(yield* Fiber.join(abandoned)).toBeNull();
+    }).pipe(Effect.scoped),
   );
 });

@@ -39,10 +39,6 @@ const RPC_AGGREGATES = {
   [ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion]: "orchestrationV2",
   [WS_METHODS.projectsMutate]: "orchestration",
   [WS_METHODS.serverProbe]: "server",
-  [WS_METHODS.serverCheckComputerUse]: "server",
-  [WS_METHODS.serverListApplications]: "server",
-  [WS_METHODS.serverCheckBrowserTabs]: "server",
-  [WS_METHODS.serverRunBrowserTabsAction]: "server",
   [WS_METHODS.serverGetConfig]: "server",
   [WS_METHODS.serverGetNpmRelease]: "server",
   [WS_METHODS.serverRefreshProviders]: "server",
@@ -122,6 +118,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverListTextGeneratorModels]: "server",
   [WS_METHODS.serverPrepareTriage]: "server",
   [WS_METHODS.serverGetUsageSummary]: "server",
+  [WS_METHODS.serverGetWrappedHistory]: "server",
   [WS_METHODS.serverRefreshUsageRates]: "server",
   [WS_METHODS.serverSignalProcess]: "server",
   [WS_METHODS.serverReportClientActivity]: "server",
@@ -150,6 +147,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.secretsStorePasted]: "secrets",
   [WS_METHODS.agentFeedbackAnswerRequest]: "agentFeedback",
   [WS_METHODS.guestShareCreate]: "guest-share",
+  [WS_METHODS.guestShareList]: "guest-share",
   [WS_METHODS.cloudGetRelayClientStatus]: "cloud",
   [WS_METHODS.cloudInstallRelayClient]: "cloud",
   [WS_METHODS.pullRequestsList]: "pull-requests",
@@ -288,6 +286,18 @@ const RPC_AGGREGATES = {
   [WS_METHODS.previewReportProfiles]: "preview",
   [WS_METHODS.previewReportStatus]: "preview",
   [WS_METHODS.subscribePreviewEvents]: "preview",
+  [WS_METHODS.externalBrowserBindThread]: "preview",
+  [WS_METHODS.externalBrowserResolveOriginApproval]: "preview",
+  [WS_METHODS.externalBrowserInstall]: "preview",
+  [WS_METHODS.subscribeExternalBrowserEvents]: "preview",
+  [WS_METHODS.computerStatus]: "computer",
+  [WS_METHODS.computerInstall]: "computer",
+  [WS_METHODS.computerListApps]: "computer",
+  [WS_METHODS.computerControl]: "computer",
+  [WS_METHODS.computerResolveApproval]: "computer",
+  [WS_METHODS.subscribeComputerEvents]: "computer",
+  [WS_METHODS.surfaceGrant]: "surface",
+  [WS_METHODS.surfaceRevokeGrant]: "surface",
   [WS_METHODS.subscribeHtmlPreviewTheme]: "preview",
   [WS_METHODS.subscribeDiscoveredLocalServers]: "preview",
   [WS_METHODS.previewStopLocalServer]: "preview",
@@ -302,7 +312,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.deviceDetail]: "device",
   [WS_METHODS.deviceAction]: "device",
   [WS_METHODS.subscribeDeviceState]: "device",
-  [WS_METHODS.subscribeCuaWindowPreview]: "workspace",
   [WS_METHODS.subscribeServerConfig]: "server",
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
@@ -349,8 +358,10 @@ export const makeRpcInstrumentationLayer = (client: {
       : {}),
     ...(client.surface === undefined ? {} : { "t3.client.surface": client.surface }),
   };
-  return Layer.succeed(RpcInstrumentation)((effect, { rpc }) => {
+  return Layer.succeed(RpcInstrumentation)((effect, { rpc, payload }) => {
     const method = rpc._tag;
+    // Open for minutes by design, so it would only skew the timings.
+    if ((payload as { ahead?: boolean } | undefined)?.ahead) return effect;
     const measured = effect.pipe(
       withMetrics({ counter: rpcRequestsTotal, timer: rpcRequestDuration, attributes: { method } }),
     );

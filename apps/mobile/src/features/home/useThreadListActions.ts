@@ -1,7 +1,12 @@
 import { errorDisplayMessage } from "@cctools/client-runtime/errors";
-import type { ThreadMoveDestination } from "../threads/threadOrder";
+import { atomCommandFailureMessage } from "@cctools/client-runtime/state/runtime";
+import type { PendingThreadOrder, ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@cctools/client-runtime/state/shell";
 import { getThreadListOrderedSection } from "@cctools/client-runtime/state/thread-list";
+import {
+  resolveChatsProjectKeys,
+  splitSidebarThreads,
+} from "@cctools/client-runtime/state/projects";
 import * as ThreadUndo from "@cctools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@cctools/client-runtime/state/thread-settled";
@@ -18,6 +23,7 @@ import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThre
 import { pinOrderKeyBetween } from "@cctools/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { environmentProjects } from "../../state/projects";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
@@ -46,6 +52,30 @@ import { useStableCallback } from "../../lib/useStableCallback";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
+}
+
+/**
+ * A step plans against the moved thread's side, but the hold re-checks the whole section. Each
+ * list shows one side and keeps only that side's rows of the hold, so the hold ranks only the
+ * moved side; unranked rows keep the order their own list gives them.
+ */
+function sideStepPendingOrder(input: {
+  readonly planned: PendingThreadOrder;
+  readonly wholeOrdered: readonly EnvironmentThreadShell[];
+  readonly assignments: readonly { readonly id: string; readonly orderKey: string }[];
+}): PendingThreadOrder {
+  const keyOf = (row: EnvironmentThreadShell) => scopedThreadKey(row.environmentId, row.id);
+  return {
+    // Any valid move over the whole section gives the hold each row's saved order.
+    ...createPendingThreadOrder({
+      section: input.planned.section,
+      ordered: input.wholeOrdered,
+      movedId: keyOf(input.wholeOrdered.at(-1)!),
+      direction: { targetId: null, section: input.planned.section, placement: "before" },
+      assignments: input.assignments,
+    }),
+    orderedIds: input.planned.orderedIds,
+  };
 }
 
 function environmentSupportsAutoSettleOptOut(
@@ -881,12 +911,29 @@ export function useThreadListActions(): {
       );
       return false;
     }
-    const ordered = getThreadListOrderedSection({
-      threads: shells,
-      section,
-      now: new Date().toISOString(),
-      queuedThreadKeys: appAtomRegistry.get(queuedThreadKeysAtom),
-    });
+    // A step passes the next row the user can see, so it orders only the moved thread's side.
+    const sides =
+      direction === "up" || direction === "down"
+        ? splitSidebarThreads(
+            shells,
+            resolveChatsProjectKeys(appAtomRegistry.get(environmentProjects.projectsAtom), configs),
+          )
+        : null;
+    const movedSide =
+      sides === null
+        ? shells
+        : sides.chatThreads.includes(thread)
+          ? sides.chatThreads
+          : sides.codeThreads;
+    const now = new Date().toISOString();
+    const orderSection = (threads: readonly EnvironmentThreadShell[]) =>
+      getThreadListOrderedSection({
+        threads,
+        section,
+        now,
+        queuedThreadKeys: appAtomRegistry.get(queuedThreadKeysAtom),
+      });
+    const ordered = orderSection(movedSide);
     const assignments = createThreadMovePlanner({
       allThreads: shells,
       ordered,
@@ -908,19 +955,26 @@ export function useThreadListActions(): {
       if (target && !checkThreadOperationPermission(m, target, m(msg("Could not move thread"))))
         return false;
     }
+    const plannedOrder = crossSection
+      ? null
+      : createPendingThreadOrder({
+          section,
+          ordered,
+          movedId: scopedThreadKey(thread.environmentId, thread.id),
+          direction,
+          assignments,
+        });
+    const pendingOrder =
+      plannedOrder === null || sides === null
+        ? plannedOrder
+        : sideStepPendingOrder({
+            planned: plannedOrder,
+            wholeOrdered: orderSection(shells),
+            assignments,
+          });
     selectionHaptic();
     appAtomRegistry.set(threadDropBusyAtom, true);
-    const pending = crossSection
-      ? null
-      : beginPendingThreadOrder(
-          createPendingThreadOrder({
-            section,
-            ordered,
-            movedId: scopedThreadKey(thread.environmentId, thread.id),
-            direction,
-            assignments,
-          }),
-        );
+    const pending = pendingOrder === null ? null : beginPendingThreadOrder(pendingOrder);
     const reorder = section === "pinned" ? reorderPinnedMutation : reorderActiveMutation;
     const moved = await (async () => {
       if (crossSection) {
@@ -937,7 +991,7 @@ export function useThreadListActions(): {
             input: { threadId: thread.id, ...(orderKey === undefined ? {} : { orderKey }) },
           });
           if (result._tag === "Failure") {
-            Dialog.alert(m(msg("Could not pin thread")), String(Cause.squash(result.cause)));
+            Dialog.alert(m(msg("Could not pin thread")), atomCommandFailureMessage(result, m));
             return false;
           }
         } else {

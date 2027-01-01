@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@cctools/client-runtime/errors";
 
+import { formatCleanAppName } from "@cctools/contracts/computer";
 import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { previewPdfAssetUrl } from "@cctools/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
-import { PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
+import { MonitorIcon, PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -47,17 +47,17 @@ import {
 } from "~/previewMiniPlayerStore";
 import { whenPreviewTabKnown } from "~/previewStateStore";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { useCuaWindowPreview } from "~/state/cua";
+import { useComputerThreadSummary } from "~/state/computer";
 import { useDeviceState } from "~/state/device";
-import { useAssetUrlState } from "~/assets/assetUrls";
+
+import { useComputerMediaStream } from "../computer/useComputerMediaStream";
+import { NativeAppIcon } from "../NativeAppChip";
 
 import { deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import { DeviceStreamView } from "../device/DeviceStreamView";
-import type { ComputerUsePreview } from "./computerUsePreview";
 import { previewBridge } from "./previewBridge";
 import { PreviewUnreachable } from "./PreviewUnreachable";
 import { showPreviewPopup } from "./showPreviewPopup";
-import { useComputerPreviewFrame } from "./useComputerPreviewFrame";
 import {
   type PreviewMiniPlayerGesture,
   settlePreviewMiniPlayerResize,
@@ -67,6 +67,7 @@ import {
   PREVIEW_MINI_PLAYER_CORNER_RADIUS,
   PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX,
   type PreviewMiniPlayerFrame,
+  type PreviewMiniPlayerSourceSize,
   resolveDeviceMiniPlayerCornerRadius,
   resolveDeviceMiniPlayerSourceSize,
 } from "./previewMiniPlayerLayout";
@@ -75,6 +76,7 @@ import {
   miniPlayerDeviceViewId,
   streamedSourceKey,
   useBrowserMiniPlayerSource,
+  useControlBarHeight,
   useHeldSourceSize,
   useStreamedSourceSize,
 } from "./threadPreviewMiniPlayerState";
@@ -101,11 +103,7 @@ const RESIZE_HANDLES: ReadonlyArray<{
   { direction: "southeast", className: "-bottom-2 -right-2 size-4 cursor-nwse-resize" },
 ];
 
-export function ThreadPreviewMiniPlayer({
-  threadRef,
-  miniPlayer,
-  computerUse = null,
-}: Props & { readonly computerUse?: ComputerUsePreview | null }) {
+export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
   const { source } = miniPlayer;
   switch (source.kind) {
     case "browser":
@@ -127,36 +125,27 @@ export function ThreadPreviewMiniPlayer({
         />
       );
     case "computer":
-      return (
-        <ComputerMiniPlayer threadRef={threadRef} miniPlayer={miniPlayer} preview={computerUse} />
-      );
+      return <ComputerMiniPlayer threadRef={threadRef} miniPlayer={miniPlayer} />;
   }
 }
 
-/**
- * The window an agent drives on the host computer. While a computer use turn
- * runs, the server captures that window at an adaptive rate and streams
- * it here; the capture runs only while this card is mounted. Chat dismisses
- * the card when the turn settles.
- */
-function ComputerMiniPlayer({
-  threadRef,
-  miniPlayer,
-  preview,
-}: Props & { readonly preview: ComputerUsePreview | null }) {
+/** A view-only live picture of the app the agent drives; the Computer panel holds the controls. */
+function ComputerMiniPlayer({ threadRef, miniPlayer }: Props) {
   const gt = useGT();
-  const live = useCuaWindowPreview(threadRef);
-  const liveFrame = live.status === "live" ? (live.frame ?? null) : null;
-  const painted = useComputerPreviewFrame(liveFrame);
-  const frame =
-    live.status === "unavailable" || (live.status === "live" && !liveFrame) ? null : painted.frame;
-  const sourceSize =
-    frame && frame.width > 0 && frame.height > 0
-      ? { width: frame.width, height: frame.height }
-      : COMPUTER_DEFAULT_SOURCE_SIZE;
+  const { enabled, control } = useComputerThreadSummary(threadRef.environmentId);
+  const hasActiveTarget = Boolean(control?.activeApp || control?.activeWindowId);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const { mediaConfig, mediaStatus, hasFrame } = useComputerMediaStream(
+    threadRef.environmentId,
+    canvasRef,
+    enabled && hasActiveTarget,
+  );
+  const sourceSize = mediaConfig
+    ? { width: mediaConfig.width, height: mediaConfig.height }
+    : COMPUTER_DEFAULT_SOURCE_SIZE;
   const viewportKey = streamedSourceKey(threadRef, previewMiniPlayerSourceKey(miniPlayer.source));
-  // oxlint-disable-next-line chatandcode/no-unreasoned-state-sync -- Publishes the frame size to the store the chat canvas lays this card out from.
-  useLayoutEffect(() => {
+  // oxlint-disable-next-line chatandcode/no-unreasoned-state-sync -- Publishes the stream's size to the store the chat canvas lays this player out from.
+  useEffect(() => {
     useStreamedSourceSize.setState(
       (state) =>
         state?.key === viewportKey &&
@@ -167,21 +156,24 @@ function ComputerMiniPlayer({
       true,
     );
   }, [viewportKey, sourceSize.width, sourceSize.height]);
-  const label = frame?.appName ?? gt`Computer`;
-  const caption =
-    frame?.windowTitle && frame.windowTitle !== label ? `${label} · ${frame.windowTitle}` : label;
-  const appIcon = useAssetUrlState(
-    threadRef.environmentId,
-    frame?.app ? { _tag: "native-app-icon", app: frame.app } : null,
-  );
+
+  const activeApp = mediaStatus?.activeApp ?? control?.activeApp;
+  const appName = formatCleanAppName(activeApp ?? gt`Desktop`);
+  const windowTitle = mediaStatus?.activeWindowTitle ?? control?.activeWindowTitle;
+  const caption = windowTitle && windowTitle !== appName ? `${appName} · ${windowTitle}` : appName;
+  const waitingDetail = !hasActiveTarget
+    ? gt`Waiting for the agent to pick an app…`
+    : mediaStatus?.state === "unavailable" && mediaStatus.detail
+      ? mediaStatus.detail
+      : gt`Waiting for a window to appear…`;
 
   return (
     <MiniPlayerShell
       threadRef={threadRef}
       miniPlayer={miniPlayer}
       sourceSize={sourceSize}
-      label={gt`Floating computer use preview`}
-      recording={live.status === "live" || preview?.inProgress === true}
+      label={gt`Floating computer view`}
+      onOpenInPanel={() => useRightPanelStore.getState().open(threadRef, "computer")}
     >
       {() => (
         <div
@@ -189,25 +181,27 @@ function ComputerMiniPlayer({
           style={{ zIndex: PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX }}
         >
           <canvas
-            ref={painted.canvasRef}
-            role="img"
+            ref={canvasRef}
             aria-label={caption}
-            className={cn("size-full select-none object-contain", !frame && "hidden")}
+            className={cn("block size-full object-contain", !hasFrame && "invisible")}
           />
-          {!frame ? (
-            <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
-              {live.status === "unavailable" ? gt`Preview unavailable` : gt`Waiting for the agent…`}
+          {hasFrame && mediaStatus?.state !== "unavailable" ? null : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+              <MonitorIcon className="size-5 text-muted-foreground/60" />
+              <p className="line-clamp-3 text-xs text-muted-foreground">{waitingDetail}</p>
             </div>
-          ) : null}
-          {live.status === "unavailable" && live.detail ? (
-            <div className="pointer-events-none absolute inset-x-0 top-0 truncate bg-background/80 px-2.5 py-1 text-2xs text-muted-foreground">
-              {live.detail}
-            </div>
-          ) : null}
+          )}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-background/85 to-background/0 px-2.5 pt-5 pb-2 text-2xs text-foreground">
-            {appIcon._tag === "Success" ? (
-              <img src={appIcon.url} alt="" aria-hidden className="size-3.5 shrink-0" />
-            ) : null}
+            {activeApp ? (
+              <NativeAppIcon
+                app={{ name: activeApp }}
+                environmentId={threadRef.environmentId}
+                className="size-3.5"
+                fallback={<MonitorIcon className="size-full text-muted-foreground" />}
+              />
+            ) : (
+              <MonitorIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            )}
             <span className="truncate">{caption}</span>
           </div>
         </div>
@@ -338,6 +332,7 @@ function BrowserMiniPlayer({
                   true,
                 )
               }
+              onControlBarHeight={(height) => useControlBarHeight.setState(height, true)}
               onPopup={(popupTabId) =>
                 foreign
                   ? whenPreviewTabKnown(threadRef, popupTabId, () =>
@@ -455,11 +450,10 @@ function MiniPlayerShell({
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly miniPlayer: PreviewMiniPlayerState;
-  readonly sourceSize: PreviewMiniPlayerSize;
+  readonly sourceSize: PreviewMiniPlayerSourceSize;
   readonly label: string;
-  /** Absent for another thread's browser, which the host's panel cannot hold, and for
-   * sources that have no panel, such as the computer card. */
-  readonly onOpenInPanel?: (() => void) | undefined;
+  /** Absent for another thread's browser, which the host's panel cannot hold. */
+  readonly onOpenInPanel: (() => void) | undefined;
   readonly pillActions?: ReactNode;
   readonly recording?: boolean;
   readonly cornerRadius?: (frame: PreviewMiniPlayerSize) => number;

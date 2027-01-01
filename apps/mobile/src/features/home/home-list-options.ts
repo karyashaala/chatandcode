@@ -31,6 +31,18 @@ function selectChatsSupported(configs: Atom.Type<typeof environmentServerConfigs
   return false;
 }
 
+/** Home's side, read from the atoms so code outside `HomeListOptionsProvider` can follow it. */
+export function useResolvedHomeListSection() {
+  // The saved preference is the one source of truth, so a value that loads
+  // after mount (or changes elsewhere) is never shadowed by a local copy.
+  const storedSection = useAtomValue(mobilePreferencesAtom, selectHomeListSection);
+  // Without an environment that offers chats there is no Chat side; Home is
+  // Code and the saved side waits for one.
+  const chatsSupported = useAtomValue(environmentServerConfigsAtom, selectChatsSupported);
+  const section: HomeListSection = chatsSupported ? storedSection : "code";
+  return { section, chatsSupported } as const;
+}
+
 export interface HomeListOptions {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
@@ -93,13 +105,7 @@ export function HomeListOptionsProvider({
       });
     }
   };
-  // The saved preference is the one source of truth, so a value that loads
-  // after mount (or changes elsewhere) is never shadowed by a local copy.
-  const storedSection = useAtomValue(mobilePreferencesAtom, selectHomeListSection);
-  // Without an environment that offers chats there is no Chat side; Home is
-  // Code and the saved side waits for one.
-  const chatsSupported = useAtomValue(environmentServerConfigsAtom, selectChatsSupported);
-  const section = chatsSupported ? storedSection : "code";
+  const { section, chatsSupported } = useResolvedHomeListSection();
   const setSection = (nextSection: HomeListSection) => {
     void savePreferences({ homeListSection: nextSection });
   };

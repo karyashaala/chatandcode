@@ -17,6 +17,7 @@ import {
   ModelSelection,
   type ModelSelection as ModelSelectionType,
 } from "@cctools/contracts/modelSelection";
+import { ThreadGroup } from "@cctools/contracts/orchestrationV2";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   ProviderInteractionMode,
@@ -62,6 +63,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   // A new chat's mode, fixed at creation. Absent for project tasks.
   chatSubMode: Schema.optional(Schema.Literals(["chat", "work"])),
   design: Schema.optional(Schema.Literal(true)),
+  group: Schema.optional(ThreadGroup),
 });
 
 export const QueuedThreadMessageSchema = Schema.Struct({
@@ -81,6 +83,7 @@ export const QueuedThreadMessageSchema = Schema.Struct({
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   creation: Schema.optional(QueuedThreadCreationSchema),
+  sourceDraftKey: Schema.optional(Schema.String),
   createdAt: IsoDateTime,
 });
 
@@ -102,6 +105,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   readonly chatSubMode?: "chat" | "work";
   readonly design?: true;
+  /** The group the new thread joins, as the draft stored it. */
+  readonly group?: ThreadGroup;
 }
 
 export interface QueuedThreadMessage {
@@ -123,6 +128,8 @@ export interface QueuedThreadMessage {
   /** Starts a new provider session (`/clear`). */
   readonly freshContext?: boolean;
   readonly creation?: QueuedThreadCreation;
+  /** The new-task draft this was sent from, so a relaunch can drop a copy the kill left on disk. */
+  readonly sourceDraftKey?: string;
   readonly createdAt: string;
 }
 

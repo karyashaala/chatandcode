@@ -467,8 +467,11 @@ const formatNodePtyProbeFailureReason = (exitCode: number): string | null =>
 
 // Capture login-shell PATH because the server launches provider CLIs by name.
 const RESOLVED_PATH_LINE = `printf 'resolvedPath:%s\\n' "$PATH"`;
+// A profile can export a quoted `~`, which no shell expands.
+export const EXPAND_T3_HOME_LINE = `case "\${CHATANDCODE_HOME:-}" in "~" | "~/"*) CHATANDCODE_HOME="$HOME\${CHATANDCODE_HOME#"~"}" ;; esac`;
 // wsl.exe --exec skips the profile, so the server only sees a profile-exported CHATANDCODE_HOME if passed on.
-const CHATANDCODE_HOME_LINE = `printf 't3Home:%s\\n' "\${CHATANDCODE_HOME:-}"`;
+const CHATANDCODE_HOME_LINE = `${EXPAND_T3_HOME_LINE}
+printf 't3Home:%s\\n' "\${CHATANDCODE_HOME:-}"`;
 
 const NODE_PTY_PROBE_SCRIPT = (
   linuxServerDir: string,
@@ -1398,6 +1401,8 @@ export const layer = Layer.effect(
         DesktopManagedPolicy.DesktopManagedPolicy,
         yield* DesktopManagedPolicy.DesktopManagedPolicy,
       ),
+      // A Reference left uncaptured type-checks, and later callers would get its default.
+      Effect.provideService(WslServiceRegistry, yield* WslServiceRegistry),
       Effect.withSpan("desktop.wsl.isAvailable"),
     );
     // Cache availability so synchronous IPC bootstrap can read it without yielding to filesystem I/O.

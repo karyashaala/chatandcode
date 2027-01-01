@@ -1,16 +1,20 @@
 import { useMessages } from "gt-react";
+import { hiddenSettingsVisible } from "@cctools/client-runtime/hidden-settings";
 import { hasFeatureFlag } from "@cctools/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@cctools/contracts/auth";
 
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { isElectron } from "~/env";
+import { useClientSettings } from "~/hooks/useSettings";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { usePeerLinkHosts } from "~/state/peerLinks";
+import { useAnyExternalBrowsersEnabled } from "~/state/preview";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
+import { useAnyComputerUse } from "~/state/computer";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
 import { isProviderSettingsEnvironmentAvailable } from "@cctools/client-runtime/provider-instance-settings";
 import {
@@ -51,6 +55,7 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
     ) === true;
+  const hasExternalBrowsersEnvironment = useAnyExternalBrowsersEnabled();
   const hasAgentFeedbackEnvironment =
     environments.some(
       (environment) =>
@@ -64,6 +69,8 @@ export function useAvailableSettingsSearchItems() {
         environment.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const computerUseEnabled = useAnyComputerUse();
+  const showsHiddenSettings = useClientSettings(hiddenSettingsVisible);
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -96,6 +103,9 @@ export function useAvailableSettingsSearchItems() {
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
     hasDeleteOldToolCallsEnvironment,
+    hasExternalBrowsersEnvironment,
+    hiddenSettingsVisible: showsHiddenSettings,
+    computerUseEnabled,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,

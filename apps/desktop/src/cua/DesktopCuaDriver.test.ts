@@ -1,7 +1,8 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import { assert, describe, it } from "@effect/vitest";
+import type { DesktopCuaDriverReport, DesktopCuaDriverRequest } from "@cctools/contracts/cua";
+import type { DesktopMacPermissionStates } from "@cctools/contracts/ipc";
 import { DesktopHostTelemetryMessage } from "@cctools/contracts/resourceTelemetry";
-import { type DesktopCuaDriverReport, type DesktopCuaDriverRequest } from "@cctools/contracts/cua";
 import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
@@ -40,12 +41,12 @@ const environmentLayer = (platform: NodeJS.Platform = "linux") =>
 
 const fixture = Effect.fn(function* (
   failStart = false,
-  denyPermissions = false,
+  macPermissions?: DesktopMacPermissionStates,
   control: { holdStart?: boolean; holdStop?: boolean } = {},
 ) {
   const requests = yield* Queue.unbounded<DesktopCuaDriverRequest>();
   const reports = yield* Queue.unbounded<DesktopCuaDriverReport>();
-  const crashes: Array<() => void> = [];
+  const exits: Array<() => void> = [];
   const starting = yield* Queue.unbounded<void>();
   const stopping = yield* Queue.unbounded<void>();
   const destroyed = yield* Queue.unbounded<void>();
@@ -54,26 +55,23 @@ const fixture = Effect.fn(function* (
   let starts = 0;
   let stops = 0;
   let destroys = 0;
+  const requestedPermissions: string[] = [];
   const dependencies: DesktopCuaDriverDependencies = {
-    loadElectron: async () => ({
-      requestMacOSPermissions: () => ({ accessibility: false, screenRecording: false }),
-      hasRequiredMacOSPermissions: () => false,
-    }),
+    readMacPermissions: async () =>
+      macPermissions ?? { accessibility: "granted", screenRecording: "granted" },
+    requestMacPermission: async (permission) => {
+      requestedPermissions.push(permission);
+    },
     loadEmbedded: async () => ({
       EmbeddedCuaDriverHost: class {
         static withOptions() {
           return new this();
         }
-        running = false;
         async start() {
           starts++;
           Queue.offerUnsafe(starting, undefined);
           if (control.holdStart) await startGate.promise;
           if (failStart) throw new Error("private host details");
-          this.running = true;
-          crashes.push(() => {
-            this.running = false;
-          });
           return {
             socketPath: "/socket",
             pid: 100,
@@ -93,12 +91,17 @@ const fixture = Effect.fn(function* (
           destroys++;
           Queue.offerUnsafe(destroyed, undefined);
         }
-        state() {
-          return this.running ? 2 : 0;
+        waitForExit(generation: string, options?: { signal: AbortSignal }) {
+          return new Promise<{ generation: string; success: boolean }>((resolve) => {
+            exits.push(() => resolve({ generation, success: false }));
+            options?.signal.addEventListener(
+              "abort",
+              () => resolve({ generation, success: false }),
+              { once: true },
+            );
+          });
         }
       },
-      // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the Cua SDK is a type-only import here so the test never loads its native library; 0 is the member's runtime value
-      EmbeddedDriverHostState: { Stopped: 0 },
     }),
   };
   const publisher = DesktopTelemetryPublisher.of({
@@ -117,7 +120,7 @@ const fixture = Effect.fn(function* (
   });
   const driver = yield* make(dependencies).pipe(
     Effect.provideService(DesktopTelemetryPublisher, publisher),
-    Effect.provide(environmentLayer(denyPermissions ? "darwin" : "linux")),
+    Effect.provide(environmentLayer(macPermissions ? "darwin" : "linux")),
   );
   yield* driver.listen;
   return {
@@ -130,7 +133,8 @@ const fixture = Effect.fn(function* (
     destroyed: Queue.take(destroyed),
     releaseStart: Effect.sync(() => startGate.resolve()),
     releaseStop: Effect.sync(() => stopGate.resolve()),
-    crashes,
+    exits,
+    requestedPermissions,
     counts: () => ({ starts, stops, destroys }),
   };
 });
@@ -191,8 +195,7 @@ describe("DesktopCuaDriver", () => {
         yield* test.next;
         yield* test.request("current", true);
         yield* test.next;
-        yield* Effect.sync(() => test.crashes[0]!());
-        yield* TestClock.adjust("1 second");
+        yield* Effect.sync(() => test.exits[0]!());
         const report = yield* test.next;
         assert.equal(report.status, "unavailable");
         assert.equal(report.requestId, "current");
@@ -217,15 +220,35 @@ describe("DesktopCuaDriver", () => {
     ),
   );
 
-  it.effect("reports missing permissions without constructing a native host", () =>
+  it.effect("names the missing or restart-pending permission without constructing a host", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const test = yield* fixture(false, true);
-        yield* test.request("permissions", true);
-        const report = yield* test.next;
-        assert.equal(report.status, "unavailable");
-        if (report.status !== "ready") assert.include(report.message ?? "", "Accessibility");
-        assert.deepEqual(test.counts(), { starts: 0, stops: 0, destroys: 0 });
+        const missing = yield* fixture(false, {
+          accessibility: "granted",
+          screenRecording: "denied",
+        });
+        yield* missing.request("missing", true);
+        const missingReport = yield* missing.next;
+        assert.equal(missingReport.status, "unavailable");
+        if (missingReport.status !== "ready") {
+          assert.include(missingReport.message ?? "", "needs Screen Recording");
+          assert.notInclude(missingReport.message ?? "", "Accessibility");
+        }
+        assert.deepEqual(missing.requestedPermissions, ["screen-recording"]);
+
+        const pending = yield* fixture(false, {
+          accessibility: "granted",
+          screenRecording: "restart-required",
+        });
+        yield* pending.request("pending", true);
+        const pendingReport = yield* pending.next;
+        assert.equal(pendingReport.status, "unavailable");
+        if (pendingReport.status !== "ready") {
+          assert.include(pendingReport.message ?? "", "Screen Recording is granted");
+          assert.include(pendingReport.message ?? "", "Restart ChatAndCode");
+        }
+        assert.deepEqual(pending.requestedPermissions, []);
+        assert.deepEqual(pending.counts(), { starts: 0, stops: 0, destroys: 0 });
       }),
     ),
   );
@@ -235,10 +258,10 @@ describe("DesktopCuaDriver", () => {
     () =>
       Effect.scoped(
         Effect.gen(function* () {
-          const test = yield* fixture(false, false, { holdStart: true });
+          const test = yield* fixture(false, undefined, { holdStart: true });
           yield* test.request("hanging", true);
           yield* test.starting;
-          yield* TestClock.adjust("23 seconds");
+          yield* TestClock.adjust("33 seconds");
           assert.equal((yield* test.next).status, "unavailable");
           yield* test.request("disable", false);
           yield* TestClock.adjust("3 seconds");
@@ -258,7 +281,7 @@ describe("DesktopCuaDriver", () => {
   it.effect("bounds a hanging stop and prevents another native host until cleanup settles", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const test = yield* fixture(false, false, { holdStop: true });
+        const test = yield* fixture(false, undefined, { holdStop: true });
         yield* test.request("start", true);
         yield* test.next;
         yield* test.request("stop", false);
@@ -280,7 +303,7 @@ describe("DesktopCuaDriver", () => {
   it.effect("closes its scope while start hangs and cleans up after late completion", () =>
     Effect.gen(function* () {
       const scope = yield* Scope.make();
-      const test = yield* fixture(false, false, { holdStart: true }).pipe(
+      const test = yield* fixture(false, undefined, { holdStart: true }).pipe(
         Effect.provideService(Scope.Scope, scope),
       );
       yield* test.request("start", true);

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ThreadId } from "@cctools/contracts/baseSchemas";
-
-import { clearCuaToolContext } from "./cuaToolPresentation.ts";
-import { cuaCallContext, mcpToolPresentation } from "./mcpToolPresentation.ts";
+import { mcpToolPresentation } from "./mcpToolPresentation.ts";
 
 describe("mcpToolPresentation", () => {
   it.each(["javascript:alert(1)"])("ignores an invalid logo %s", (iconUrl) => {
@@ -17,54 +14,5 @@ describe("mcpToolPresentation", () => {
       title: "get weather",
       toolSource: { key: "mcp:weather", name: "weather", kind: "integration" },
     });
-  });
-
-  it("presents browser tab calls from any provider as browser use", () => {
-    for (const [serverName, toolName] of [
-      ["chrome-devtools", "navigate_page"],
-      ["chrome_devtools", "navigate_page"],
-      [undefined, "mcp__chrome-devtools__navigate_page"],
-    ] as const) {
-      expect(mcpToolPresentation({ serverName, toolName })).toMatchObject({
-        title: "navigate page",
-        toolSurface: "browser",
-      });
-    }
-  });
-
-  it("presents Cua Driver calls from any provider as computer use in the app they drive", () => {
-    const threadId = ThreadId.make("thread-mcp-cua");
-    clearCuaToolContext(threadId);
-    // An earlier list_apps result teaches the thread which app owns pid 512.
-    cuaCallContext({
-      serverName: "cua-driver",
-      toolName: "list_apps",
-      threadId,
-      status: "completed",
-      args: {},
-      result: { apps: [{ pid: 512, name: "Safari", bundle_id: "com.apple.Safari" }] },
-    });
-    for (const [serverName, toolName] of [
-      ["cua-driver", "click"],
-      ["cua_driver", "click"],
-      [undefined, "mcp__cua-driver__click"],
-    ] as const) {
-      const presentation = mcpToolPresentation({
-        serverName,
-        toolName,
-        ...cuaCallContext({
-          serverName: serverName ?? "cua-driver",
-          toolName: "click",
-          threadId,
-          status: "running",
-          args: { pid: 512, window_id: 3 },
-        }),
-      });
-      expect(presentation).toMatchObject({
-        title: "Clicking in Safari",
-        toolSurface: "computer",
-        toolSource: { key: "native-app:com.apple.safari", kind: "computer" },
-      });
-    }
   });
 });

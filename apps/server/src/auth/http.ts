@@ -1,11 +1,13 @@
 import {
-  authScopeRequiredResponse,
   AuthAccessTokenType,
   AuthAccessWriteScope,
-  AuthStandardClientScopes,
-  AuthGrantScope,
-  mcpClientScopes,
   type AuthEnvironmentScope,
+  AuthGrantScope,
+  AuthStandardClientScopes,
+  type AuthWebSocketTicketUse,
+  authScopeDelegatedBy,
+  authScopeRequiredResponse,
+  mcpClientScopes,
 } from "@cctools/contracts/auth";
 import type { DpopFailureReason } from "@cctools/contracts/baseSchemas";
 import {
@@ -13,19 +15,19 @@ import {
   EnvironmentScopeRequiredError,
 } from "@cctools/contracts/environmentConnectHttp";
 import {
+  type EnvironmentAuthCredentialFailureReason,
   EnvironmentAuthInvalidError,
+  type EnvironmentAuthInvalidReason,
+  EnvironmentAuthenticatedAuth,
+  EnvironmentAuthenticatedPrincipal,
   EnvironmentConnectApprovalPendingError,
   EnvironmentHttpApi,
   EnvironmentInternalError,
+  type EnvironmentInternalErrorReason,
   EnvironmentOperationForbiddenError,
   EnvironmentRequestInvalidError,
-  EnvironmentResourceNotFoundError,
-  EnvironmentAuthenticatedAuth,
-  EnvironmentAuthenticatedPrincipal,
-  type EnvironmentAuthCredentialFailureReason,
-  type EnvironmentAuthInvalidReason,
-  type EnvironmentInternalErrorReason,
   type EnvironmentRequestInvalidReason,
+  EnvironmentResourceNotFoundError,
   type EnvironmentResourceNotFoundReason,
 } from "@cctools/contracts/environmentHttp";
 import { parseOAuthScope } from "@cctools/shared/oauthScope";
@@ -45,6 +47,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as SessionStore from "./SessionStore.ts";
+import * as ConnectRenewal from "./ConnectRenewal.ts";
 import { traceAuthenticatedRelayRequest, traceRelayRequest } from "../cloud/traceRelayRequest.ts";
 import { deriveAuthClientMetadata } from "./utils.ts";
 import { checkRequestDpopProof } from "./dpop.ts";
@@ -127,10 +130,20 @@ export function failEnvironmentAuthInvalid(
   );
 }
 
-export function failEnvironmentInvalidRequest(reason: EnvironmentRequestInvalidReason) {
+export function failEnvironmentInvalidRequest(
+  reason: EnvironmentRequestInvalidReason,
+  detail?: string,
+) {
   return currentEnvironmentTraceId.pipe(
     Effect.flatMap((traceId) =>
-      Effect.fail(new EnvironmentRequestInvalidError({ code: "invalid_request", reason, traceId })),
+      Effect.fail(
+        new EnvironmentRequestInvalidError({
+          code: "invalid_request",
+          reason,
+          ...(detail === undefined ? {} : { detail }),
+          traceId,
+        }),
+      ),
     ),
   );
 }
@@ -178,10 +191,13 @@ export function failEnvironmentNotFound(reason: EnvironmentResourceNotFoundReaso
  */
 export const authenticateMediaRequest =
   /* Request instrumentation already owns the span; keep this helper in that context. */
-  Effect.fnUntraced(function* (requiredScope: AuthEnvironmentScope) {
+  Effect.fnUntraced(function* (
+    requiredScope: AuthEnvironmentScope,
+    use: AuthWebSocketTicketUse = "media",
+  ) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    const session = yield* serverAuth.authenticateWebSocketUpgrade(request, "media").pipe(
+    const session = yield* serverAuth.authenticateWebSocketUpgrade(request, use).pipe(
       Effect.catch((error) =>
         Effect.gen(function* () {
           if (EnvironmentAuth.isServerAuthCredentialError(error)) {
@@ -302,6 +318,7 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
+    const connectRenewal = yield* ConnectRenewal.ConnectRenewal;
 
     return handlers
       .handle(
@@ -424,6 +441,16 @@ export const layer = HttpApiBuilder.group(
                   )
                 : undefined;
             yield* appendCredentialResponseHeaders;
+            const requestMetadata = deriveAuthClientMetadata({
+              request,
+              presented: {
+                ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
+                ...(args.payload.client_device_type
+                  ? { deviceType: args.payload.client_device_type }
+                  : {}),
+                ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
+              },
+            });
             if (args.payload.subject_token_type === AuthAccessTokenType) {
               if (requestedScopes !== undefined) {
                 return yield* failEnvironmentInvalidRequest("invalid_scope");
@@ -431,6 +458,15 @@ export const layer = HttpApiBuilder.group(
               if (!proof) {
                 yield* appendDpopChallengeHeader;
                 return yield* failEnvironmentAuthInvalid("invalid_credential");
+              }
+              if (args.payload.account_token !== undefined) {
+                return yield* connectRenewal.renew({
+                  accessToken: args.payload.subject_token,
+                  accountToken: args.payload.account_token,
+                  proofKeyThumbprint: proof.thumbprint,
+                  consumeProof: proof.consume,
+                  requestMetadata,
+                });
               }
               return yield* serverAuth.renewAccessToken(
                 args.payload.subject_token,
@@ -441,18 +477,20 @@ export const layer = HttpApiBuilder.group(
             return yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
               args.payload.subject_token,
               requestedScopes,
-              deriveAuthClientMetadata({
-                request,
-                presented: {
-                  ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
-                  ...(args.payload.client_device_type
-                    ? { deviceType: args.payload.client_device_type }
-                    : {}),
-                  ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
-                },
-              }),
+              requestMetadata,
               proof
-                ? { proofKeyThumbprint: proof.thumbprint, consumeProof: proof.consume }
+                ? {
+                    proofKeyThumbprint: proof.thumbprint,
+                    consumeProof: proof.consume,
+                    ...(args.payload.account_session === undefined
+                      ? {}
+                      : {
+                          connectApproval: {
+                            approvedAt: yield* Clock.currentTimeMillis,
+                            signInId: args.payload.account_session,
+                          },
+                        }),
+                  }
                 : undefined,
             );
           },
@@ -529,8 +567,9 @@ export const layer = HttpApiBuilder.group(
               return yield* failEnvironmentInvalidRequest("invalid_scope");
             }
             for (const delegatedScope of delegatedScopes) {
-              if (!session.scopes.has(delegatedScope)) {
-                return yield* failEnvironmentScopeRequired(delegatedScope);
+              const heldScope = authScopeDelegatedBy(delegatedScope);
+              if (!session.scopes.has(heldScope)) {
+                return yield* failEnvironmentScopeRequired(heldScope);
               }
             }
             const bindToSessionKey =

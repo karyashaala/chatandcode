@@ -11,7 +11,13 @@ import * as HttpClientError from "effect/http/HttpClientError";
 export class RelayRequestError extends Schema.TaggedError<RelayRequestError>()(
   "RelayRequestError",
   {
-    rejection: Schema.Literals(["unauthorized", "forbidden", "rejected", "unavailable"]),
+    rejection: Schema.Literals([
+      "unauthorized",
+      "forbidden",
+      "link_removed",
+      "rejected",
+      "unavailable",
+    ]),
     description: Schema.String,
     /** How long the relay asked callers to wait (`Retry-After`) before retrying. */
     retryAfterMillis: Schema.optionalKey(Schema.Number),
@@ -75,7 +81,10 @@ function recoveryHint(error: RelayProtectedError): string {
       return "Run `chatandcode connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `chatandcode connect logout`, then run `chatandcode connect` again. Restart ChatAndCode after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
       if (error.reason === "environment_key_mismatch") {
-        return "ChatAndCode Connect already has this environment linked with a different key. Unlink it in ChatAndCode Connect, then restart ChatAndCode on this machine.";
+        return "ChatAndCode Connect already has this environment linked with a different key. Unlink it in ChatAndCode Connect, run `chatandcode connect link`, then restart ChatAndCode on this machine.";
+      }
+      if (error.reason === "link_removed") {
+        return "This machine is no longer on the signed-in ChatAndCode Connect account. To add it back, run `chatandcode connect link`, then restart ChatAndCode.";
       }
       return "Check this machine's date and time, update ChatAndCode, then restart it.";
     case "RelayEnvironmentLinkProofExpiredError":
@@ -111,6 +120,13 @@ export const filterRelayResponse = Effect.fn("cloud.filter_relay_response")(func
   }
   if (response.status === 403) {
     return yield* new RelayRequestError({ rejection: "forbidden", description });
+  }
+  if (
+    Option.isSome(decoded) &&
+    decoded.value._tag === "RelayEnvironmentLinkProofInvalidError" &&
+    decoded.value.reason === "link_removed"
+  ) {
+    return yield* new RelayRequestError({ rejection: "link_removed", description });
   }
   if (
     response.status >= 400 &&

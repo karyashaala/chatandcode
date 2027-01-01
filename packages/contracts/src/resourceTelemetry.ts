@@ -595,6 +595,7 @@ export const DesktopTelemetryControlMessage = Schema.Union([
   DesktopTelemetryServerReady,
   DesktopCuaDriverRequest,
   DesktopTelemetryRevealItemInFolder,
+  DesktopCuaDriverRequest,
   DesktopTelemetrySetDiagnosticsDemand,
   DesktopTelemetrySetHostPowerIntervals,
   DesktopTelemetryRequestDesktopUpdate,

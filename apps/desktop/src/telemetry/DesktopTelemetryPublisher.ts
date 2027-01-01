@@ -1,5 +1,5 @@
-import type { HostPowerSnapshot } from "@cctools/contracts/background";
 import type { DesktopCuaDriverReport, DesktopCuaDriverRequest } from "@cctools/contracts/cua";
+import type { HostPowerSnapshot } from "@cctools/contracts/background";
 import {
   DesktopHostTelemetryMessage,
   type DesktopHostTelemetrySnapshot,

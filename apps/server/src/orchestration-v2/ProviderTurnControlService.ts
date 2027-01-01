@@ -1,4 +1,5 @@
 import { projectComposerContextForProvider } from "@cctools/shared/composerContextReferences";
+import { mentionsNativeApp } from "@cctools/shared/nativeAppMentions";
 import { Quiescence } from "@cctools/shared/Quiescence";
 import {
   MessageId,
@@ -21,6 +22,7 @@ import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@cctools/provider-core/server/ProviderAdapter";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as EventSink from "./EventSink.ts";
 import { isLaunchCompletion, withMessageReferences } from "./NotificationMailbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -118,6 +120,7 @@ export const layer: Layer.Layer<
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
+    const appMentionMachines = yield* PeerLinks.AppMentionMachines;
 
     const load = Effect.fn("ProviderTurnControlService.load")(function* (input: {
       readonly threadId: ThreadId;
@@ -456,6 +459,9 @@ export const layer: Layer.Layer<
                     projectComposerContextForProvider({
                       text: message.text,
                       records: message.context?.records ?? [],
+                      machines: mentionsNativeApp(message.context?.records ?? [])
+                        ? yield* appMentionMachines
+                        : undefined,
                     }),
                   ),
                 ),

@@ -103,8 +103,14 @@ export const layer: Layer.Layer<
       yield* sql.withTransaction(
         Effect.gen(function* () {
           const throughSequence = yield* eventStore.latestSequence();
-          yield* sql`DELETE FROM design_versions`;
-          yield* sql`DELETE FROM design_records`;
+          // Fork migration 6 creates these; migration tests that stop at an upstream id never run it.
+          const designTables = yield* sql`
+            SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'design_versions'
+          `;
+          if (designTables.length > 0) {
+            yield* sql`DELETE FROM design_versions`;
+            yield* sql`DELETE FROM design_records`;
+          }
           yield* sql`DELETE FROM orchestration_v2_projection_context_transfers`;
           yield* sql`DELETE FROM orchestration_v2_projection_context_handoffs`;
           yield* sql`DELETE FROM orchestration_v2_projection_checkpoints`;

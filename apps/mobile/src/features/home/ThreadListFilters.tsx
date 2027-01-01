@@ -69,32 +69,34 @@ export function ThreadListFilters(props: {
           }
         }}
       />
-      <ListFilterMenu
-        label={selectedProject?.label ?? gt`All projects`}
-        accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProject !== undefined}
-        actions={[
-          {
-            id: "all",
-            title: gt`All projects`,
-            state: props.selectedProjectKey === null ? "on" : "off",
-          },
-          ...props.projects.map((project) => ({
-            id: JSON.stringify(project.key),
-            title: project.label,
-            state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
-          })),
-        ]}
-        onSelect={(id) => {
-          if (id === "all") props.onProjectChange(null);
-          else {
-            const project = props.projects.find(
-              (candidate) => JSON.stringify(candidate.key) === id,
-            );
-            if (project) props.onProjectChange(project.key);
-          }
-        }}
-      />
+      {props.projects.length > 0 ? (
+        <ListFilterMenu
+          label={selectedProject?.label ?? gt`All projects`}
+          accessibilityLabel={gt`Filter threads by project`}
+          active={selectedProject !== undefined}
+          actions={[
+            {
+              id: "all",
+              title: gt`All projects`,
+              state: props.selectedProjectKey === null ? "on" : "off",
+            },
+            ...props.projects.map((project) => ({
+              id: JSON.stringify(project.key),
+              title: project.label,
+              state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
+            })),
+          ]}
+          onSelect={(id) => {
+            if (id === "all") props.onProjectChange(null);
+            else {
+              const project = props.projects.find(
+                (candidate) => JSON.stringify(candidate.key) === id,
+              );
+              if (project) props.onProjectChange(project.key);
+            }
+          }}
+        />
+      ) : null}
       {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
         <Pressable
           accessibilityRole="button"

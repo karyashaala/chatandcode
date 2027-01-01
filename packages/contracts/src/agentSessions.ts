@@ -72,6 +72,15 @@ export class AgentSessionImportProjectChangedError extends Schema.TaggedError<Ag
   }
 }
 
+export class AgentSessionImportRefusedError extends Schema.TaggedError<AgentSessionImportRefusedError>()(
+  "AgentSessionImportRefusedError",
+  { projectId: ProjectId, reason: Schema.String },
+) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+
 export const AgentSessionImportResult = Schema.Struct({
   importedCount: NonNegativeInt,
   skippedCount: NonNegativeInt,

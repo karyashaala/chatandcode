@@ -1,3 +1,4 @@
+import { WRAPPED_ENABLED } from "@cctools/shared/brand";
 import { msg } from "gt-i18n";
 import { createStackNavigator } from "nitro-ui-navigation";
 
@@ -55,6 +56,7 @@ import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.ts
 import { WorkflowsScreen } from "../features/workflows/WorkflowsScreen.tsx";
 import { WorkflowRunScreen } from "../features/workflows/WorkflowRunScreen.tsx";
 import { WorkflowStepScreen } from "../features/workflows/WorkflowStepScreen.tsx";
+import { WrappedScreen } from "../features/wrapped/WrappedScreen.tsx";
 import type { MessageResolver } from "../i18n/messages.ts";
 import type { DetailRoutes } from "../routes.ts";
 import { sideSafe } from "../ui/sideSafe.tsx";
@@ -96,6 +98,14 @@ export function detailScreens(m: MessageResolver) {
         component={NewChatEnvironmentScreen}
         options={{ title: m(msg("Environment")) }}
       />
+      {WRAPPED_ENABLED ? (
+        <DetailStack.Screen
+          name="Wrapped"
+          component={WrappedScreen}
+          getId={() => "wrapped"}
+          options={{ title: m(msg("Wrapped 2026")) }}
+        />
+      ) : null}
       {addProjectScreens(m)}
       <DetailStack.Screen
         name="Thread"

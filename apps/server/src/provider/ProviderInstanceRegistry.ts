@@ -50,6 +50,17 @@ export class ProviderInstanceRegistry extends Context.Service<
   }
 >()("chatandcode/provider/ProviderInstanceRegistry") {}
 
+export const supportsChatMode = Effect.fn("ProviderInstanceRegistry.supportsChatMode")(
+  function* (instanceId: ProviderInstanceId) {
+    const registry = yield* ProviderInstanceRegistry;
+    const instance = yield* registry.getInstance(instanceId);
+    if (instance === undefined) return false;
+    const capabilities = yield* instance.orchestrationAdapter.getCapabilities();
+    return capabilities.tools.supportsChatMode === true;
+  },
+  Effect.orElseSucceed(() => false),
+);
+
 interface InstanceSecrets {
   readonly environment: ResolvedProviderInstanceEnvironment;
   readonly config: ReadonlyArray<SettingsSecretSlot & { readonly value: string }>;
@@ -122,6 +133,9 @@ const withLivePresentation = (
       const stamped = value || (key === "displayName" ? defaultSnapshotDisplayName : undefined);
       if (stamped) next[key] = stamped;
       else delete next[key];
+    }
+    if (current.usageAccess === "denied" && snapshot.usageLimits?.needsUsageAccess) {
+      next.usageLimits = { ...snapshot.usageLimits, usageAccessDenied: true };
     }
     return next;
   };

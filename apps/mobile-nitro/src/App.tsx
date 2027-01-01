@@ -1,3 +1,4 @@
+import { WRAPPED_ENABLED } from "@cctools/shared/brand";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
@@ -35,6 +36,7 @@ import { installAppIntents } from "./features/intents/intentsRuntime.ts";
 import { GlobalVoiceInputControl } from "./features/voice/GlobalVoiceInputControl.tsx";
 import { UsageAccountScreen } from "./features/usage/UsageAccountScreen.tsx";
 import { UsageScreen } from "./features/usage/UsageScreen.tsx";
+import { WrappedScreen } from "./features/wrapped/WrappedScreen.tsx";
 import { WidgetSyncCoordinator } from "./widgets/WidgetSyncCoordinator.tsx";
 import { useMessages } from "./i18n/messages.ts";
 import { createSheetSplitNavigator } from "./navigation/createSheetSplitNavigator.tsx";
@@ -151,6 +153,13 @@ function UsageTab() {
         component={UsageAccountScreen}
         options={{ title: m(msg({ context: "screen title" })`Account`) }}
       />
+      {WRAPPED_ENABLED ? (
+        <UsageStack.Screen
+          name="Wrapped"
+          component={WrappedScreen}
+          options={{ title: m(msg("Wrapped 2026")) }}
+        />
+      ) : null}
     </UsageStack.Navigator>
   );
 }

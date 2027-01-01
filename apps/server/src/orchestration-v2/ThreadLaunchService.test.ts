@@ -373,6 +373,40 @@ it.live(
     ),
 );
 
+it.live("Chats launches use the Chats folder for both new and existing worktrees", () =>
+  Effect.gen(function* () {
+    const { chatsRoot } = yield* ManagedProjectFolders.ManagedProjectFolders;
+    const projects = yield* ProjectService.ProjectService;
+    const seedProject = projects.create({
+      commandId: CommandId.make("command:seed:chats"),
+      projectId,
+      title: "Chats",
+      workspaceRoot: chatsRoot,
+      createWorkspaceRootIfMissing: true,
+    });
+    yield* seedProject;
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    for (const workspace of [
+      { type: "worktree", baseRef: "main" },
+      { type: "existing_worktree", worktreePath: "/other" },
+    ] as const) {
+      const { threadId } = yield* launches.launch(
+        launchInput({ command: `command:chats:${workspace.type}`, message: "Start", workspace }),
+      );
+      const projection = yield* preparationSettled(threadId);
+      assert.equal(projection.runs[0]?.status, "starting");
+      assert.equal(projection.thread.projectId, projectId);
+      assert.isNull(projection.thread.worktreePath);
+    }
+  }).pipe(
+    Effect.provide(
+      McpToolkitSupport.makeMcpTestBaseLayer({
+        adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+      }),
+    ),
+  ),
+);
+
 it.live("an agent's launch never starts work above the modes it asks for", () =>
   withGitRepo("launch-mode-ceiling-", ({ repo }) => {
     const fixture = makeLaunchFixture({ workspaceRoot: repo });
@@ -685,6 +719,91 @@ it.live(
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
+);
+
+it.live.each([
+  // The agent already works in the worktree, so its packages must still finish installing.
+  {
+    name: "leaves a background setup script running",
+    holdsAgent: false,
+    expected: { phase: "done", script: "done", keepsWorktree: true },
+  },
+  {
+    name: "cancels a setup script the agent waits for",
+    holdsAgent: true,
+    expected: { phase: "cancelled", script: "skipped", keepsWorktree: false },
+  },
+])("Stop $name", ({ holdsAgent, expected }) =>
+  withGitRepo("launch-stop-setup-", ({ repo }) =>
+    Effect.gen(function* () {
+      const scriptStarted = yield* Deferred.make<void>();
+      const scriptExited = yield* Deferred.make<void>();
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        runSetup: ({ worktreePath }) =>
+          Effect.succeed({
+            status: "started" as const,
+            scriptId: "install",
+            scriptName: "Install",
+            scriptCommand: "npm install",
+            terminalId: "setup-install",
+            cwd: worktreePath,
+            async: !holdsAgent,
+            completion: Deferred.succeed(scriptStarted, undefined).pipe(
+              Effect.andThen(Deferred.await(scriptExited)),
+              Effect.as({ exitCode: 0, durationMs: 0 }),
+            ),
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const { threadId, projection } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:stop-setup",
+            thread: "thread:stop-setup",
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+        );
+        yield* Deferred.await(scriptStarted);
+        if (!holdsAgent) {
+          assert.equal((yield* preparationSettled(threadId)).runs[0]?.status, "starting");
+        }
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("command:stop-setup"),
+          threadId,
+          runId: projection.runs[0]!.id,
+        });
+        yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "run.updated" &&
+              (event.payload.status === "interrupted" || event.payload.status === "cancelled"),
+          ),
+          Stream.runHead,
+        );
+        if (!holdsAgent) yield* Deferred.succeed(scriptExited, undefined);
+        const setup = yield* tracker.stream({ threadId }).pipe(
+          Stream.filter((snapshot) => snapshot !== null && snapshot.phase !== "running"),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+        yield* tracker.awaitWorkspaceRelease(threadId);
+        const { thread } = yield* threads.getThreadProjection(threadId);
+        assert.deepEqual(
+          {
+            phase: setup!.phase,
+            script: setup!.stages.find((stage) => stage.id === "setup-script")!.status,
+            keepsWorktree: thread.worktreePath !== null,
+          },
+          expected,
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
 );
 
 const launchInExistingTaskFolder = <E>(

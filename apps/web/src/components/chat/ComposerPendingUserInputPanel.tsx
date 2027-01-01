@@ -49,12 +49,14 @@ import {
 } from "~/threadRoutes";
 import { Textarea } from "../ui/textarea";
 import { isEditableFocused } from "~/lib/editableFocus";
-import { useOwnerWindow } from "~/lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
+import { ESCAPE_LAYER_SELECTOR } from "./composerFocusRedirect";
 import ChatMarkdown from "../ChatMarkdown";
 
 interface PendingUserInputPanelProps {
+  embedded?: boolean;
   pendingUserInputs: PendingUserInput[];
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -90,6 +92,7 @@ const STEPS_WRONG_REPLY = "Something looks wrong: ";
 const HOLD_TO_CONFIRM_MS = 1500;
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
+  embedded = false,
   pendingUserInputs,
   cwd,
   threadRef,
@@ -112,6 +115,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   return (
     <ComposerPendingUserInputCard
       key={activePrompt.requestId}
+      embedded={embedded}
       prompt={activePrompt}
       cwd={cwd}
       threadRef={threadRef}
@@ -131,6 +135,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
 });
 
 const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard({
+  embedded,
   prompt,
   cwd,
   threadRef,
@@ -146,6 +151,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onSetAnswer,
   onAttach,
 }: {
+  embedded: boolean;
   prompt: PendingUserInput;
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -208,9 +214,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         autoAdvanceTimerRef.current = null;
       }
     };
-    if (disabled || activeQuestion?.id === undefined) clearAutoAdvance();
+    if (responseDisabled || activeQuestion?.id === undefined) clearAutoAdvance();
     return clearAutoAdvance;
-  }, [activeQuestion?.id, disabled]);
+  }, [activeQuestion?.id, responseDisabled]);
+
+  // oxlint-disable-next-line chatandcode/no-unreasoned-state-sync -- typing replaces the picked option, so it stops that option's auto-advance timer
+  useEffect(() => {
+    if (progress.customAnswer.length === 0 || autoAdvanceTimerRef.current === null) return;
+    window.clearTimeout(autoAdvanceTimerRef.current);
+    autoAdvanceTimerRef.current = null;
+  }, [progress.customAnswer]);
 
   // The panel's own window: a thread pop-out has its own keys and focus.
   const ownerDocument = useOwnerWindow().document;
@@ -279,9 +292,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         if (event.metaKey || event.ctrlKey || event.altKey) return;
         if (isEditableFocused(target)) return;
         if (
-          target instanceof HTMLElement &&
+          isElementOfAnyWindow(target) &&
           target.closest(
-            '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+            '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
           )
         ) {
           return;
@@ -293,6 +306,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       if (optionIndex >= activeQuestion.options.length) return;
       const option = activeQuestion.options[optionIndex];
       if (!option) return;
+      if (ownerDocument.querySelector(ESCAPE_LAYER_SELECTOR) !== null) return;
       event.preventDefault();
       if (event.repeat) return;
       selectOptionFromShortcut(activeQuestion.id, option.value ?? option.label);
@@ -365,7 +379,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             <>
               <span className="pointer-events-none flex h-5 shrink-0 items-center">
                 {multiSelect ? (
-                  <CheckboxMark checked={isSelected} variant="contrast" />
+                  <CheckboxMark checked={isSelected} />
                 ) : (
                   <OptionRadio checked={isSelected} />
                 )}
@@ -391,7 +405,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   </span>
                 ) : null}
               </div>
-              {question.id === activeQuestion.id && index < 9 ? (
+              {/* Not `shortcutOptionCount`: it also drops to 0 while responding or under Settings, which would rewrap the rows. */}
+              {question.id === activeQuestion.id && index < 9 && !embedded ? (
                 <span className="flex h-5 min-w-7 shrink-0 items-center justify-end sm:min-w-6">
                   <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                 </span>
@@ -567,294 +582,305 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       </CollapsibleTrigger>
       <CollapsiblePanel>
         {/* A new question starts at the top, not at the previous question's scroll offset. */}
-        <ComposerBanner.Scroll key={activeQuestion.id}>
-          <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
-            <div id={questionTextId}>
-              <ChatMarkdown
-                text={title}
-                cwd={cwd}
-                threadRef={threadRef}
-                lineBreaks
-                className={cn(
-                  "pt-0.5 text-foreground/85",
-                  askCard !== undefined && "font-medium",
-                  questionTextAlign,
-                )}
-              />
-            </div>
-            {activeQuestion.context ? (
-              <ChatMarkdown
-                text={activeQuestion.context}
-                cwd={cwd}
-                threadRef={threadRef}
-                className={cn("line-clamp-2 text-secondary-label", questionTextAlign)}
-              />
-            ) : null}
-            {askCard === "buttons" ? (
-              <div
-                className={cn("mt-2 flex gap-1.5", buttonsHaveDetails ? "flex-col" : "flex-wrap")}
-              >
-                {activeQuestion.options.map((option, index) => (
-                  <Button
-                    // oxlint-disable-next-line react/no-array-index-key -- a card's list never reorders and two replies may match
-                    key={index}
-                    size={buttonsHaveDetails ? "multiline" : "sm"}
-                    variant={index === filledIndex ? "default" : "outline"}
-                    disabled={responseDisabled}
-                    onClick={() => respond(option.value ?? option.label)}
-                  >
-                    {buttonsHaveDetails ? (
-                      <span className="flex min-w-0 flex-1 flex-col items-start text-start">
-                        <span>{option.label}</span>
-                        <span className="text-xs font-normal opacity-80">
-                          {[option.recommended ? gt`Recommended` : null, option.description]
-                            .filter((part) => part !== null && part !== option.label)
-                            .join(" · ")}
-                        </span>
-                      </span>
-                    ) : (
-                      option.label
+        <ComposerBanner.ScrollGroup key={activeQuestion.id}>
+          {/* The options get their room first. A longer question shrinks to this height, at most half of the group, and scrolls; `basis-[content]` keeps a shorter one at its own. */}
+          <div className="flex h-[min(5rem,20dvh)] shrink-999 basis-[content] flex-col">
+            <ComposerBanner.Scroll className="flex flex-col">
+              <ComposerBanner.Body className="ps-6 pe-4 wrap-anywhere sm:ps-5.5">
+                <div id={questionTextId}>
+                  <ChatMarkdown
+                    text={title}
+                    cwd={cwd}
+                    threadRef={threadRef}
+                    lineBreaks
+                    className={cn(
+                      "pt-0.5 text-foreground/85",
+                      askCard !== undefined && "font-medium",
+                      questionTextAlign,
                     )}
-                  </Button>
-                ))}
-              </div>
-            ) : safety ? (
-              <div className="mt-2 flex flex-col gap-1.5">
-                <dl className="grid gap-1.5">
-                  {[
-                    { term: gt`Done means`, detail: safety.done },
-                    { term: gt`I checked`, detail: safety.checked },
-                    { term: gt`Try this`, detail: safety.tryThis },
-                    { term: gt`Cost`, detail: safety.cost },
-                  ].map(({ term, detail }) =>
-                    detail ? (
-                      <div key={term} className="grid grid-cols-[5rem_1fr] gap-2">
-                        <dt className="pt-0.5 font-semibold text-2xs text-muted-foreground uppercase tracking-wider">
-                          {term}
-                        </dt>
-                        <dd>
-                          <ChatMarkdown
-                            text={detail}
-                            cwd={cwd}
-                            threadRef={threadRef}
-                            className={cn("text-foreground/85", questionTextAlign)}
-                          />
-                        </dd>
-                      </div>
-                    ) : null,
-                  )}
-                </dl>
-                {safety.tryThis !== undefined ? (
-                  <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2 font-medium text-sm">
-                    <Checkbox
-                      checked={triedIt}
-                      disabled={responseDisabled}
-                      onCheckedChange={setTriedIt}
-                    />
-                    {gt`I tried it`}
-                  </label>
+                  />
+                </div>
+                {activeQuestion.context ? (
+                  <ChatMarkdown
+                    text={activeQuestion.context}
+                    cwd={cwd}
+                    threadRef={threadRef}
+                    className={cn("line-clamp-2 text-secondary-label", questionTextAlign)}
+                  />
                 ) : null}
-                {safety.hold ? (
-                  <>
-                    <HoldToConfirmButton
-                      disabled={responseDisabled || confirmLocked}
-                      onHeld={() => respond(safety.confirm)}
-                    >
-                      {gt`Hold to ${{ confirm: safety.confirm }}`}
-                    </HoldToConfirmButton>
-                    <p className="text-center text-muted-foreground text-xs">
-                      {gt`Press and hold for 1.5 seconds. A quick tap does nothing.`}
-                    </p>
-                  </>
-                ) : (
-                  <Button
-                    size="sm"
-                    disabled={responseDisabled || confirmLocked}
-                    onClick={() => respond(safety.confirm)}
-                  >
-                    {safety.confirm.charAt(0).toUpperCase() + safety.confirm.slice(1)}
-                  </Button>
-                )}
-                {activeQuestion.options.slice(0, 2).map((option, index) => (
-                  <Button
-                    // oxlint-disable-next-line react/no-array-index-key -- a card's list never reorders and two replies may match
-                    key={index}
-                    size="sm"
-                    variant="outline"
-                    disabled={responseDisabled}
-                    onClick={() => respond(option.value ?? option.label)}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
-            ) : steps ? (
-              <div className="mt-2 flex flex-col gap-1.5">
-                <ol className="grid gap-1.5">
-                  {steps.map((step, index) => (
-                    // oxlint-disable-next-line react/no-array-index-key -- a card's list never reorders and two steps may match
-                    <li key={index} className="flex items-start gap-2">
-                      <span className="flex h-5 shrink-0 items-center">
-                        <Checkbox
-                          aria-label={gt`Step ${{ n: index + 1 }} done`}
-                          checked={doneSteps.has(index)}
-                          onCheckedChange={(checked) =>
-                            setDoneSteps((current) => {
-                              const next = new Set(current);
-                              if (checked) next.add(index);
-                              else next.delete(index);
-                              return next;
-                            })
-                          }
-                        />
-                      </span>
-                      <div
-                        className={cn(
-                          "min-w-0 flex-1",
-                          doneSteps.has(index) && "text-muted-foreground line-through",
-                        )}
-                      >
-                        <ChatMarkdown
-                          text={step.do}
-                          cwd={cwd}
-                          threadRef={threadRef}
-                          className={questionTextAlign}
-                        />
-                        {step.see ? (
-                          <ChatMarkdown
-                            text={gt`You should see ${{ see: step.see }}.`}
-                            cwd={cwd}
-                            threadRef={threadRef}
-                            className={cn("text-secondary-label text-xs", questionTextAlign)}
-                          />
-                        ) : null}
-                      </div>
-                      {step.url ? (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          render={<a href={step.url} target="_blank" rel="noopener noreferrer" />}
-                        >
-                          {gt({ context: "verb, opens a link" })`Open`}
-                          <ExternalLinkIcon aria-hidden />
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
-                <div className="flex gap-1.5 *:flex-1">
-                  {onAttach ? (
+              </ComposerBanner.Body>
+            </ComposerBanner.Scroll>
+          </div>
+          <ComposerBanner.Scroll className="flex flex-col">
+            <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
+              {askCard === "buttons" ? (
+                <div
+                  className={cn("mt-2 flex gap-1.5", buttonsHaveDetails ? "flex-col" : "flex-wrap")}
+                >
+                  {activeQuestion.options.map((option, index) => (
                     <Button
+                      // oxlint-disable-next-line react/no-array-index-key -- a card's list never reorders and two replies may match
+                      key={index}
+                      size={buttonsHaveDetails ? "multiline" : "sm"}
+                      variant={index === filledIndex ? "default" : "outline"}
+                      disabled={responseDisabled}
+                      onClick={() => respond(option.value ?? option.label)}
+                    >
+                      {buttonsHaveDetails ? (
+                        <span className="flex min-w-0 flex-1 flex-col items-start text-start">
+                          <span>{option.label}</span>
+                          <span className="text-xs font-normal opacity-80">
+                            {[option.recommended ? gt`Recommended` : null, option.description]
+                              .filter((part) => part !== null && part !== option.label)
+                              .join(" · ")}
+                          </span>
+                        </span>
+                      ) : (
+                        option.label
+                      )}
+                    </Button>
+                  ))}
+                </div>
+              ) : safety ? (
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <dl className="grid gap-1.5">
+                    {[
+                      { term: gt`Done means`, detail: safety.done },
+                      { term: gt`I checked`, detail: safety.checked },
+                      { term: gt`Try this`, detail: safety.tryThis },
+                      { term: gt`Cost`, detail: safety.cost },
+                    ].map(({ term, detail }) =>
+                      detail ? (
+                        <div key={term} className="grid grid-cols-[5rem_1fr] gap-2">
+                          <dt className="pt-0.5 font-semibold text-2xs text-muted-foreground uppercase tracking-wider">
+                            {term}
+                          </dt>
+                          <dd>
+                            <ChatMarkdown
+                              text={detail}
+                              cwd={cwd}
+                              threadRef={threadRef}
+                              className={cn("text-foreground/85", questionTextAlign)}
+                            />
+                          </dd>
+                        </div>
+                      ) : null,
+                    )}
+                  </dl>
+                  {safety.tryThis !== undefined ? (
+                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2 font-medium text-sm">
+                      <Checkbox
+                        checked={triedIt}
+                        disabled={responseDisabled}
+                        onCheckedChange={setTriedIt}
+                      />
+                      {gt`I tried it`}
+                    </label>
+                  ) : null}
+                  {safety.hold ? (
+                    <>
+                      <HoldToConfirmButton
+                        disabled={responseDisabled || confirmLocked}
+                        onHeld={() => respond(safety.confirm)}
+                      >
+                        {gt`Hold to ${{ confirm: safety.confirm }}`}
+                      </HoldToConfirmButton>
+                      <p className="text-center text-muted-foreground text-xs">
+                        {gt`Press and hold for 1.5 seconds. A quick tap does nothing.`}
+                      </p>
+                    </>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={responseDisabled || confirmLocked}
+                      onClick={() => respond(safety.confirm)}
+                    >
+                      {safety.confirm.charAt(0).toUpperCase() + safety.confirm.slice(1)}
+                    </Button>
+                  )}
+                  {activeQuestion.options.slice(0, 2).map((option, index) => (
+                    <Button
+                      // oxlint-disable-next-line react/no-array-index-key -- a card's list never reorders and two replies may match
+                      key={index}
                       size="sm"
                       variant="outline"
                       disabled={responseDisabled}
-                      onClick={onAttach}
+                      onClick={() => respond(option.value ?? option.label)}
                     >
-                      <PaperclipIcon aria-hidden />
-                      {gt({ context: "button, attaches a screenshot" })`Screenshot`}
+                      {option.label}
                     </Button>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    disabled={responseDisabled}
-                    onClick={() =>
-                      onRespond(prompt.requestId, {
-                        [activeQuestion.id]: STEPS_DONE_REPLY + stepsNote,
-                      })
-                    }
-                  >
-                    {gt`Done`}
-                  </Button>
+                  ))}
                 </div>
-                {wrongText === null ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={responseDisabled}
-                    onClick={() => setWrongText("")}
-                  >
-                    {gt`Something looks wrong`}
-                  </Button>
-                ) : (
-                  <>
-                    <Textarea
-                      size="sm"
-                      rows={2}
-                      autoFocus
-                      value={wrongText}
-                      placeholder={gt`What do you see instead?`}
-                      aria-label={gt`What do you see instead?`}
-                      onChange={(event) => setWrongText(event.target.value)}
-                    />
+              ) : steps ? (
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <ol className="grid gap-1.5">
+                    {steps.map((step, index) => (
+                      // oxlint-disable-next-line react/no-array-index-key -- a card's list never reorders and two steps may match
+                      <li key={index} className="flex items-start gap-2">
+                        <span className="flex h-5 shrink-0 items-center">
+                          <Checkbox
+                            aria-label={gt`Step ${{ n: index + 1 }} done`}
+                            checked={doneSteps.has(index)}
+                            onCheckedChange={(checked) =>
+                              setDoneSteps((current) => {
+                                const next = new Set(current);
+                                if (checked) next.add(index);
+                                else next.delete(index);
+                                return next;
+                              })
+                            }
+                          />
+                        </span>
+                        <div
+                          className={cn(
+                            "min-w-0 flex-1",
+                            doneSteps.has(index) && "text-muted-foreground line-through",
+                          )}
+                        >
+                          <ChatMarkdown
+                            text={step.do}
+                            cwd={cwd}
+                            threadRef={threadRef}
+                            className={questionTextAlign}
+                          />
+                          {step.see ? (
+                            <ChatMarkdown
+                              text={gt`You should see ${{ see: step.see }}.`}
+                              cwd={cwd}
+                              threadRef={threadRef}
+                              className={cn("text-secondary-label text-xs", questionTextAlign)}
+                            />
+                          ) : null}
+                        </div>
+                        {step.url ? (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            render={<a href={step.url} target="_blank" rel="noopener noreferrer" />}
+                          >
+                            {gt({ context: "verb, opens a link" })`Open`}
+                            <ExternalLinkIcon aria-hidden />
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="flex gap-1.5 *:flex-1">
+                    {onAttach ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={responseDisabled}
+                        onClick={onAttach}
+                      >
+                        <PaperclipIcon aria-hidden />
+                        {gt({ context: "button, attaches a screenshot" })`Screenshot`}
+                      </Button>
+                    ) : null}
                     <Button
                       size="sm"
-                      disabled={responseDisabled || wrongText.trim().length === 0}
+                      disabled={responseDisabled}
                       onClick={() =>
                         onRespond(prompt.requestId, {
-                          [activeQuestion.id]: STEPS_WRONG_REPLY + wrongText.trim() + stepsNote,
+                          [activeQuestion.id]: STEPS_DONE_REPLY + stepsNote,
                         })
                       }
                     >
-                      {gt({ context: "verb, sends the message" })`Send`}
+                      {gt`Done`}
                     </Button>
-                  </>
-                )}
-              </div>
-            ) : command ? (
-              <CommandCardActions
-                command={command}
-                requestId={prompt.requestId}
-                threadRef={threadRef}
-                disabled={responseDisabled}
-                onDismiss={onDismiss}
-              >
-                {chipsRow}
-              </CommandCardActions>
-            ) : askCard === "text" ? (
-              // The composer is the answer box, so the draft's buttons answer with its text.
-              draft !== undefined ? (
-                <div className="mt-2 flex flex-col gap-1.5">
-                  <Button
-                    size="sm"
-                    disabled={responseDisabled || (draftEdited && edit.length === 0)}
-                    onClick={() =>
-                      onRespond(prompt.requestId, {
-                        [activeQuestion.id]: draftEdited ? progress.customAnswer : LOOKS_GOOD_REPLY,
-                      })
-                    }
-                  >
-                    {draftEdited ? gt`Send my edit` : gt`Looks good`}
-                  </Button>
-                  {draftEdited ? (
+                  </div>
+                  {wrongText === null ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={responseDisabled}
-                      onClick={() => onSetAnswer(activeQuestion.id, draft)}
+                      onClick={() => setWrongText("")}
                     >
-                      {gt`Undo my edits`}
+                      {gt`Something looks wrong`}
                     </Button>
-                  ) : null}
+                  ) : (
+                    <>
+                      <Textarea
+                        size="sm"
+                        rows={2}
+                        autoFocus
+                        value={wrongText}
+                        placeholder={gt`What do you see instead?`}
+                        aria-label={gt`What do you see instead?`}
+                        onChange={(event) => setWrongText(event.target.value)}
+                      />
+                      <Button
+                        size="sm"
+                        disabled={responseDisabled || wrongText.trim().length === 0}
+                        onClick={() =>
+                          onRespond(prompt.requestId, {
+                            [activeQuestion.id]: STEPS_WRONG_REPLY + wrongText.trim() + stepsNote,
+                          })
+                        }
+                      >
+                        {gt({ context: "verb, sends the message" })`Send`}
+                      </Button>
+                    </>
+                  )}
                 </div>
-              ) : null
-            ) : (
-              shownQuestions.map((question, partIndex) => (
-                <div key={question.id} className={partIndex > 0 ? "mt-2" : undefined}>
-                  {shownQuestions.length > 1 ? (
-                    <p
-                      className={cn("pt-1 font-medium text-foreground/85", questionTextAlign)}
-                      dir={markdownProseDirection(question.question)}
+              ) : command ? (
+                <CommandCardActions
+                  command={command}
+                  requestId={prompt.requestId}
+                  threadRef={threadRef}
+                  disabled={responseDisabled}
+                  onDismiss={onDismiss}
+                >
+                  {chipsRow}
+                </CommandCardActions>
+              ) : askCard === "text" ? (
+                // The composer is the answer box, so the draft's buttons answer with its text.
+                draft !== undefined ? (
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    <Button
+                      size="sm"
+                      disabled={responseDisabled || (draftEdited && edit.length === 0)}
+                      onClick={() =>
+                        onRespond(prompt.requestId, {
+                          [activeQuestion.id]: draftEdited
+                            ? progress.customAnswer
+                            : LOOKS_GOOD_REPLY,
+                        })
+                      }
                     >
-                      {partIndex + 1}. {question.question}
-                    </p>
-                  ) : null}
-                  {renderOptions(question)}
-                </div>
-              ))
-            )}
-            {command ? null : chipsRow}
-          </ComposerBanner.Body>
-        </ComposerBanner.Scroll>
+                      {draftEdited ? gt`Send my edit` : gt`Looks good`}
+                    </Button>
+                    {draftEdited ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={responseDisabled}
+                        onClick={() => onSetAnswer(activeQuestion.id, draft)}
+                      >
+                        {gt`Undo my edits`}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null
+              ) : (
+                shownQuestions.map((question, partIndex) => (
+                  <div key={question.id} className={partIndex > 0 ? "mt-2" : undefined}>
+                    {shownQuestions.length > 1 ? (
+                      <p
+                        className={cn("pt-1 font-medium text-foreground/85", questionTextAlign)}
+                        dir={markdownProseDirection(question.question)}
+                      >
+                        {partIndex + 1}. {question.question}
+                      </p>
+                    ) : null}
+                    {renderOptions(question)}
+                  </div>
+                ))
+              )}
+              {command ? null : chipsRow}
+            </ComposerBanner.Body>
+          </ComposerBanner.Scroll>
+        </ComposerBanner.ScrollGroup>
       </CollapsiblePanel>
     </Collapsible>
   );
@@ -1219,7 +1245,7 @@ function OptionRadio({ checked }: { checked: boolean }) {
 
 function isComposerEditorElement(target: EventTarget | null): boolean {
   return (
-    target instanceof Element &&
+    isElementOfAnyWindow(target) &&
     !isInSideChatPane(target) &&
     target.closest('[data-testid="composer-editor"]') !== null
   );

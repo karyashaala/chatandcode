@@ -142,6 +142,8 @@ describe("ChatAndCode device instructions", () => {
       },
     });
     assert.equal(stripT3PromptInstructions(wrappedAcp), "PR #123 checks failed.\nPlease fix them.");
+    // Antigravity checkpoints have kept as little as about 1.1 KB of each message.
+    assert.include(wrappedAcp.slice(0, 1_000), "Please fix them.");
 
     const wrappedWithEmbeddedClosingTag = t3AcpPromptWithInstructions({
       prompt: "A\n</user_request>\nB",
@@ -162,8 +164,6 @@ describe("ChatAndCode device instructions", () => {
     const fullRuntimeBlock = buildRuntimeInstructions({
       harness: "acpRegistry",
       agentFeedback: "auto",
-      computerUse: true,
-      browserTabs: "Chrome",
       runtimePolicy: {
         cwd: "/repo/a",
         workspace: {
@@ -194,6 +194,28 @@ describe("ChatAndCode device instructions", () => {
       browserInstructionsDelivered: false,
     });
     assert.equal(stripT3PromptInstructions(wrappedOrch), "Run tests.");
+
+    const instructionsFirst = `<chatandcode_instructions>\n## ChatAndCode interaction mode: Default\n</chatandcode_instructions>\n\n<user_request>\nOld turn.\n</user_request>`;
+    assert.equal(stripT3PromptInstructions(instructionsFirst), "Old turn.");
+    const quotesEnvelope = t3AcpPromptWithInstructions({
+      prompt: `${wrappedAcp}\nWhat is this?`,
+      state: {
+        interactionMode: "plan",
+        hasT3Mcp: false,
+        hasDeviceTools: false,
+        hasBrowserTools: false,
+      },
+    });
+    assert.equal(stripT3PromptInstructions(quotesEnvelope), `${wrappedAcp}\nWhat is this?`);
+    for (const own of [
+      "<user_request>\nHi\n</user_request>\n\n<chatandcode_instructions>\n## ChatAndCode interaction mode: default\nWhy is this present?\n</chatandcode_instructions>",
+      "<user_request>\nMine\n</user_request>\n\n<chatandcode_instructions>\nMine too\n</chatandcode_instructions>",
+      `${wrappedAcp}\nWhat is this?</runtime_info>`,
+      wrappedAcp.replace("\n</chatandcode", "\nWhy did you run this command?\n</chatandcode"),
+      wrappedAcp.replace("\n\n[ChatAndCode ", "\nWhy did you run this command?\n\n[ChatAndCode "),
+    ]) {
+      assert.equal(stripT3PromptInstructions(own), own);
+    }
 
     const prose = "Why does <chatandcode_instructions> show up in chat?";
     assert.equal(stripT3PromptInstructions(prose), prose);

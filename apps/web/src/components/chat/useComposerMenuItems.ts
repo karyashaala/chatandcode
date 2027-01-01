@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@cctools/client-runtime/project-entry-path";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   legacyThreadPullRequestKey,
@@ -8,6 +9,10 @@ import {
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@cctools/client-runtime/composerThreadItems";
+import {
+  composerSearchQuery,
+  settleComposerSearch,
+} from "@cctools/client-runtime/composer-editor/trigger-continuation";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type { EnvironmentId, ProjectId, ThreadId } from "@cctools/contracts/baseSchemas";
@@ -15,6 +20,7 @@ import type { ProviderDriverKind, ProviderInstanceId } from "@cctools/contracts/
 import type { PullRequestListInput } from "@cctools/contracts/pullRequest";
 import type { ServerProvider } from "@cctools/contracts/server";
 import type { ThreadPullRequestLink } from "@cctools/contracts/threadPullRequest";
+import { WRAPPED_ENABLED } from "@cctools/shared/brand";
 import {
   composerPullRequestsFromLinks,
   filterComposerPullRequestMatches,
@@ -32,8 +38,8 @@ import {
   getProviderSlashCommandsForSlashMenu,
 } from "@cctools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
-import { useCuaApplications } from "~/state/cua";
-import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useProjects, useServerConfigs, useVisibleThreadShells } from "~/state/entities";
+import { useComputerSnapshot, useComputerSnapshots } from "~/state/computer";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
@@ -63,6 +69,13 @@ const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
 const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
+const WRAPPED_COMMAND_DESCRIPTION = msg("Open your ChatAndCode Wrapped 2026");
+const COMPOSER_APP_RESULT_LIMIT = 8;
+const COMPOSER_APP_BROWSE_LIMIT = 16;
+const COMPOSER_APP_IDLE_LIMIT = 4;
+const COMPOSER_APP_PREFIX_RE = /^apps?:(.*)$/i;
+const KNOWN_BROWSER_APP_RE =
+  /\b(?:google\s*chrome|chromium|arc|brave|microsoft\s*edge|vivaldi|opera|dia|firefox|zen\s*browser|safari)\b/i;
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -122,7 +135,8 @@ export function useComposerMenuItems({
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const pathTriggerQuery = composerTrigger?.kind === "path" ? composerTrigger.query : "";
+  const pathTriggerQuery =
+    composerTrigger?.kind === "path" ? composerSearchQuery(composerTrigger) : "";
   const pullRequestTriggerQuery =
     composerTrigger?.kind === "pull-request" ? composerTrigger.query : "";
   const pullRequestTextQuery =
@@ -135,12 +149,28 @@ export function useComposerMenuItems({
   const settledPullRequestTextQuery =
     pullRequestTextQuery === debouncedPullRequestTextQuery ? pullRequestTextQuery : null;
   const isPathTrigger = composerTriggerKind === "path";
-  const applications = useCuaApplications(isPathTrigger ? environmentId : null);
   const environmentThreadShells = useVisibleThreadShells(isPathTrigger);
   const projects = useProjects();
+  const serverConfigs = useServerConfigs();
+  const computerEnabled = serverConfigs.get(environmentId)?.settings.enableCua === true;
+  // Read apps synchronously from the warm computer snapshot so the `@` menu never shifts in two steps.
+  const computerSnapshot = useComputerSnapshot(computerEnabled ? environmentId : null);
+  // A linked machine's apps are listed only where its agent tools may drive them from here.
+  const linkedComputerSnapshots = useComputerSnapshots(
+    isPathTrigger
+      ? Array.from(linkedEnvironments.keys()).filter((linkedId) => {
+          const settings = serverConfigs.get(linkedId)?.settings;
+          return (
+            linkedId !== environmentId &&
+            settings?.enableCua === true &&
+            settings.allowRemoteComputerControl === true
+          );
+        })
+      : [],
+  );
   // Mounts older settled threads matching the mention, here and on linked machines, which shells
   // may leave out.
-  useThreadSearch(
+  const { isPending: isThreadSearchPending } = useThreadSearch(
     isPathTrigger ? [environmentId, ...linkedEnvironments.keys()] : [],
     pathTriggerQuery,
     { titlesOnly: true },
@@ -221,64 +251,144 @@ export function useComposerMenuItems({
     machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
   }));
 
-  const items = ((): ComposerCommandItem[] => {
+  const results = ((): ComposerCommandItem[] => {
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
-      const query = composerTrigger.query.toLocaleLowerCase();
+      const rawAppQuery = composerTrigger.query.trim();
+      const appPrefixMatch = COMPOSER_APP_PREFIX_RE.exec(rawAppQuery);
+      const isAppBrowseMode = appPrefixMatch !== null;
+      const appQuery = (appPrefixMatch ? appPrefixMatch[1]! : rawAppQuery).trim().toLowerCase();
+      // An answer to an agent's question carries thread links, not apps or machines.
+      const answersQuestion = questionAttachmentTarget !== null;
+      const allApps = answersQuestion
+        ? []
+        : [
+            ...(computerEnabled ? (computerSnapshot?.apps ?? []) : []).map((app) => ({
+              app,
+              environmentId,
+              machine: null,
+            })),
+            ...linkedComputerSnapshots.flatMap(([linkedId, snapshot]) =>
+              snapshot?.enabled === true
+                ? snapshot.apps.map((app) => ({
+                    app,
+                    environmentId: linkedId,
+                    machine: linkedEnvironments.get(linkedId) ?? null,
+                  }))
+                : [],
+            ),
+          ];
+      const rankedApps = allApps
+        .filter(({ app }) => {
+          if (appQuery.length === 0) return true;
+          return (
+            app.name.toLowerCase().includes(appQuery) ||
+            (app.bundleId?.toLowerCase().includes(appQuery) ?? false)
+          );
+        })
+        .toSorted((left, right) => {
+          const a = left.app;
+          const b = right.app;
+          const aName = a.name.toLowerCase();
+          const bName = b.name.toLowerCase();
+          if (appQuery.length > 0) {
+            const aExact = aName === appQuery ? 2 : aName.startsWith(appQuery) ? 1 : 0;
+            const bExact = bName === appQuery ? 2 : bName.startsWith(appQuery) ? 1 : 0;
+            if (aExact !== bExact) return bExact - aExact;
+          }
+          const aHere = left.environmentId === environmentId;
+          if (aHere !== (right.environmentId === environmentId)) return aHere ? -1 : 1;
+          const aOpen = (a.windowCount ?? 0) > 0 ? 2 : a.running ? 1 : 0;
+          const bOpen = (b.windowCount ?? 0) > 0 ? 2 : b.running ? 1 : 0;
+          if (aOpen !== bOpen) return bOpen - aOpen;
+          return a.name.localeCompare(b.name);
+        });
+      const appLimit = isAppBrowseMode
+        ? COMPOSER_APP_BROWSE_LIMIT
+        : appQuery.length === 0
+          ? COMPOSER_APP_IDLE_LIMIT
+          : COMPOSER_APP_RESULT_LIMIT;
+      const matchedAppItems = rankedApps
+        .slice(0, appLimit)
+        .map(({ app, environmentId: appEnvironmentId, machine }) => {
+          const isBrowser = KNOWN_BROWSER_APP_RE.test(app.name);
+          const appKey = app.bundleId ?? app.launchPath ?? app.name;
+          return {
+            id:
+              appEnvironmentId === environmentId
+                ? `app:${appKey}`
+                : `app:${appEnvironmentId}:${appKey}`,
+            type: "app" as const,
+            application: app,
+            environmentId: appEnvironmentId,
+            isBrowser,
+            label: app.name,
+            description:
+              machine === null
+                ? app.running
+                  ? gt`Running desktop app`
+                  : gt`Desktop app`
+                : app.running
+                  ? gt`Running desktop app on ${{ machine }}`
+                  : gt`Desktop app on ${{ machine }}`,
+          };
+        });
+      if (isAppBrowseMode && matchedAppItems.length > 0) {
+        return matchedAppItems;
+      }
+      const isNamed = (name: string) => name.toLowerCase() === appQuery;
+      // `@apps` means the folder of that name, not an app that only contains the word.
+      const appsAfterFiles =
+        !rankedApps.some(({ app }) => isNamed(app.name)) &&
+        workspaceEntries.entries.some((entry) => isNamed(basenameOfPath(entry.path)));
+      const hasStrongAppMatch =
+        appQuery.length > 0 &&
+        !appsAfterFiles &&
+        rankedApps.some(({ app }) => app.name.toLowerCase().startsWith(appQuery));
       return [
-        ...(applications.data ?? [])
-          .filter((app) => app.name.toLocaleLowerCase().includes(query))
-          .slice(0, 8)
-          .map((application) => ({
-            id: `application:${application.bundleId ?? application.launchPath ?? application.name}`,
-            type: "application" as const,
-            application,
-            environmentId,
-            label: application.name,
-            description: gt`Application`,
-          })),
+        ...(hasStrongAppMatch ? matchedAppItems : []),
         ...matchComposerThreadItems(
           {
             shells: environmentThreadShells,
             environmentId,
             linkedEnvironments,
             excludeThreadId: activeThreadId,
-            query: composerTrigger.query,
+            query: pathTriggerQuery,
             now,
             threadOpens,
           },
           messages,
         ),
-        // An answer to an agent's question carries thread links, not machines.
-        ...(questionAttachmentTarget === null && offersMachines
+        ...(!answersQuestion && offersMachines
           ? matchComposerEnvironmentItems(
               {
                 environments: mentionableEnvironments,
                 linkedEnvironments,
                 environmentId,
-                query: composerTrigger.query,
+                query: pathTriggerQuery,
               },
               messages,
             )
           : []),
+        ...(!hasStrongAppMatch && !appsAfterFiles ? matchedAppItems : []),
         ...matchComposerModelItems({
           instanceEntries: modelMentions.instanceEntries,
           modelOptionsByInstance: modelMentions.modelOptionsByInstance,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
         }),
         ...matchComposerProjectItems({
           projects,
           environmentId,
-          query: composerTrigger.query,
+          query: pathTriggerQuery,
         }).map((item) => ({
           ...item,
           pathKind: "directory" as const,
-          searchTarget: { environmentId, cwd: gitCwd, query: composerTrigger.query.trim() },
+          searchTarget: { environmentId, cwd: gitCwd, query: pathTriggerQuery.trim() },
         })),
         ...workspaceEntries.entries.map((entry) => ({
           id: `path:${entry.kind}:${entry.path}`,
           type: "path" as const,
-          path: entry.path,
+          path: projectPanelPath(entry.path),
           pathKind: entry.kind,
           searchTarget: workspaceEntries.searchedTarget,
           label: basenameOfPath(entry.path).normalize("NFC"),
@@ -286,6 +396,7 @@ export function useComposerMenuItems({
             .slice(0, Math.max(0, entry.path.lastIndexOf("/")))
             .normalize("NFC"),
         })),
+        ...(appsAfterFiles ? matchedAppItems : []),
       ];
     }
     if (composerTrigger.kind === "slash-command") {
@@ -297,6 +408,17 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
+        ...(WRAPPED_ENABLED
+          ? ([
+              {
+                id: "slash:wrapped",
+                type: "slash-command",
+                command: "wrapped",
+                label: "/wrapped",
+                description: messages(WRAPPED_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
         ...(secretAvailable
           ? ([
               {
@@ -378,7 +500,7 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
-      // T3's `/clear` replaces the provider's, which would clear a session ChatAndCode still treats as live.
+      // ChatAndCode's `/clear` replaces the provider's, which would clear a session ChatAndCode still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
@@ -475,8 +597,12 @@ export function useComposerMenuItems({
     }
     return [];
   })();
+  const { items, trigger: settledTrigger } = settleComposerSearch({
+    trigger: composerTrigger,
+    results,
+    isPending: workspaceEntries.isPending || isThreadSearchPending,
+  });
   const isLoading =
-    (isPathTrigger && applications.isPending) ||
     (composerTriggerKind === "path" && workspaceEntries.isPending) ||
     ((composerTriggerKind === "skill" || composerTriggerKind === "slash-command") &&
       workspaceSkillsScanning) ||
@@ -506,9 +632,9 @@ export function useComposerMenuItems({
         : gt`No pull requests found in this repository.`;
     }
     return composerTriggerKind === "path"
-      ? gt`No matching files, threads, or applications.`
+      ? gt`No matching files or folders.`
       : gt`No matching command.`;
   })();
 
-  return { items, isLoading, emptyState };
+  return { items, settledTrigger, isLoading, emptyState };
 }

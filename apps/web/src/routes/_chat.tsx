@@ -12,13 +12,14 @@ import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { useSidebarSectionNavigation } from "../hooks/useSidebarSectionNavigation";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
+import { isChatSideShowing, readChatRouteContext } from "../shortcuts/chatRouteCommands";
 import { registerCommands } from "../shortcuts/dispatcher";
 
-/** The Chat and Code side shortcuts, which need the hooks behind the sidebar switch. */
+/** The side switches and the Chat side's new chat, which need the hooks behind the sidebar switch. */
 function SidebarSideShortcuts() {
   const router = useRouter();
   const navigateSidebarSide = useSidebarSectionNavigation();
-  // oxlint-disable-next-line chatandcode/no-unreasoned-state-sync -- registers the Chat and Code side shortcuts with the command registry and unregisters them on unmount.
+  // oxlint-disable-next-line chatandcode/no-unreasoned-state-sync -- registers the Chat and Code side shortcuts and the Chat side's new chat with the command registry and unregisters them on unmount.
   useEffect(() => {
     const open = (side: "chat" | "code") => (event: KeyboardEvent) => {
       event.preventDefault();
@@ -26,10 +27,27 @@ function SidebarSideShortcuts() {
       void navigateSidebarSide(side);
     };
     return registerCommands(
-      { "sidebar.showChat": open("chat"), "sidebar.showCode": open("code") },
+      {
+        "sidebar.showChat": open("chat"),
+        "sidebar.showCode": open("code"),
+        "chat.new": (event) => {
+          if (
+            !isChatSideShowing() ||
+            router.state.matches.some((match) => isAppModalPage(match.pathname))
+          ) {
+            return false;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          void navigateSidebarSide("chat", { newChat: true });
+        },
+      },
       {
         when: () => !isCommandPaletteOpen(),
-        context: () => ({ usagePageOpen: router.state.location.pathname === "/usage" }),
+        context: () => ({
+          ...readChatRouteContext(router),
+          usagePageOpen: router.state.location.pathname === "/usage",
+        }),
       },
     );
   }, [navigateSidebarSide, router]);

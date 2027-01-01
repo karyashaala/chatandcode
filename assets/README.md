@@ -41,6 +41,22 @@ transparent canvas.
 
 Do not edit the generated PNG or ICO files directly.
 
+The desktop app also ships `nightly/Assets.car` or `prod/Assets.car`, which macOS 26 and newer use instead of the `.icns`. After changing an Icon Composer project, recompile its catalog with Xcode 26 or newer (shown for `nightly`):
+
+```sh
+xcrun actool assets/nightly/app-icon.icon --compile assets/nightly --app-icon app-icon \
+  --output-partial-info-plist /dev/null --target-device mac --platform macosx \
+  --minimum-deployment-target 26.0
+rm assets/nightly/app-icon.icns
+```
+
+## Phone launch screen
+
+`apps/mobile/assets/splash/welcome-{light,dark}.png` must equal frame 0 of the Welcome animation
+(`motion()` in `packages/client-runtime/src/welcomeMotion.ts`), drawn at 1920×1140 over white or
+black. After changing `welcome-motion/**/mark.png` or any other layer, rebuild both, or the logo
+jumps when Welcome opens. The splash is native, so it reaches phones only with a new store build.
+
 ## Android launcher artwork
 
 Android masks the central 72dp of a 108dp adaptive canvas, so the Icon Composer exports cannot be

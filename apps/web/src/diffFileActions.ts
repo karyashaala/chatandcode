@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@cctools/client-runtime/project-entry-path";
 import type { ScopedThreadRef } from "@cctools/contracts/environment";
 import { joinPath } from "@cctools/shared/fileLinks";
 import {
@@ -130,7 +131,7 @@ export function openDiffFilePrimaryAction({
   if (!workspaceFilePath) return;
 
   if (threadRef) {
-    useRightPanelStore.getState().openFile(threadRef, workspaceFilePath);
+    useRightPanelStore.getState().openFile(threadRef, projectPanelPath(workspaceFilePath));
     return;
   }
 

@@ -2,33 +2,33 @@
  * The Cua Driver release ChatAndCode bundles and downloads. The catalog's SDK may trail it; it checks only
  * contract and protocol versions. To bump, copy each size and SHA-256 from the release assets.
  */
-export const CUA_DRIVER_VERSION = "0.39.0";
+export const CUA_DRIVER_VERSION = "0.87.0";
 
 const ARCHIVES = {
   "darwin-universal": {
     archiveName: `cua-driver-rs-${CUA_DRIVER_VERSION}-darwin-universal-binary.tar.gz`,
-    bytes: 53_584_318,
-    sha256: "653b587615a9ccc61db959f460c4ec7277d20a65116d7ccd1efd3c31d2226a3d",
+    bytes: 38_588_745,
+    sha256: "e76bb4bda0a75246a23b89bf8145975d622545f9a0c79b6e00ef2eba7d34a24d",
   },
   "linux-x64": {
     archiveName: `cua-driver-rs-${CUA_DRIVER_VERSION}-linux-x86_64-binary.tar.gz`,
-    bytes: 38_258_555,
-    sha256: "c1c489637dc5aab59026a350463b1030a6d1635d7770639282de6c224200dad7",
+    bytes: 27_084_439,
+    sha256: "80206d5a4573f9f8ed033dcadb5b2ceb35fc0b74bfd3074756f609b5c8bed131",
   },
   "linux-arm64": {
     archiveName: `cua-driver-rs-${CUA_DRIVER_VERSION}-linux-arm64-binary.tar.gz`,
-    bytes: 37_633_247,
-    sha256: "ac64cdec870f973b5f74c77ff9aa236891739892b8a4eaf445b49d9d30b0c9dd",
+    bytes: 25_468_116,
+    sha256: "3891e5b76ecb86f8247401942aecf3a82b31945206a0191abf8e8754fc104003",
   },
   "win32-x64": {
     archiveName: `cua-driver-rs-${CUA_DRIVER_VERSION}-windows-x86_64-binary.zip`,
-    bytes: 35_838_983,
-    sha256: "fe5d277c0fbbee00a2c8a6503648f5336355f8a5d3907d91cde07a902600ab73",
+    bytes: 27_014_034,
+    sha256: "5a0ceb799f8d7660f9479e47ade86c0c8b255886147d075bcec2581b87d63f78",
   },
   "win32-arm64": {
     archiveName: `cua-driver-rs-${CUA_DRIVER_VERSION}-windows-arm64-binary.zip`,
-    bytes: 33_599_820,
-    sha256: "270900fe04b7951158f042f6575f235a8284cddab6f385473d8b44fe8c54a2d4",
+    bytes: 25_421_300,
+    sha256: "eb7b1fbc833bce6b3f945f1b87991db46761fc86867047ee725ef019e38ffcad",
   },
 } as const;
 
@@ -63,9 +63,9 @@ export function cuaDriverRelease(platform: NodeJS.Platform, arch: string): CuaDr
     url: `https://github.com/trycua/cua/releases/download/cua-driver-rs-v${CUA_DRIVER_VERSION}/${archive.archiveName}`,
     executable: windows ? "cua-driver.exe" : "cua-driver",
     requiredFiles: windows
-      ? ["cua-driver.exe", "cua-driver-uia.exe", "cua-cursor-theme.exe"]
+      ? ["cua-driver.exe", "cua-driver-uia.exe"]
       : platform === "linux"
-        ? ["cua-driver", "cua-cursor-theme", "wayland-helper/winrects@cua/extension.js"]
-        : ["cua-driver", "cua-cursor-theme"],
+        ? ["cua-driver", "wayland-helper/winrects@cua/extension.js"]
+        : ["cua-driver"],
   };
 }

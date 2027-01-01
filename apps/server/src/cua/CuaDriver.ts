@@ -3,27 +3,26 @@ import * as NodeModule from "node:module";
 import type {
   CuaDriverMcpConfiguration,
   CuaHostStatus,
+  CuaInstallStatus,
   DesktopCuaDriverReport,
 } from "@cctools/contracts/cua";
-import { BRAND } from "@cctools/shared/brand";
 import * as HostProcess from "@cctools/shared/HostProcess";
-import { cuaDriverHostOptions } from "@cctools/shared/cuaDriverHostOptions";
+import { cuaDriverHostOptions, releaseEmbeddedCuaHost } from "@cctools/shared/cuaDriverHostOptions";
 import type {
   EmbeddedCuaDriverHost,
   EmbeddedDriverConnection,
   EmbeddedDriverHostOptions,
-  EmbeddedDriverHostState,
 } from "@trycua/cua-driver/embedded";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -159,8 +158,20 @@ export class CuaDriver extends Context.Service<
     /** Why the last start failed, until a later start succeeds. */
     readonly lastFailure: Effect.Effect<Option.Option<string>>;
     readonly status: Effect.Effect<CuaHostStatus>;
+    readonly ensureInstalled: (options?: {
+      readonly reinstall?: boolean | undefined;
+    }) => Effect.Effect<CuaHostStatus>;
+    readonly onStatusChange: (listener: () => void) => () => void;
   }
 >()("chatandcode/cua/CuaDriver") {}
+
+export interface CuaDriverInstallControls {
+  readonly status: Effect.Effect<CuaInstallStatus>;
+  readonly ensureInstalled: (options?: {
+    readonly reinstall?: boolean | undefined;
+  }) => Effect.Effect<CuaInstallStatus>;
+  readonly onStatusChange?: (listener: (status: CuaInstallStatus) => void) => () => void;
+}
 
 export interface CuaDriverHost {
   readonly start: Effect.Effect<CuaDriverMcpConfiguration, CuaDriverError>;
@@ -174,6 +185,7 @@ const STOP_TIMEOUT = "5 seconds";
 /** One environment owns the host; cancelling a session only cancels its wait. */
 export const make = Effect.fn("CuaDriver.make")(function* (
   createHost: Effect.Effect<CuaDriverHost, CuaDriverError>,
+  installControls?: CuaDriverInstallControls,
 ) {
   const settings = yield* ServerSettings.ServerSettingsService;
   const changes = yield* settings.subscribeChanges;
@@ -184,6 +196,20 @@ export const make = Effect.fn("CuaDriver.make")(function* (
   const scope = yield* Effect.scope;
   const workers = yield* Scope.fork(scope);
   const mutex = yield* Semaphore.make(1);
+  const statusListeners = new Set<() => void>();
+  const notifyStatus = () => {
+    for (const listener of statusListeners) {
+      try {
+        listener();
+      } catch {
+        // Best-effort status listeners.
+      }
+    }
+  };
+  if (installControls?.onStatusChange !== undefined) {
+    const unsubscribeInstall = installControls.onStatusChange(() => notifyStatus());
+    yield* Effect.addFinalizer(() => Effect.sync(unsubscribeInstall));
+  }
   type Attempt = {
     readonly ready: Deferred.Deferred<Option.Option<CuaDriverMcpConfiguration>>;
     host?: CuaDriverHost;
@@ -195,27 +221,35 @@ export const make = Effect.fn("CuaDriver.make")(function* (
   };
   let current: Attempt | undefined;
   let closed = false;
+  let reinstallingCount = 0;
   let lastFailure: string | undefined;
+  let autoInstallFiber: Fiber.Fiber<void, never> | null = null;
 
-  const stop = (attempt: Attempt) =>
-    Effect.suspend(() => {
-      if (!attempt.host || attempt.stopped) return Effect.void;
-      attempt.stopped = true;
-      return attempt.host.stop.pipe(
-        Effect.interruptible,
-        Effect.timeout(STOP_TIMEOUT),
-        Effect.catchCause(() => Effect.logWarning("Cua Driver host cleanup did not complete.")),
-      );
-    });
+  const stop = Effect.fn("CuaDriver.stop")(function* (attempt: Attempt) {
+    if (!attempt.host || attempt.stopped) return;
+    attempt.stopped = true;
+    yield* attempt.host.stop.pipe(
+      Effect.interruptible,
+      Effect.timeout(STOP_TIMEOUT),
+      Effect.catchCause(() => Effect.logWarning("Cua Driver host cleanup did not complete.")),
+    );
+  });
 
   const revoke = mutex.withPermits(1)(
     Effect.gen(function* () {
       const previous = current;
       current = undefined;
+      lastFailure = undefined;
+      const pendingInstall = autoInstallFiber;
+      autoInstallFiber = null;
+      if (pendingInstall !== null) {
+        yield* Fiber.interrupt(pendingInstall).pipe(Effect.ignore);
+      }
       if (previous) {
         yield* Deferred.succeed(previous.ready, Option.none());
         yield* stop(previous);
       }
+      notifyStatus();
     }),
   );
 
@@ -226,7 +260,30 @@ export const make = Effect.fn("CuaDriver.make")(function* (
   );
   yield* changes.pipe(
     Stream.map((value) => value.enableCua),
-    Stream.runForEach((enabled) => (enabled ? Effect.void : revoke)),
+    Stream.changes,
+    Stream.runForEach((isEnabled) =>
+      isEnabled
+        ? Effect.gen(function* () {
+            const fiber = yield* Effect.gen(function* () {
+              if (installControls !== undefined) {
+                yield* installControls.ensureInstalled().pipe(Effect.ignore);
+              }
+              if (yield* enabled) {
+                yield* acquire.pipe(Effect.ignore);
+              }
+              notifyStatus();
+            }).pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  if (autoInstallFiber === fiber) autoInstallFiber = null;
+                }),
+              ),
+              Effect.forkIn(workers),
+            );
+            autoInstallFiber = fiber;
+          })
+        : revoke,
+    ),
     Effect.forkIn(workers, { startImmediately: true }),
   );
 
@@ -236,9 +293,16 @@ export const make = Effect.fn("CuaDriver.make")(function* (
         Effect.sync(() => {
           attempt.failure = error.message;
         });
-      // Unbounded here: a standalone server's first start downloads the driver, which has its own limit.
-      const host = yield* createHost.pipe(Effect.tapError(rememberFailure));
-      attempt.host = host;
+      // Assign attempt.host uninterruptibly so interrupting right after createHost still stops it.
+      const host = yield* Effect.uninterruptibleMask((restore) =>
+        restore(createHost.pipe(Effect.tapError(rememberFailure))).pipe(
+          Effect.tap((created) =>
+            Effect.sync(() => {
+              attempt.host = created;
+            }),
+          ),
+        ),
+      );
       if (closed || current !== attempt) {
         yield* stop(attempt);
         return;
@@ -257,16 +321,22 @@ export const make = Effect.fn("CuaDriver.make")(function* (
           }
           lastFailure = undefined;
           attempt.running = true;
+          notifyStatus();
           yield* Deferred.succeed(attempt.ready, Option.some(mcp));
         }),
       );
       if (current !== attempt) return;
-      yield* host.waitForExit;
+      yield* host.waitForExit.pipe(
+        Effect.catchCause(() =>
+          Effect.logWarning("Cua Driver exited unexpectedly; a later session can restart it."),
+        ),
+      );
       yield* mutex.withPermits(1)(
         Effect.gen(function* () {
           if (current !== attempt) return;
           current = undefined;
           yield* stop(attempt);
+          notifyStatus();
         }),
       );
     },
@@ -275,8 +345,13 @@ export const make = Effect.fn("CuaDriver.make")(function* (
         Effect.catchCause(() =>
           mutex.withPermits(1)(
             Effect.gen(function* () {
-              if (current === attempt) current = undefined;
-              lastFailure = attempt.failure ?? "Cua Driver could not start.";
+              if (current === attempt) {
+                current = undefined;
+                if (!attempt.running) {
+                  lastFailure = attempt.failure ?? "Cua Driver could not start.";
+                }
+                notifyStatus();
+              }
               yield* stop(attempt);
               yield* Deferred.succeed(attempt.ready, Option.none());
               yield* Effect.logWarning(
@@ -289,34 +364,93 @@ export const make = Effect.fn("CuaDriver.make")(function* (
   );
 
   const acquire = Effect.gen(function* () {
-    const attempt = yield* mutex
-      .withPermits(1)(
-        Effect.gen(function* () {
-          if (closed || !(yield* enabled)) return undefined;
-          if (current) return current;
-          const next: Attempt = {
-            ready: yield* Deferred.make<Option.Option<CuaDriverMcpConfiguration>>(),
-          };
-          current = next;
-          yield* launch(next).pipe(Effect.interruptible, Effect.forkIn(workers));
-          return next;
-        }),
-      )
-      .pipe(Effect.uninterruptible);
+    const attempt = yield* mutex.withPermits(1)(
+      Effect.gen(function* () {
+        if (closed || reinstallingCount > 0 || !(yield* enabled)) return undefined;
+        if (current) return current;
+        return yield* Effect.uninterruptible(
+          Effect.gen(function* () {
+            const next: Attempt = {
+              ready: yield* Deferred.make<Option.Option<CuaDriverMcpConfiguration>>(),
+            };
+            current = next;
+            yield* launch(next).pipe(Effect.interruptible, Effect.forkIn(workers));
+            return next;
+          }),
+        );
+      }),
+    );
     return attempt ? yield* Deferred.await(attempt.ready) : Option.none();
   });
 
   const platform = yield* HostProcess.Platform;
+  const readStatus = Effect.gen(function* () {
+    const install = installControls !== undefined ? yield* installControls.status : undefined;
+    return {
+      platform:
+        platform === "darwin" || platform === "linux" || platform === "win32" ? platform : "other",
+      running: current?.running === true,
+      ...(install !== undefined ? { install } : {}),
+      ...(lastFailure === undefined ? {} : { failure: lastFailure }),
+    } satisfies CuaHostStatus;
+  });
+
   return CuaDriver.of({
     enabled: enabled,
     acquire,
     lastFailure: Effect.sync(() => Option.fromNullishOr(lastFailure)),
-    status: Effect.sync(() => ({
-      platform:
-        platform === "darwin" || platform === "linux" || platform === "win32" ? platform : "other",
-      running: current?.running === true,
-      ...(lastFailure === undefined ? {} : { failure: lastFailure }),
-    })),
+    status: readStatus,
+    ensureInstalled: Effect.fn("CuaDriver.ensureInstalled")(function* (options) {
+      if (!(yield* enabled)) return yield* readStatus;
+      let install: CuaInstallStatus | undefined;
+      if (options?.reinstall === true) {
+        install = yield* Effect.acquireUseRelease(
+          Effect.sync(() => {
+            reinstallingCount += 1;
+          }),
+          () =>
+            mutex
+              .withPermits(1)(
+                Effect.gen(function* () {
+                  const previous = current;
+                  current = undefined;
+                  lastFailure = undefined;
+                  if (previous) {
+                    yield* Deferred.succeed(previous.ready, Option.none());
+                    yield* stop(previous);
+                  }
+                  notifyStatus();
+                }),
+              )
+              .pipe(
+                Effect.andThen(
+                  installControls !== undefined
+                    ? installControls.ensureInstalled(options)
+                    : Effect.undefined,
+                ),
+              ),
+          () =>
+            Effect.sync(() => {
+              reinstallingCount = Math.max(0, reinstallingCount - 1);
+            }),
+        );
+      } else if (installControls !== undefined) {
+        install = yield* installControls.ensureInstalled(options);
+      }
+      if (yield* enabled) {
+        yield* acquire.pipe(Effect.ignore);
+      }
+      notifyStatus();
+      const status = yield* readStatus;
+      // A failed reinstall leaves the old driver installed and running, which would read as success.
+      return install?.state === "error" ? { ...status, install } : status;
+    }),
+    onStatusChange: (listener) => {
+      statusListeners.add(listener);
+      return () => {
+        statusListeners.delete(listener);
+      };
+    },
   });
 });
 
@@ -324,9 +458,8 @@ type StandaloneHostModule = {
   readonly EmbeddedCuaDriverHost: {
     readonly withOptions: (
       options: EmbeddedDriverHostOptions,
-    ) => Pick<EmbeddedCuaDriverHost, "start" | "stop" | "state" | "uniffiDestroy">;
+    ) => Pick<EmbeddedCuaDriverHost, "start" | "stop" | "waitForExit" | "uniffiDestroy">;
   };
-  readonly EmbeddedDriverHostState: Pick<typeof EmbeddedDriverHostState, "Stopped">;
 };
 
 // A Node single-executable cannot `import()` the external SDK from disk, and the SDK exposes
@@ -370,18 +503,24 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
         return yield* new CuaDriverBusyError({});
       }
       const binaryPath = yield* resolveBinary;
-      const { EmbeddedCuaDriverHost, EmbeddedDriverHostState } = yield* loadEmbedded;
+      const { EmbeddedCuaDriverHost } = yield* loadEmbedded;
       const host = yield* Effect.try({
         try: () =>
           EmbeddedCuaDriverHost.withOptions(
-            cuaDriverHostOptions(binaryPath, `${BRAND.appIdBase}.server`, platform, process.env),
+            cuaDriverHostOptions(
+              binaryPath,
+              "ca.chatcode.chatandcode.server",
+              platform,
+              process.env,
+            ),
           ),
         catch: (cause) => new CuaDriverHostCreateError({ binaryPath, cause }),
       });
       occupied = true;
-      // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Stopping the host aborts its start independently of the starting fiber.
+      // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Stopping the host aborts its start and exit monitor independently of the starting fiber.
       const abort = new AbortController();
       let starting: Promise<EmbeddedDriverConnection> | undefined;
+      let monitoring: Promise<unknown> | undefined;
       let releasing: Promise<void> | undefined;
       let retired = false;
       const stop = Effect.tryPromise({
@@ -389,23 +528,14 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
           if (!releasing) {
             retired = true;
             abort.abort();
-            releasing = (async () => {
-              try {
-                await starting;
-              } catch {
-                /* Failed starts still own a host. */
-              }
-              try {
-                await host.stop();
-              } catch {
-                /* Destruction must still run. */
-              }
-              try {
-                host.uniffiDestroy();
-              } finally {
+            releasing = releaseEmbeddedCuaHost({
+              host,
+              startPromise: starting,
+              monitorPromise: monitoring,
+              onReleased: () => {
                 occupied = false;
-              }
-            })();
+              },
+            });
           }
           return releasing;
         },
@@ -419,6 +549,8 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
             starting ??= (async () => {
               const connection = await host.start({ signal: abort.signal });
               if (retired) throw new Error("Cua Driver start was revoked.");
+              monitoring = host.waitForExit(connection.generation, { signal: abort.signal });
+              void monitoring.catch(() => undefined);
               return connection;
             })();
             const connection = await starting;
@@ -427,15 +559,12 @@ export const makeStandaloneHostFactory = Effect.fn("CuaDriver.standaloneHostFact
           catch: (cause) => new CuaDriverStartError({ binaryPath, cause }),
         }),
         stop,
-        // Not the SDK's `waitForExit`: its runtime polls that native future about ten times a
-        // second and leaks a callback on every poll (~6 KB). `state()` is a synchronous call.
-        waitForExit: Effect.try({
-          try: () => retired || host.state() === EmbeddedDriverHostState.Stopped,
+        waitForExit: Effect.tryPromise({
+          try: async () => {
+            await monitoring;
+          },
           catch: (cause) => new CuaDriverExitError({ binaryPath, cause }),
-        }).pipe(
-          Effect.repeat({ until: (done) => done, schedule: Schedule.spaced("1 second") }),
-          Effect.asVoid,
-        ),
+        }),
       } satisfies CuaDriverHost;
     }),
   );
@@ -460,6 +589,15 @@ export const makeDesktopHostFactory = Effect.fn("CuaDriver.desktopHostFactory")(
     Effect.forkScoped({ startImmediately: true }),
   );
 
+  const reportsClosed = Effect.gen(function* () {
+    const health = yield* receiver.subscribeHealth;
+    if (health.latest.status === "stopped") return;
+    yield* health.changes.pipe(
+      Stream.filter((next) => next.status === "stopped"),
+      Stream.runHead,
+    );
+  }).pipe(Effect.scoped);
+
   // Subscribe once for the service, then allocate a fresh request for each lazy start.
   return Effect.gen(function* () {
     const requestId = yield* random.uuidV4();
@@ -474,7 +612,14 @@ export const makeDesktopHostFactory = Effect.fn("CuaDriver.desktopHostFactory")(
         yield* receiver
           .requestCuaDriver(requestId, true)
           .pipe(Effect.mapError((cause) => new CuaDriverDesktopRequestError({ requestId, cause })));
-        const report = yield* Deferred.await(ready);
+        const reportOption = yield* Deferred.await(ready).pipe(Effect.timeoutOption(START_TIMEOUT));
+        if (Option.isNone(reportOption)) {
+          return yield* new CuaDriverDesktopUnavailableError({
+            requestId,
+            detail: "Desktop Cua Driver timed out while starting.",
+          });
+        }
+        const report = reportOption.value;
         if (report.status === "ready") return report.mcp;
         if (report.message)
           yield* Effect.logWarning("Cua Driver host reported unavailable.", {
@@ -496,13 +641,15 @@ export const makeDesktopHostFactory = Effect.fn("CuaDriver.desktopHostFactory")(
         pending.set(stopId, stopped);
         yield* receiver.requestCuaDriver(stopId, false).pipe(
           Effect.mapError((cause) => new CuaDriverDesktopStopError({ requestId: stopId, cause })),
-          Effect.andThen(Deferred.await(stopped)),
+          // A desktop that quits closes its reports before this server stops, and stops the driver
+          // itself, so no reply can follow.
+          Effect.andThen(Effect.raceFirst(Deferred.await(stopped), reportsClosed)),
           Effect.ensuring(
             Effect.sync(() => {
               pending.delete(stopId);
               pending.delete(requestId);
               exits.delete(requestId);
-            }),
+            }).pipe(Effect.andThen(Deferred.succeed(exit, undefined))),
           ),
         );
       }),
@@ -520,7 +667,31 @@ export const layer = Layer.effect(
     // The desktop host owns the driver it bundles. Elsewhere an explicit
     // executable wins, then the pinned release ChatAndCode downloads on first use.
     if (config.mode === "desktop" && config.desktopTelemetryControlFd !== undefined) {
-      return yield* make(yield* makeDesktopHostFactory());
+      return yield* make(yield* makeDesktopHostFactory(), {
+        status: Effect.succeed({ state: "bundled" as const }),
+        ensureInstalled: () => Effect.succeed({ state: "bundled" as const }),
+      });
+    }
+    // macOS grants Screen Recording and Accessibility to the app that started the driver, so a dev
+    // server or benchmark run attaches to one an installed ChatAndCode already runs.
+    const attachedSocket = Option.getOrUndefined(
+      yield* Config.String("CHATANDCODE_CUA_DRIVER_SOCKET").pipe(Config.option),
+    )?.trim();
+    if (attachedSocket) {
+      const attached = { state: "installed" as const, detail: attachedSocket };
+      return yield* make(
+        Effect.succeed({
+          start: Effect.succeed({
+            command: "cua-driver",
+            args: [],
+            environment: [],
+            socketPath: attachedSocket,
+          }),
+          stop: Effect.void,
+          waitForExit: Effect.never,
+        }),
+        { status: Effect.succeed(attached), ensureInstalled: () => Effect.succeed(attached) },
+      );
     }
     const override = Option.getOrUndefined(
       yield* Config.String("CHATANDCODE_CUA_DRIVER_PATH").pipe(Config.option),
@@ -534,6 +705,17 @@ export const layer = Layer.effect(
           Effect.provideService(Path.Path, path),
         ),
       ),
+      override
+        ? {
+            status: Effect.succeed({ state: "installed" as const, detail: override }),
+            ensureInstalled: () =>
+              Effect.succeed({ state: "installed" as const, detail: override }),
+          }
+        : {
+            status: installation.status,
+            ensureInstalled: installation.ensureInstalled,
+            onStatusChange: installation.onStatusChange,
+          },
     );
   }),
 ).pipe(Layer.provide(CuaDriverInstallation.layer));

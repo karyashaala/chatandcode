@@ -120,8 +120,8 @@ export function ComposerContextSheet(props: {
   const locale = useFormattingLocale();
   const reviewColors = useReviewCommentColors();
   const insets = useSafeAreaInsets();
-  const { themeId, themeAppearance } = useAppearancePreferences();
-  const terminalTheme = getMobileTerminalTheme(themeId, themeAppearance);
+  const { themeId, customThemes, themeAppearance } = useAppearancePreferences();
+  const terminalTheme = getMobileTerminalTheme(themeId, themeAppearance, customThemes);
   const record = props.record;
   const localAttachment =
     record && "attachmentId" in record
@@ -403,6 +403,9 @@ export function ComposerContextSheet(props: {
             ) : null}
             {record.kind === "environment" ? (
               <ContextField label={gt({ context: "computer" })`Machine`} value={record.label} />
+            ) : null}
+            {record.kind === "app" ? (
+              <ContextField label={gt`Desktop app`} value={record.name} />
             ) : null}
             {record.kind === "skill" ? (
               <View className="gap-3">

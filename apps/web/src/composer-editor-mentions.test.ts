@@ -2,7 +2,6 @@ import { pastedSecretReference } from "@cctools/client-runtime/secret-request";
 import type { AssistantCitation } from "@cctools/contracts/assistantCitations";
 import { EnvironmentId, MessageId, ThreadId } from "@cctools/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@cctools/shared/assistantCitations";
-import { formatNativeAppMention } from "@cctools/shared/nativeAppMentions";
 import { composerMathRanges } from "@cctools/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -12,18 +11,6 @@ import {
 } from "@cctools/client-runtime/composer-editor/mentions";
 import { formatTerminalContextReference } from "./lib/terminalContext";
 import { markdownMathRanges } from "./markdown/wordsHast";
-
-it("keeps a native application reference as one composer token", () => {
-  const source = formatNativeAppMention(
-    { name: "Helium", launchPath: "C:\\Apps\\Helium\\chrome.exe" },
-    "windows",
-  );
-  expect(splitPromptIntoComposerSegments(`use ${source} please`)).toEqual([
-    { type: "text", text: "use " },
-    { type: "application", href: source.slice(source.indexOf("](") + 2, -1), source },
-    { type: "text", text: " please" },
-  ]);
-});
 
 const citation: AssistantCitation = {
   version: 1,

@@ -26,9 +26,27 @@ const EXTRA_OWNERS = [
   [/^apps\/desktop\/gnome-extension\//, ["@cctools/scripts"]],
   [/^native\/browser-secret\//, ["@cctools/desktop"]],
   [/^native\/kde-snap-shot\//, ["@cctools/desktop"]],
-  [/^native\/libghostty-vt\//, ["@cctools/web"]],
+  [/^native\/mac-modifier-pair\//, ["@cctools/desktop"]],
+  [/^native\/libghostty-vt\//, ["@cctools/web", "@cctools/mobile-nitro"]],
   // apps/server/src/cloud/ConnectReachability.test.ts checks the guide's headings.
   [/^docs\/user\/t3-connect-troubleshooting\.md$/, ["chatandcode"]],
+  // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.
+  [/^apps\/mobile\/gt\.config\.json$/, ["@cctools/mobile-nitro"]],
+  [/^apps\/mobile\/src\/i18n\/translations\//, ["@cctools/mobile-nitro"]],
+  [/^apps\/mobile\/assets\//, ["@cctools/mobile-nitro"]],
+  [
+    /^apps\/mobile\/src\/features\/(browser\/preview-stream|devices\/device-stream)\.browser\.ts$/,
+    ["@cctools/mobile-nitro"],
+  ],
+  [/^apps\/mobile\/modules\/(t3-highlights|t3-terminal)\//, ["@cctools/mobile-nitro"]],
+  [
+    /^apps\/mobile\/modules\/t3-preview-tunnel\/ios\/T3SocksListener\.swift$/,
+    ["@cctools/mobile-nitro"],
+  ],
+  [
+    /^apps\/mobile\/modules\/t3-native-controls\/android\/src\/main\/java\/com\/t3tools\/media\//,
+    ["@cctools/mobile-nitro"],
+  ],
 ];
 const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 
@@ -73,6 +91,10 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
+// The vendored terminal library, and what builds it or checks it.
+const GHOSTTY =
+  /^native\/libghostty-vt\/|^packages\/terminal-ghostty\/src\/vendor\/|^apps\/mobile\/modules\/t3-terminal\/(Vendor|scripts|android\/src\/main\/jniLibs)\/|^apps\/web\/scripts\/(build-libghostty-wasm\.sh|ghostty-write-pty\.zig)$|^\.github\/scripts\/ghostty-binaries\.sh$/;
+
 const OWN_TEST_JOB = new Set(["chatandcode", "@cctools/web", "@cctools/monorepo"]);
 // Packages whose `test` task lives in vite.config.ts (for Vite+ caching) rather than package.json scripts.
 const VITE_TASK_TEST_PACKAGES = new Set([
@@ -80,14 +102,40 @@ const VITE_TASK_TEST_PACKAGES = new Set([
   "@cctools/contracts",
   "@cctools/desktop",
   "@cctools/evals",
+  "@cctools/issue-tracker-jira",
+  "@cctools/issue-tracker-linear",
+  "@cctools/marketing",
   "@cctools/mobile",
   "@cctools/oxlint-plugin-chatandcode",
+  "@cctools/provider-acp",
+  "@cctools/provider-acp-registry",
+  "@cctools/provider-copilot",
   "@cctools/provider-core",
   "@cctools/provider-cursor",
+  "@cctools/provider-fx",
+  "@cctools/provider-kiro",
+  "@cctools/provider-muse",
   "@cctools/provider-opencode",
+  "@cctools/provider-pi",
+  "@cctools/provider-testing",
+  "@cctools/secret-provider-core",
+  "@cctools/secret-provider-onepassword",
   "@cctools/shared",
+  "@cctools/source-control-azure-devops",
+  "@cctools/source-control-bitbucket",
+  "@cctools/source-control-bitbucket-data-center",
+  "@cctools/source-control-core",
+  "@cctools/source-control-cursor-origin",
+  "@cctools/source-control-forgejo",
+  "@cctools/source-control-gitcafe",
   "@cctools/source-control-github",
   "@cctools/source-control-gitlab",
+  "@cctools/source-control-tanstack-source",
+  "@cctools/ssh",
+  "@cctools/tailscale",
+  "@cctools/task-cache",
+  "effect-acp",
+  "effect-codex-app-server",
   "chatandcode-relay",
 ]);
 
@@ -210,6 +258,7 @@ function decide(files, packages, full) {
       test_server: has("chatandcode"),
       rust: everything || rust,
       release_smoke: scriptsChanged,
+      ghostty: files === null || files.some((file) => GHOSTTY.test(file)),
       mobile_native: files === null || files.some((file) => MOBILE_NATIVE.test(file)),
     },
   };

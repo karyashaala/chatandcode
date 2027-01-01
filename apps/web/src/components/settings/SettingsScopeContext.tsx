@@ -16,9 +16,11 @@ import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
+  narrowSettingsScope,
   applyPendingScopedWrites,
   pendingScopedWritesAtom,
   resolveScopedSettingsTargets,
+  type ScopedSettingsTarget,
   selectScopedSettingsEnvironments,
 } from "./scopedSettings";
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
@@ -140,6 +142,41 @@ export function SettingsScopeProvider({
   const resolved = useResolvedSettingsScope(search, singleEnvironment);
   const value = { ...resolved, singleEnvironment, deviceOnly, selectScope: onChange };
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
+}
+
+/** Rows that read and save only the selected environments `matches` accepts; none when it takes none. */
+export function SettingsScopeSubset({
+  matches,
+  children,
+}: {
+  readonly matches: (target: ScopedSettingsTarget) => boolean;
+  readonly children: ReactNode;
+}) {
+  const value = useSettingsScope();
+  const targets = value.targets.filter(matches);
+  const target = value.target && matches(value.target) ? value.target : (targets[0] ?? null);
+  if (target === null) return null;
+  const included = new Set(targets.map(({ environmentId }) => environmentId));
+  const connectedEnvironments = value.connectedEnvironments.filter(({ environmentId }) =>
+    included.has(environmentId),
+  );
+  return (
+    <SettingsScopeContext
+      value={{
+        ...value,
+        targets,
+        target,
+        scope: narrowSettingsScope(value.scope, targets),
+        connectedEnvironments,
+        environment:
+          connectedEnvironments.find(
+            ({ environmentId }) => environmentId === target.environmentId,
+          ) ?? value.environment,
+      }}
+    >
+      {children}
+    </SettingsScopeContext>
+  );
 }
 
 export function useOptionalSettingsScope() {

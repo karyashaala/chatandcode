@@ -10,7 +10,8 @@
     "@cctools/contracts": "workspace:*",
     "@cctools/shared": "workspace:*",
     "@cctools/source-control-core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@cctools/source-control-testing": "workspace:*",

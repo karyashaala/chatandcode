@@ -1,17 +1,23 @@
 import { EnvironmentId } from "@cctools/contracts/baseSchemas";
-import { type CuaApplication } from "@cctools/contracts/cua";
+import type { AppContextRecord } from "@cctools/contracts/composerContext";
+import type { CuaApplication } from "@cctools/contracts/cua";
 import { useGT } from "gt-react";
 import { AppWindowIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
+import { cn } from "~/lib/utils";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 
 export function NativeAppIcon({
   app,
   environmentId,
+  fallback,
+  className,
 }: {
   app: CuaApplication;
   environmentId: string;
+  fallback?: ReactNode;
+  className?: string;
 }) {
   const reference =
     app.bundleId && /^[A-Za-z0-9._-]+(?:![A-Za-z0-9._-]+)?$/u.test(app.bundleId)
@@ -28,9 +34,9 @@ export function NativeAppIcon({
   return (
     <span
       aria-hidden="true"
-      className="relative inline-flex size-4 shrink-0 items-center justify-center"
+      className={cn("relative inline-flex size-4 shrink-0 items-center justify-center", className)}
     >
-      {!loaded ? <AppWindowIcon className="size-4" /> : null}
+      {!loaded ? (fallback ?? <AppWindowIcon className="size-full" />) : null}
       {url !== null && failedUrl !== url ? (
         <img
           src={url}
@@ -45,12 +51,26 @@ export function NativeAppIcon({
   );
 }
 
-export function NativeAppChip(props: { app: CuaApplication; environmentId: string }) {
+/** Inline chip for a mentioned desktop app, in the composer and in sent messages. */
+export function NativeAppChip(props: {
+  record: Pick<AppContextRecord, "environmentId" | "name" | "bundleId" | "launchPath">;
+  copyMarkdown?: string;
+}) {
   const gt = useGT();
+  const { record } = props;
+  const app = {
+    name: record.name,
+    ...(record.bundleId !== undefined ? { bundleId: record.bundleId } : {}),
+    ...(record.launchPath !== undefined ? { launchPath: record.launchPath } : {}),
+  };
   return (
-    <ContextChip kind="mention" title={gt`Application: ${{ name: props.app.name }}`}>
-      <NativeAppIcon {...props} />
-      <ContextChipLabel>{props.app.name}</ContextChipLabel>
+    <ContextChip
+      kind="mention"
+      title={gt`Application: ${{ name: record.name }}`}
+      data-markdown-copy={props.copyMarkdown}
+    >
+      <NativeAppIcon app={app} environmentId={record.environmentId} />
+      <ContextChipLabel>{record.name}</ContextChipLabel>
     </ContextChip>
   );
 }

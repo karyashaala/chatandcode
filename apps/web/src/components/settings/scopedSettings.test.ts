@@ -1,3 +1,4 @@
+import { scopedSettingsAreMixed } from "@cctools/client-runtime/scoped-settings";
 import { EnvironmentAuthorizationError } from "@cctools/contracts/auth";
 import { EnvironmentId, ProjectId } from "@cctools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
@@ -24,7 +25,6 @@ import {
   planScopedSettingsClear,
   planScopedSettingsPatch,
   resolveScopedSettingsTargets,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   selectScopedSettingsEnvironments,
 } from "./scopedSettings";

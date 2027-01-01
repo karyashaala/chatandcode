@@ -17,16 +17,20 @@ import type {
   ToolActivityIcon,
   ToolActivitySource,
 } from "@cctools/contracts/providerRuntime";
+import { systemNoticeLabel } from "@cctools/client-runtime/contract-labels";
 import { extractToolActivityPresentation } from "@cctools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@cctools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@cctools/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@cctools/shared/htmlRender";
+import type { RecordingProofReference } from "@cctools/shared/recordingProof";
+import { nodesKeepAttempts } from "@cctools/client-runtime/work-log/attempt-nodes";
 import { turnItemDetailRevision } from "@cctools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@cctools/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  recordingProofFromToolItem,
   sentMessageFromToolItem,
 } from "@cctools/shared/toolOutput";
 import {
@@ -128,6 +132,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlRender: HtmlRenderReference;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "recording-proof";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly recordingProof: RecordingProofReference;
     }
   | {
       readonly id: string;
@@ -463,7 +474,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeLabel(item.message, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {
@@ -715,6 +726,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         htmlRender,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const recordingProof =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? recordingProofFromToolItem(item)
+        : undefined;
+    if (recordingProof !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "recording-proof",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        recordingProof,
         ...attemptMetadata,
       });
       continue;
@@ -1007,7 +1035,7 @@ function reuseTimelineEntries(
     !shallow(input.anchoredMessages, before.anchoredMessages) ||
     !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
-    !shallow(input.nodes, before.nodes) ||
+    !nodesKeepAttempts(before.nodes, input.nodes, before.visibleTurnItems) ||
     !samePlanStatuses(input.plans, before.plans) ||
     input.resolve !== before.resolve
   ) {

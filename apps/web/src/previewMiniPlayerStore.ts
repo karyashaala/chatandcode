@@ -28,6 +28,7 @@ export type PreviewMiniPlayerSource =
       readonly platform: DevicePlatform;
       readonly name: string;
     }
+  /** The window an agent drives on the environment's computer; there is one per environment. */
   | { readonly kind: "computer" };
 
 export interface PreviewMiniPlayerState {

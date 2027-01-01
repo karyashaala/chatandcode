@@ -5,12 +5,17 @@ import { EnvironmentId, ProjectId, RunId, ThreadId } from "@cctools/contracts/ba
 import { ProviderInstanceId } from "@cctools/contracts/providerInstance";
 import type { ThreadTitleRegenerationOutcome } from "@cctools/contracts/threadTitle";
 import * as Cause from "effect/Cause";
+import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { createPendingThreadOrderHold } from "@cctools/client-runtime/state/thread-order-hold";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
   connectedEnvironmentIds: [] as EnvironmentId[],
   pendingOrder: null as object | null,
+  /** A case that needs the real pending-order hold sets this; others get the stub hold. */
+  beginRealHold: undefined as ((pending: never) => unknown) | undefined,
   dropBusy: false,
   holdingRows: false,
   /** Rows a replay keeps held after the latest rows show. */
@@ -22,6 +27,7 @@ const state = vi.hoisted(() => ({
   onArchivedRefresh: undefined as (() => void) | undefined,
   scopes: new Map<string, Set<string>>(),
   shells: [] as EnvironmentThreadShell[],
+  projects: [] as { environmentId: string; id: string; workspaceRoot: string }[],
   requests: [] as {
     action: string;
     environmentId: string;
@@ -81,6 +87,9 @@ vi.mock("../../state/presentation", () => ({
 vi.mock("../../state/server", () => ({
   environmentServerConfigsAtom: "server-configs",
 }));
+vi.mock("../../state/projects", () => ({
+  environmentProjects: { projectsAtom: "projects" },
+}));
 vi.mock("../../state/atom-registry", async () => {
   const registry = (await import("effect/reactivity")).AtomRegistry.make();
   const stub = {
@@ -96,24 +105,27 @@ vi.mock("../../state/atom-registry", async () => {
             ? state.holdingRows
             : atom === "thread-shells"
               ? state.shells
-              : atom === "queued-thread-keys" || atom === "pending-sync"
-                ? new Set<string>()
-                : new Map(
-                    [...state.scopes.keys()].map((environmentId) => [
-                      environmentId,
-                      {
-                        environment: {
-                          capabilities: {
-                            threadSettlement: true,
-                            threadSnooze: true,
-                            threadPinning: true,
-                            threadPinReorder: true,
-                            threadTitleRegeneration: true,
+              : atom === "projects"
+                ? state.projects
+                : atom === "queued-thread-keys" || atom === "pending-sync"
+                  ? new Set<string>()
+                  : new Map(
+                      [...state.scopes.keys()].map((environmentId) => [
+                        environmentId,
+                        {
+                          chatsWorkspaceRoot: "/chats",
+                          environment: {
+                            capabilities: {
+                              threadSettlement: true,
+                              threadSnooze: true,
+                              threadPinning: true,
+                              threadPinReorder: true,
+                              threadTitleRegeneration: true,
+                            },
                           },
                         },
-                      },
-                    ]),
-                  ),
+                      ]),
+                    ),
   };
   // Real atoms such as composerDraftsAtom go to a real registry; strings are stubbed state.
   return {
@@ -136,7 +148,8 @@ vi.mock("../../state/use-thread-outbox", () => ({ queuedThreadKeysAtom: "queued-
 vi.mock("../../state/thread-order", () => ({
   threadDropBusyAtom: "thread-drop-busy",
   getPendingThreadOrder: () => state.pendingOrder,
-  beginPendingThreadOrder: () => {
+  beginPendingThreadOrder: (pending: never) => {
+    if (state.beginRealHold) return state.beginRealHold(pending);
     state.pendingOrder = {};
     return {
       isPending: () => state.pendingOrder !== null,
@@ -240,6 +253,7 @@ beforeEach(() => {
   state.archivedRefreshes = [];
   state.onArchivedRefresh = undefined;
   state.pendingOrder = null;
+  state.beginRealHold = undefined;
   state.dropBusy = false;
   state.holdingRows = false;
   state.heldReplay = false;
@@ -249,6 +263,7 @@ beforeEach(() => {
   ]);
   state.requests = [];
   state.shells = [];
+  state.projects = [];
   state.dialogs = [];
   state.alerts = [];
   state.afterRequest = undefined;
@@ -320,6 +335,58 @@ describe("pinned thread operation permissions", () => {
     expect(state.requests).toEqual([
       expect.objectContaining({ action: "reorderPin", environmentId: primaryEnvironmentId }),
     ]);
+  });
+
+  it("steps a pinned chat above the chat before it, past a pinned code thread", async () => {
+    state.projects = [
+      { environmentId: primaryEnvironmentId, id: "chats", workspaceRoot: "/chats" },
+      { environmentId: primaryEnvironmentId, id: "project", workspaceRoot: "/code" },
+    ];
+    const pinnedAt = "2026-09-02T00:00:00.000Z";
+    const chatsProjectId = ProjectId.make("chats");
+    const moved = makeThread({ projectId: chatsProjectId, pinnedAt, pinOrderKey: "t" });
+    state.shells = [
+      makeThread({
+        id: ThreadId.make("earlier-chat"),
+        projectId: chatsProjectId,
+        pinnedAt,
+        pinOrderKey: "g",
+      }),
+      makeThread({ id: ThreadId.make("code-thread"), pinnedAt, pinOrderKey: "m" }),
+      moved,
+    ];
+    // The real hold re-reads every shell of the section, both sides, before each command.
+    const registry = AtomRegistry.make();
+    const shellsAtom = Atom.make(state.shells);
+    const hold = createPendingThreadOrderHold({
+      registry,
+      threadsAtom: shellsAtom,
+      serverConfigsAtom: Atom.make(new Map()),
+      label: "test:pending-thread-order",
+    });
+    state.beginRealHold = hold.beginPendingThreadOrder as typeof state.beginRealHold;
+    let heldOrder: readonly string[] | undefined;
+    state.afterRequest = () => {
+      heldOrder = registry.get(hold.pendingThreadOrderAtom)?.orderedIds;
+      state.shells = state.shells.map((shell) =>
+        shell === moved ? { ...moved, pinOrderKey: "d" } : shell,
+      );
+      registry.set(shellsAtom, state.shells);
+    };
+
+    expect(await useThreadListActions().moveThread(moved, "up")).toBe(true);
+    expect(state.requests).toEqual([
+      expect.objectContaining({
+        action: "reorderPin",
+        input: expect.objectContaining({ threadId: "thread", orderKey: "d" }),
+      }),
+    ]);
+    // The hold ranks the chats in their new order; the code side keeps its own list's order.
+    expect(heldOrder).toEqual([
+      `${primaryEnvironmentId}:thread`,
+      `${primaryEnvironmentId}:earlier-chat`,
+    ]);
+    expect(registry.get(hold.pendingThreadOrderAtom)).toBeNull();
   });
 });
 

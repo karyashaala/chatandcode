@@ -6,7 +6,6 @@ import {
   type ExtensionAPI,
   type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -333,139 +332,6 @@ function createMcpClient(endpoint: string, token: string) {
   };
 }
 
-/** A newline-delimited JSON-RPC client for a stdio MCP server, started on first use. */
-function createStdioMcpClient(spec: {
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-}) {
-  let nextId = 1;
-  let child: NodeChildProcess.ChildProcess | undefined;
-  const waiting = new Map<
-    number,
-    { resolve: (value: unknown) => void; reject: (error: Error) => void }
-  >();
-
-  const failAll = (error: Error) => {
-    for (const pending of waiting.values()) pending.reject(error);
-    waiting.clear();
-  };
-  const start = async () => {
-    // Loaded on first use, so sessions without computer use never touch it.
-    const { spawn } = await import("node:child_process");
-    const current = spawn(spec.command, spec.args, {
-      env: { ...process.env, ...spec.env },
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    child = current;
-    let buffer = "";
-    current.stdout?.setEncoding("utf8");
-    current.stdout?.on("data", (chunk: string) => {
-      buffer += chunk;
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        let message: JsonRpcResponse;
-        try {
-          message = JSON.parse(line) as JsonRpcResponse;
-        } catch {
-          continue;
-        }
-        const pending = typeof message.id === "number" ? waiting.get(message.id) : undefined;
-        if (pending === undefined) continue;
-        waiting.delete(message.id as number);
-        if (message.error) pending.reject(new Error(message.error.message ?? "MCP error"));
-        else pending.resolve(message.result);
-      }
-    });
-    // Only the current driver's exit fails calls: a replaced one's late exit
-    // must not fail the calls already waiting on its replacement.
-    const stopped = () => {
-      if (child !== current) return;
-      child = undefined;
-      failAll(new Error("Cua Driver stopped. Call the tool again to start a new session."));
-    };
-    current.on("exit", stopped);
-    current.on("error", stopped);
-  };
-  const request = async (method: string, params?: unknown, signal?: AbortSignal) => {
-    if (child === undefined) await start();
-    return new Promise<unknown>((resolve, reject) => {
-      const id = nextId++;
-      waiting.set(id, { resolve, reject });
-      signal?.addEventListener("abort", () => {
-        if (waiting.delete(id)) reject(new Error("Aborted"));
-      });
-      child?.stdin?.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
-    });
-  };
-  const notify = (method: string, params?: unknown) => {
-    child?.stdin?.write(JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n");
-  };
-
-  const connect = async (signal?: AbortSignal) => {
-    await request(
-      "initialize",
-      {
-        protocolVersion: PROTOCOL,
-        capabilities: {},
-        clientInfo: { name: "t3-pi-mcp", version: "1.0.0" },
-      },
-      signal,
-    );
-    notify("notifications/initialized", {});
-  };
-
-  return {
-    connect,
-    async listTools(signal?: AbortSignal) {
-      const result = (await request("tools/list", {}, signal)) as { tools?: McpTool[] } | undefined;
-      return result?.tools ?? [];
-    },
-    async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal) {
-      // A driver that exited (the session ended) starts again and needs a handshake.
-      if (child === undefined) await connect(signal);
-      return request("tools/call", { name, arguments: args }, signal);
-    },
-    close() {
-      const current = child;
-      child = undefined;
-      current?.kill();
-      failAll(new Error("Cua Driver stopped. Call the tool again to start a new session."));
-    },
-  };
-}
-
-type StdioSpec = {
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-  browserName?: string;
-};
-
-function stdioSpec(variable: string): StdioSpec | undefined {
-  const raw = env(variable);
-  if (raw === undefined) return undefined;
-  try {
-    const parsed = JSON.parse(raw) as {
-      command?: unknown;
-      args?: unknown;
-      env?: unknown;
-      browserName?: unknown;
-    };
-    if (typeof parsed.command !== "string" || !Array.isArray(parsed.args)) return undefined;
-    return {
-      command: parsed.command,
-      args: parsed.args.map(String),
-      env: (parsed.env ?? {}) as Record<string, string>,
-      ...(typeof parsed.browserName === "string" ? { browserName: parsed.browserName } : {}),
-    };
-  } catch {
-    return undefined;
-  }
-}
-
 export default async function t3McpExtension(pi: ExtensionAPI) {
   // RPC has no trust prompt, so Pi skips an untrusted folder's protected resources. Session
   // replacement reruns this factory without project_trust, and ChatAndCode drops notices outside a turn,
@@ -485,15 +351,35 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     );
   });
 
+  // Mentions in inline handoff history are history, not this turn's skill, and `$name` in code is a
+  // variable. ChatAndCode parses the code, as start and end offsets after the history. Both are for the next
+  // input only, and only if no other extension changed its length, or they could hide a skill.
+  let inlineContext: { length: number; promptLength: number; code: number[] } | undefined;
+  pi.registerCommand(piMcpConfig.INLINE_CONTEXT_COMMAND, {
+    description: "Tell ChatAndCode's skill loader which parts of the next prompt name no skill",
+    handler: async (args) => {
+      const [length = 0, promptLength = 0, ...code] = args.trim().split(" ").map(Number);
+      inlineContext = { length, promptLength, code };
+    },
+  });
+
   // Keep skill chips in the request. Pi expands only one leading /skill:
   // command, so use its own frontmatter loader for every selected chip here.
   pi.on("input", async (event, ctx) => {
-    if (!/\p{Sc}/u.test(event.text)) return;
+    const context = inlineContext?.promptLength === event.text.length ? inlineContext : undefined;
+    inlineContext = undefined;
+    const ownText = event.text.slice(context?.length ?? 0);
+    const code = context?.code ?? [];
+    if (!/\p{Sc}/u.test(ownText)) return;
     const commands = pi.getCommands().filter((command) => command.source === "skill");
     const nativeSkill = /^\/skill:([^ ]+)(?: |$)/.exec(event.text)?.[1];
     const seen = new Set<string>(nativeSkill === undefined ? [] : [nativeSkill]);
     const blocks: string[] = [];
-    for (const match of event.text.matchAll(PI_SKILL_MENTION_PATTERN)) {
+    let passed = 0;
+    for (const match of ownText.matchAll(PI_SKILL_MENTION_PATTERN)) {
+      // Inside a range, an odd number of its sorted boundaries has passed.
+      while (code[passed] !== undefined && code[passed]! <= match.index) passed++;
+      if (passed % 2 === 1) continue;
       // Trim prose punctuation in one pass; a regex boundary here rescans long punctuation runs.
       const token = match[1] ?? "";
       let end = token.length;
@@ -975,51 +861,6 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     }
   });
 
-  // Cua Driver and browser tabs, registered as mcp__<server>__<tool> like
-  // other harnesses name them. Screenshots pass through as image content.
-  const attach = async (server: string, spec: StdioSpec | undefined) => {
-    if (spec === undefined) return false;
-    const client = createStdioMcpClient(spec);
-    pi.on("session_shutdown", () => client.close());
-    try {
-      const signal = AbortSignal.timeout(20_000);
-      await client.connect(signal);
-      for (const tool of await client.listTools(signal)) {
-        const name = tool.name;
-        const description = tool.description ?? name;
-        pi.registerTool({
-          name: `mcp__${server}__${name}`,
-          label: name,
-          description,
-          promptSnippet: description.split("\n")[0] ?? name,
-          parameters: jsonSchemaToTypebox(tool.inputSchema),
-          async execute(_toolCallId, params, signal) {
-            const result = await client.callTool(
-              name,
-              (params ?? {}) as Record<string, unknown>,
-              signal,
-            );
-            return {
-              content: mcpModelContent(result),
-              details: { server, tool: name },
-              ...(isMcpToolError(result) ? { isError: true } : {}),
-            };
-          },
-        });
-      }
-      return true;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      pi.on("session_start", async (_event, ctx) => {
-        ctx.ui.notify(`${server} unavailable: ${message}`, "warning");
-      });
-      return false;
-    }
-  };
-  const computerUse = await attach("cua-driver", stdioSpec(piMcpConfig.CUA_ENV));
-  const tabs = stdioSpec(piMcpConfig.BROWSER_TABS_ENV);
-  const browserTabs = (await attach("chrome-devtools", tabs)) ? tabs?.browserName : undefined;
-
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
@@ -1030,10 +871,6 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       orchestration +
       "\n\n" +
       piMcpConfig.PULL_REQUEST_LINKING_INSTRUCTIONS +
-      (computerUse ? "\n\n" + piMcpConfig.COMPUTER_USE_INSTRUCTIONS : "") +
-      (browserTabs
-        ? "\n\n" + piMcpConfig.BROWSER_TABS_INSTRUCTIONS.replace("BROWSER_NAME", browserTabs)
-        : "") +
       (env(piMcpConfig.BROWSER_TOOLS_ENV) === "1" ? "\n\n" + piMcpConfig.BROWSER_INSTRUCTIONS : "");
     const sections = event.systemPromptOptions?.sections;
     if (

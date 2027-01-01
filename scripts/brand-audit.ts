@@ -152,6 +152,8 @@ const AUDIT_PATTERNS: ReadonlyArray<AuditPattern> = [
   },
   { id: "cli-command-v", source: `command -v ${legacyLower}\\b`, replacement: replaceCliToken },
   { id: "cli-quoted", source: `"${legacyLower}"` },
+  // First points of the upstream logo outline, as SVG (space) or Android vector (comma) path data.
+  { id: "logo-shape", source: "M33\\.4509[ ,]93" },
 ];
 
 const AUDIT_PATTERN_IDS = AUDIT_PATTERNS.map((pattern) => pattern.id);
@@ -168,12 +170,13 @@ export class BrandAuditAllowlistError extends Schema.TaggedError<BrandAuditAllow
 export class BrandAuditGitError extends Schema.TaggedError<BrandAuditGitError>()(
   "BrandAuditGitError",
   {
+    command: Schema.String,
     exitCode: Schema.Int,
     stderr: Schema.String,
   },
 ) {
   override get message(): string {
-    return `git ls-files failed with exit code ${this.exitCode}: ${this.stderr}`;
+    return `git ${this.command} failed with exit code ${this.exitCode}: ${this.stderr}`;
   }
 }
 
@@ -202,6 +205,27 @@ export class BrandAuditPatternFilterError extends Schema.TaggedError<BrandAuditP
     return `${this.option} glob "${this.glob}" matched no pattern ids. Valid ids: ${AUDIT_PATTERN_IDS.join(", ")}.`;
   }
 }
+
+const PICTURE_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".ico",
+  ".icns",
+  ".svg",
+  ".car",
+  ".pdf",
+  ".mp4",
+]);
+
+/** Pictures can hold a logo no text pattern sees, so someone has to look at each one. */
+export const picturesToReview = (paths: ReadonlyArray<string>) =>
+  paths.filter(
+    (path) =>
+      !path.startsWith(".repos/") && PICTURE_EXTENSIONS.has(NodePath.extname(path).toLowerCase()),
+  );
 
 const BINARY_EXTENSIONS = new Set([
   ".png",
@@ -460,24 +484,29 @@ const repositoryRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("..", import.meta.url))),
 );
 
-const trackedFiles = Effect.fn("brandAudit.trackedFiles")(function* (root: string) {
+const gitPaths = Effect.fn("brandAudit.gitPaths")(function* (
+  root: string,
+  args: ReadonlyArray<string>,
+) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const child = yield* spawner.spawn(
-    ChildProcess.make("git", ["ls-files", "-z", "-t"], { cwd: root }),
-  );
+  const child = yield* spawner.spawn(ChildProcess.make("git", args, { cwd: root }));
   const [stdout, stderr, exitCode] = yield* Effect.all(
     [collectStreamAsString(child.stdout), collectStreamAsString(child.stderr), child.exitCode],
     { concurrency: "unbounded" },
   );
   if (Number(exitCode) !== 0) {
     return yield* new BrandAuditGitError({
+      command: args[0] ?? "",
       exitCode: Number(exitCode),
       stderr: stderr.trim(),
     });
   }
+  return stdout.split("\0").filter((entry) => entry.length > 0);
+});
+
+const trackedFiles = Effect.fn("brandAudit.trackedFiles")(function* (root: string) {
   // `-t` tags files a sparse checkout left off disk (CI's lint job skips vendored `.a` files) with "S".
-  return stdout
-    .split("\0")
+  return (yield* gitPaths(root, ["ls-files", "-z", "-t"]))
     .filter((entry) => entry.length > 2 && !entry.startsWith("S "))
     .map((entry) => entry.slice(2))
     .filter((filePath) => !shouldSkipPath(filePath));
@@ -552,6 +581,7 @@ export const runBrandAudit = Effect.fn("runBrandAudit")(function* (
     readonly list: boolean;
     readonly fix: boolean;
     readonly dryRun: boolean;
+    readonly picturesSince?: Option.Option<string>;
   },
 ) {
   const invalidFilter = patternFilterError(options);
@@ -567,6 +597,22 @@ export const runBrandAudit = Effect.fn("runBrandAudit")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* repositoryRoot;
+  if (options.picturesSince !== undefined && Option.isSome(options.picturesSince)) {
+    const pictures = picturesToReview(
+      yield* gitPaths(root, [
+        "diff",
+        "--name-only",
+        "-z",
+        "--diff-filter=d",
+        "--end-of-options",
+        options.picturesSince.value,
+        "--",
+      ]),
+    );
+    for (const picture of pictures) yield* Console.log(picture);
+    yield* Console.log(`Pictures to look at: ${pictures.length}`);
+    return { hits: [], allowlistedTotal: 0 };
+  }
   const allowlistSource = yield* fs.readFileString(path.join(root, "scripts/brand-allowlist.json"));
   const allowlist = yield* Effect.try({
     try: () => loadBrandAllowlist(allowlistSource),
@@ -640,6 +686,12 @@ export const brandAuditCommand = Command.make(
         "With --fix, print replacements without writing files; filters are optional.",
       ),
       Flag.withDefault(false),
+    ),
+    picturesSince: Flag.String("pictures-since").pipe(
+      Flag.withDescription(
+        "List pictures added or changed since a git ref, to check by eye, and skip the text audit.",
+      ),
+      Flag.optional,
     ),
     strict: Flag.Boolean("strict").pipe(
       Flag.withDescription("Exit with an error when non-allowlisted hits remain."),

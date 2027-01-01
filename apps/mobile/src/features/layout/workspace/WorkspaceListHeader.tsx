@@ -57,7 +57,7 @@ function SidebarColumnHeader(
 
   return (
     <NativeStackScreenOptions
-      optionsVersion={[items, sidebar.width]}
+      optionsVersion={[items, sidebar.width, props.tabs]}
       options={{
         ...getConnectionAwareBrandHeaderOptions({
           headerWidth: sidebar.width,
@@ -65,6 +65,7 @@ function SidebarColumnHeader(
           onOpenEnvironments: props.onOpenEnvironments,
           fallbackTitleStyle: { fontSize: 18, fontWeight: "800" },
           resolve: m,
+          tabs: props.tabs,
         }),
         headerSearchBarOptions: {
           ref: searchBarRef,

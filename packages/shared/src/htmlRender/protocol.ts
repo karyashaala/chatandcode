@@ -16,3 +16,4 @@ export const FILE_PREVIEW_SCROLL_METHOD = "chatandcode/notifications/file-previe
 export const FILE_PREVIEW_RESTORE_SCROLL_METHOD = "chatandcode/file-preview/restore-scroll";
 export const FILE_PREVIEW_SCROLL_RESTORED_METHOD =
   "chatandcode/notifications/file-preview-scroll-restored";
+export const SELECTION_METHOD = "chatandcode/notifications/selection";

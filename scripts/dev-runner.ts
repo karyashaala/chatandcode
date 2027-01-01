@@ -344,7 +344,8 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   // The server stores an explicit home's state in userdata, which for ~/.chatandcode is the live
   // install. Left implicit, dev state goes to ~/.chatandcode/dev.
   const isLiveHome =
-    resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".chatandcode");
+    path.resolve(resolvedBaseDir) ===
+    path.resolve(yield* HostProcess.HomeDirectory, ".chatandcode");
   if (configuredBaseDir !== undefined && !isLiveHome) {
     output.CHATANDCODE_HOME = resolvedBaseDir;
   } else {

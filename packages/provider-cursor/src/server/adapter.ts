@@ -52,10 +52,7 @@ import * as Stream from "effect/Stream";
 import * as ProviderContinuationRequests from "@cctools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderHost from "@cctools/provider-core/server/ProviderHost";
 import { backgroundWorkNotification } from "@cctools/provider-core/server/notification";
-import {
-  cuaCallContext,
-  mcpToolPresentation,
-} from "@cctools/provider-core/server/mcpToolPresentation";
+import { mcpToolPresentation } from "@cctools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@cctools/provider-core/server/McpProviderSessions";
 import * as McpProviderSession from "@cctools/provider-core/server/mcpSession";
 import type { CursorEnabledPlugin } from "./enabledPlugins.ts";
@@ -163,7 +160,6 @@ export function cursorMcpServers(
         Authorization: session.authorizationHeader,
       },
     },
-    ...McpProviderSession.localStdioMcpServers(session),
   };
 }
 
@@ -398,6 +394,22 @@ function cursorToolOutput(toolCall: ToolCall): unknown {
   return result.status === "success" ? result.value : result.error;
 }
 
+const CURSOR_ERROR_CONTEXT_KEYS = new Set(["command", "workingDirectory", "isReadonly", "path"]);
+
+/** The SDK sends `message`; the steps saved for a subagent hold `error` or `errorMessage`. */
+function cursorErrorReason(error: unknown): string | undefined {
+  const [reason, ...others] = Object.entries(unknownRecord(error) ?? {}).filter(
+    ([key]) => !CURSOR_ERROR_CONTEXT_KEYS.has(key),
+  );
+  if (reason === undefined || others.length > 0) return undefined;
+  const [key, text] = reason;
+  return ["message", "error", "errorMessage"].includes(key) &&
+    typeof text === "string" &&
+    text.trim().length > 0
+    ? text
+    : undefined;
+}
+
 function cursorToolOutputText(toolCall: ToolCall): string {
   if (toolCall.type === "shell" && toolCall.result?.status === "success") {
     return [toolCall.result.value.stdout, toolCall.result.value.stderr]
@@ -413,7 +425,13 @@ function cursorToolOutputText(toolCall: ToolCall): string {
   if (output === undefined) {
     return "";
   }
-  return typeof output === "string" ? output : stableJson(output);
+  if (typeof output === "string") {
+    return output;
+  }
+  return (
+    (toolCall.result?.status === "error" ? cursorErrorReason(output) : undefined) ??
+    stableJson(output)
+  );
 }
 
 function cursorToolName(toolCall: ToolCall): string {
@@ -1013,6 +1031,13 @@ function startsRepeatedCursorAnswer(context: ActiveCursorTurn, update: Interacti
       return false;
     case "step-completed":
       if (context.stepAnswered || context.answerPasses > 0) context.answerPasses += 1;
+      return false;
+    // The only sign of web searches and fetches that Cursor runs on its own servers.
+    case "tool-requests-listed":
+      if (update.callCount > 0) {
+        context.stepAnswered = false;
+        context.answerPasses = 0;
+      }
       return false;
     case "turn-ended":
     case "user-message-appended":
@@ -1830,14 +1855,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                   ? mcpToolPresentation({
                       serverName: toolCall.args.providerIdentifier,
                       toolName: toolCall.args.toolName,
-                      ...cuaCallContext({
-                        serverName: toolCall.args.providerIdentifier,
-                        toolName: toolCall.args.toolName,
-                        threadId: base.threadId,
-                        status: base.status,
-                        args: toolCall.args.args,
-                        result: cursorToolOutput(toolCall),
-                      }),
                     })
                   : {}),
                 toolName: cursorToolName(toolCall),
@@ -3058,11 +3075,14 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
         const resolveCursorSkillText = Effect.fn("CursorAdapter.resolveCursorSkillText")(function* (
           rawText: string,
           cwd: string | undefined,
+          inlineContextLength = 0,
         ) {
-          if (!hasCursorSkillMention(rawText) && cursorSlashSkillNames(rawText).size === 0)
+          // Mentions in inline handoff history are history, not this turn's skill.
+          const ownText = rawText.slice(inlineContextLength);
+          if (!hasCursorSkillMention(ownText) && cursorSlashSkillNames(ownText).size === 0)
             return rawText;
           const skillsByName = yield* Cache.get(cursorSkills, cwd);
-          const text = rewriteCursorSkillMentions(rawText, new Set(skillsByName.keys()));
+          const text = rewriteCursorSkillMentions(ownText, new Set(skillsByName.keys()));
           const invoked = yield* Effect.forEach(cursorSlashSkillNames(text), (name) => {
             const skill = skillsByName.get(name);
             return skill?.userInvocationOnly === true
@@ -3072,7 +3092,10 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                 )
               : Effect.succeed([]);
           });
-          return appendCursorInvokedSkills(text, invoked.flat());
+          return appendCursorInvokedSkills(
+            rawText.slice(0, inlineContextLength) + text,
+            invoked.flat(),
+          );
         });
         const resolveUserMessage = Effect.fnUntraced(function* (
           turnInput: ProviderAdapter.ProviderAdapterTurnInput,
@@ -3097,6 +3120,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               text: yield* resolveCursorSkillText(
                 rawText,
                 turnInput.runtimePolicy.cwd ?? undefined,
+                turnInput.inlineContextLength,
               ),
               attachments: turnInput.message.attachments,
               resolveAttachmentPath: host.resolveAttachmentPath,
@@ -3150,7 +3174,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               detail: "Grok Build turn requires non-empty text or attachments.",
             });
           }
-          const mcpSession = yield* mcpSessions.read(turnInput.threadId);
           const runtimeInstructions = buildRuntimeInstructions({
             agentFeedback: mcpServers === undefined ? "off" : (turnInput.agentFeedback ?? "off"),
             harness: "Cursor",
@@ -3159,8 +3182,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               cursorSdkModelSelection(turnInput.modelSelection, adapterOptions.getModels?.() ?? []),
             ),
             runtimePolicy: turnInput.runtimePolicy,
-            computerUse: mcpSession?.cuaDriver !== undefined,
-            browserTabs: mcpSession?.browserTabs?.browserName,
           });
           // Resend only on a new/compacted/rewound conversation or when the instructions change.
           const sendRuntimeInstructions = delivered.runtime !== runtimeInstructions;
@@ -3648,8 +3669,14 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                 reportLaunch: true,
               });
               const now = yield* DateTime.now;
+              // Every shell change is published, so a thread not published yet has none.
+              const published = yield* Ref.get(publishedProviderThread);
               return {
                 ...threadInput.providerThread,
+                pendingBackgroundTasks:
+                  published?.id === threadInput.providerThread.id
+                    ? published.pendingBackgroundTasks
+                    : [],
                 nativeMetadata: {
                   ...threadInput.providerThread.nativeMetadata,
                   cursorStoreCwd: opened.storeCwd,

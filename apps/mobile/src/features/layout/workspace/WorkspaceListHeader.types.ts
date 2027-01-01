@@ -8,7 +8,8 @@ export interface WorkspaceListHeaderProps {
   readonly accessibilityLabel: string;
   /** The connection status beside the brand opens environment settings. */
   readonly onOpenEnvironments: () => void;
-  /** Android: Home's Chat / Code tabs beside the brand. iOS draws them in the workspace title. */
+  /** Home's Chat / Code tabs beside the brand. On iOS only the sidebar column draws them; Home's
+      tabs sit in the workspace title. */
   readonly tabs?: ReactNode;
   readonly search: {
     readonly value: string;

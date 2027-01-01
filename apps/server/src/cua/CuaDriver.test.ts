@@ -25,11 +25,12 @@ const makeCuaDriver = (options: {
   readonly createHost: Parameters<typeof CuaDriver.make>[0];
   readonly enabled: Effect.Effect<boolean>;
   readonly changes: Stream.Stream<boolean>;
+  readonly installControls?: Parameters<typeof CuaDriver.make>[1];
 }) =>
   Effect.gen(function* () {
     const settings = yield* ServerSettings.ServerSettingsService;
     const values = yield* settings.getSettings;
-    return yield* CuaDriver.make(options.createHost).pipe(
+    return yield* CuaDriver.make(options.createHost, options.installControls).pipe(
       Effect.provideService(ServerSettings.ServerSettingsService, {
         ...settings,
         getSettings: options.enabled.pipe(Effect.map((enableCua) => ({ ...values, enableCua }))),
@@ -51,9 +52,10 @@ const mcp: CuaDriverMcpConfiguration = { command: "/driver", args: ["mcp"], envi
 const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
   const start = Promise.withResolvers<EmbeddedDriverConnection>();
   const stop = Promise.withResolvers<void>();
+  const monitor = Promise.withResolvers<never>();
   const started = Promise.withResolvers<void>();
   const stopped = Promise.withResolvers<void>();
-  let stateFailure: Error | undefined;
+  const watching = Promise.withResolvers<AbortSignal>();
   const destroyed = Promise.withResolvers<void>();
   const destroyFailure = new Error("destroy failed");
   let creates = 0;
@@ -61,7 +63,6 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
   let destroys = 0;
   const factory = yield* makeStandaloneHostFactory(
     Effect.succeed("/driver"),
-    // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the Cua SDK is a type-only import here so the test never loads its native library; 0 is the member's runtime value
     Effect.succeed({
       EmbeddedCuaDriverHost: class {
         static withOptions() {
@@ -79,9 +80,9 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
           stopped.resolve();
           return stop.promise;
         }
-        state() {
-          if (stateFailure) throw stateFailure;
-          return 2;
+        waitForExit(_generation: string, options?: { signal: AbortSignal }) {
+          watching.resolve(options!.signal);
+          return monitor.promise;
         }
         uniffiDestroy() {
           destroys++;
@@ -89,7 +90,6 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
           if (failFirstDestroy && destroys === 1) throw destroyFailure;
         }
       },
-      EmbeddedDriverHostState: { Stopped: 0 },
     }),
   );
   const connection: EmbeddedDriverConnection = {
@@ -106,11 +106,10 @@ const standaloneFixture = Effect.fn(function* (failFirstDestroy = false) {
     destroyFailure,
     start,
     stop,
-    failState: (cause: Error) => {
-      stateFailure = cause;
-    },
+    monitor,
     started,
     stopped,
+    watching,
     destroyed,
     connection,
     counts: () => ({ creates, stops, destroys }),
@@ -138,7 +137,6 @@ describe("Cua Driver failure boundaries", () => {
       const cause = new Error("private constructor details");
       const factory = yield* CuaDriver.makeStandaloneHostFactory(
         Effect.succeed("/driver"),
-        // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- the Cua SDK is a type-only import here so the test never loads its native library; 0 is the member's runtime value
         Effect.succeed({
           EmbeddedCuaDriverHost: class {
             static withOptions() {
@@ -153,12 +151,11 @@ describe("Cua Driver failure boundaries", () => {
             stop() {
               return Promise.resolve();
             }
-            state() {
-              return 0;
+            waitForExit() {
+              return Promise.reject(cause);
             }
             uniffiDestroy() {}
           },
-          EmbeddedDriverHostState: { Stopped: 0 },
         }),
       );
       const failure = yield* Effect.flip(factory);
@@ -188,7 +185,7 @@ describe("Cua Driver failure boundaries", () => {
       const host = yield* running.factory;
       running.start.resolve(running.connection);
       yield* host.start;
-      running.failState(cause);
+      running.monitor.reject(cause);
       const exitFailure = yield* Effect.flip(host.waitForExit);
       expect(exitFailure._tag).toBe("CuaDriverExitError");
       expect(exitFailure.message).toBe("Cua Driver exited unexpectedly.");
@@ -208,6 +205,7 @@ describe("standalone Cua Driver ownership", () => {
       f.start.resolve(f.connection);
       yield* host.start;
       f.stop.resolve();
+      f.monitor.reject(new Error("monitor cancelled"));
       const failure = yield* Effect.flip(host.stop);
       expect(failure).toBeInstanceOf(CuaDriver.CuaDriverStopError);
       expect(failure.message).toBe("Could not stop Cua Driver.");
@@ -246,21 +244,21 @@ describe("standalone Cua Driver ownership", () => {
     }),
   );
 
-  it.effect("ends the exit monitor and retains ownership after the stop waiter is cancelled", () =>
+  it.effect("aborts the monitor and retains ownership after the stop waiter is cancelled", () =>
     Effect.gen(function* () {
       const f = yield* standaloneFixture();
       const host = yield* f.factory;
       f.start.resolve(f.connection);
       expect(yield* host.start).toEqual({ ...mcp, socketPath: "/socket" });
-      const watching = yield* host.waitForExit.pipe(Effect.forkChild({ startImmediately: true }));
+      const signal = yield* Effect.promise(() => f.watching.promise);
       const stopping = yield* host.stop.pipe(Effect.forkChild({ startImmediately: true }));
       yield* Effect.promise(() => f.stopped.promise);
-      yield* TestClock.adjust("1 second");
-      yield* Fiber.join(watching);
+      expect(signal.aborted).toBe(true);
       yield* Fiber.interrupt(stopping);
+      f.stop.resolve();
       expect(Exit.isFailure(yield* Effect.exit(f.factory))).toBe(true);
       expect(f.counts()).toEqual({ creates: 1, stops: 1, destroys: 0 });
-      f.stop.resolve();
+      f.monitor.reject(new Error("monitor cancelled"));
       yield* Effect.promise(() => f.destroyed.promise);
       yield* host.stop;
       expect(f.counts()).toEqual({ creates: 1, stops: 1, destroys: 1 });
@@ -284,7 +282,7 @@ describe("standalone Cua Driver ownership", () => {
   );
 });
 
-const fixture = Effect.fn(function* (initialEnabled = true) {
+const fixture = Effect.fn(function* (initialEnabled = true, options?: { installs: boolean }) {
   const enabled = yield* Ref.make(initialEnabled);
   const changes = yield* PubSub.unbounded<boolean>();
   const subscription = yield* PubSub.subscribe(changes);
@@ -295,9 +293,22 @@ const fixture = Effect.fn(function* (initialEnabled = true) {
   const watching = yield* Deferred.make<void>();
   let starts = 0;
   let stops = 0;
+  let installs = 0;
   const service = yield* makeCuaDriver({
     enabled: Ref.get(enabled),
     changes: Stream.fromSubscription(subscription),
+    ...(options?.installs
+      ? {
+          installControls: {
+            status: Effect.succeed({ state: "not-installed" }),
+            ensureInstalled: () =>
+              Effect.sync(() => {
+                installs++;
+                return { state: "installed" as const };
+              }),
+          },
+        }
+      : {}),
     createHost: Effect.succeed({
       start: Effect.sync(() => {
         starts++;
@@ -323,6 +334,7 @@ const fixture = Effect.fn(function* (initialEnabled = true) {
     exited,
     watching,
     setEnabled,
+    installs: () => installs,
     starts: () => starts,
     stops: () => stops,
   };
@@ -407,13 +419,15 @@ describe("CuaDriver", () => {
     ),
   );
 
-  it.effect("does not start a disabled host", () =>
+  it.effect("does not download or start a disabled host", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const f = yield* fixture(false);
+        const f = yield* fixture(false, { installs: true });
         expect(yield* f.service.enabled).toBe(false);
         expect(yield* f.service.acquire).toEqual(Option.none());
-        expect(f.starts()).toBe(0);
+        yield* f.service.ensureInstalled();
+        yield* f.service.ensureInstalled({ reinstall: true });
+        expect([f.installs(), f.starts()]).toEqual([0, 0]);
       }),
     ),
   );
@@ -495,28 +509,6 @@ describe("CuaDriver", () => {
         expect(yield* f.service.acquire).toEqual(Option.none());
         expect(f.starts()).toBe(2);
         expect(f.stops()).toBe(2);
-      }),
-    ),
-  );
-
-  it.effect("waits past the start bound while a standalone server downloads the driver", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const downloading = yield* Deferred.make<void>();
-        const downloaded = yield* Deferred.make<void>();
-        const service = yield* makeCuaDriver({
-          enabled: Effect.succeed(true),
-          changes: Stream.empty,
-          createHost: Deferred.succeed(downloading, undefined).pipe(
-            Effect.andThen(Deferred.await(downloaded)),
-            Effect.as({ start: Effect.succeed(mcp), stop: Effect.void, waitForExit: Effect.never }),
-          ),
-        });
-        const caller = yield* service.acquire.pipe(Effect.forkChild);
-        yield* Deferred.await(downloading);
-        yield* TestClock.adjust("45 seconds");
-        yield* Deferred.succeed(downloaded, undefined);
-        expect(yield* Fiber.join(caller)).toEqual(Option.some(mcp));
       }),
     ),
   );

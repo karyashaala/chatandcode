@@ -20,6 +20,7 @@ import {
   type ServerSettings,
 } from "@cctools/contracts/settings";
 import { acpRegistryClient } from "@cctools/provider-acp-registry/client";
+import { copilotClient } from "@cctools/provider-copilot/client";
 import { cursorClient } from "@cctools/provider-cursor/client";
 import { fxClient } from "@cctools/provider-fx/client";
 import { kiroClient } from "@cctools/provider-kiro/client";
@@ -46,6 +47,7 @@ const known = (
   ] as const;
 
 const PACKAGED_CLIENTS: ReadonlyArray<ProviderClientDefinition> = [
+  copilotClient,
   cursorClient,
   fxClient,
   kiroClient,

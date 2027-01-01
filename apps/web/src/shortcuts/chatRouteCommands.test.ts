@@ -8,7 +8,9 @@ import * as newThread from "../hooks/useHandleNewThread";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import * as entities from "../state/entities";
+import { environmentPresentations } from "../state/presentation";
 import * as projectsState from "../state/projects";
 import { useUiStateStore } from "../uiStateStore";
 import * as Atom from "effect/reactivity/Atom";
@@ -35,6 +37,7 @@ function project(id: string): Project {
 describe("new thread commands", () => {
   it.each([
     { mode: "normal", count: 2, command: "chat.new", picker: true },
+    { mode: "chat", count: 2, command: "chat.new", picker: false },
     { mode: "boring", count: 1, command: "chat.new", picker: false },
     { mode: "boring", count: 2, command: "chat.newLocal", picker: false },
   ] as const)("$mode sidebar, $count projects, $command: picker=$picker", (scenario) => {
@@ -62,8 +65,30 @@ describe("new thread commands", () => {
     } as unknown as KeyboardEvent;
 
     storedProject.mockReturnValue("local:idle");
-    commands[scenario.command]!(event);
+    if (scenario.mode === "chat") {
+      const previous = useUiStateStore.getState();
+      stack.defer(() => useUiStateStore.setState(previous, true));
+      useUiStateStore.setState({ sidebarSection: "chat" });
+      const presentations = new Map([
+        [
+          "local",
+          { connection: { phase: "connected" }, serverConfig: { chatsWorkspaceRoot: "/chats" } },
+        ],
+      ]);
+      const get = appAtomRegistry.get.bind(appAtomRegistry);
+      using _presentations = vi
+        .spyOn(appAtomRegistry, "get")
+        .mockImplementation(((atom: Parameters<typeof get>[0]) =>
+          atom === environmentPresentations.presentationsAtom
+            ? presentations
+            : get(atom)) as typeof get);
+      expect(commands[scenario.command]!(event)).toBe(false);
+      expect(openPicker).not.toHaveBeenCalled();
+      expect(startLocal).not.toHaveBeenCalled();
+      return;
+    }
 
+    commands[scenario.command]!(event);
     if (scenario.picker) {
       expect(openPicker).toHaveBeenCalledWith({ open: "new-thread-in" });
       expect(startLocal).not.toHaveBeenCalled();

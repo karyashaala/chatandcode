@@ -1,71 +1,51 @@
-# Computer use
+# Computer Use
 
-Computer use lets agents see and use apps on the computer that runs your
+Computer Use lets agents see and use desktop apps on the computer that runs your
 ChatAndCode environment. It runs through
-[Cua Driver](https://cua.ai/docs/cua-driver), which acts on windows in the
-background, so agents do not take over your cursor or keyboard while you work.
+[Cua Driver](https://cua.ai/docs/cua-driver), which ChatAndCode downloads,
+checks and starts for you. Agents reach it only through ChatAndCode's own
+`computer_*` tools, so every action passes ChatAndCode's approvals and blocks.
 
-It works on macOS, Windows, and Linux. It is a beta and off by default.
+It works on macOS, Windows and Linux. It is a beta and off by default.
 
 ## Turn it on
 
-Open **Settings → Labs → Computer**, choose one environment, and turn
-on **Computer use**. On mobile, **Settings → Labs** has a switch for each
-machine.
-Agent sessions started afterwards get the computer use tools. Turning it off
-stops the driver immediately; restart existing agent sessions to remove their tools.
+1. Open **Settings → Labs** and turn on **Computer Use** for the environment.
+   On mobile, **Settings → Labs** has a switch for each machine.
+2. Open **Settings → Computer**. ChatAndCode downloads and starts desktop
+   control the first time; the page shows its progress.
+3. On a Mac, allow **Screen Recording** and **Accessibility** from that page.
+   macOS may ask you to restart ChatAndCode afterwards.
 
-What the host needs depends on its OS:
+While the Labs switch is off, nothing is downloaded or started, and agents get
+no `computer_*` tools.
 
-- **macOS:** ChatAndCode needs Accessibility and Screen Recording. On the Mac that
-  runs the environment, the setup walks you through both. From another computer
-  or the mobile app, the switch turns on, but someone at that Mac still has to
-  grant them there. For a server run from a terminal or service, grant access to
-  the process hosting the server in **System Settings → Privacy & Security**.
-  Choose **Setup** next to the switch in the desktop app to check its grants again.
-- **Windows:** someone must be signed in to the desktop and respond to any
-  security prompts for Cua Driver at that computer.
-- **Linux:** the host needs a signed-in graphical session. On Wayland, someone
-  at the computer may need to approve a screen capture prompt.
+## Decide what agents may do
 
-The desktop app includes Cua Driver. A server started with `npx chatandcode` downloads
-the same version into ChatAndCode's home the first time computer use needs it.
-To use your own build instead, set `CHATANDCODE_CUA_DRIVER_PATH` to its executable
-before starting the server.
+**Settings → Computer** sets a **Default permission profile** for every app,
+from asking first to letting agents watch, click and type. **Per-app
+overrides** change it for one app. When an agent needs an app it may not use
+yet, the thread asks you above the composer.
 
-If you already configured a `cua-driver` MCP server for Codex yourself, Codex
-keeps yours and ChatAndCode does not add a second one.
+Some things are always blocked, whatever you allow: ChatAndCode's own windows
+and pages, password managers, system keychains, lock screens and privacy
+settings.
 
-## Watch the agent work
+Agents on other machines you linked can use this computer only after you turn
+on **Allow linked environments**. When nobody is behind a turn, as in a
+scheduled task or a workflow, the agent may use only apps you set to
+**Always**.
 
-In the web or desktop composer, type `@` followed by an app name, such as
-`@Helium`, and select it to tell the agent which app to use. With Computer use
-enabled, suggestions include apps on the selected environment's computer,
-including when you connect remotely. Selecting an app does not launch it.
+## Watch or take over
 
-Each action an agent takes shows in the thread with the app's icon and a plain
-title, such as **Clicked in Safari**.
+Mention an app with `@` in the composer to point the agent at it. Open the
+**Computer** panel from the right panel or the command palette (**Show
+Computer**) to watch the app the agent drives. From there you can **Take
+control**, **Hand back** or **Stop**. **Settings → Computer** lists the agent's
+recent actions.
 
-On the web and desktop, a floating card shows the window the agent is driving
-and refreshes while the turn runs, then keeps the last frame. The card follows
-**Auto-show floating preview** under **Settings → Browser**. Closing it
-stops the capture until the agent's next action. If the host cannot capture
-its screen, for example because Screen Recording is off on a Mac, the card
-says why.
+## Your own browsers
 
-While an agent uses your computer or your browser tabs, the composer says so
-beside **Stop**, and on the web and desktop a bubble at the top of the window
-names the thread from any screen. Choose it to open that thread. Swipe the
-bubble up to tuck it away; the arrow it leaves brings it back.
-
-## Use your browser tabs
-
-**Agent browser tabs** lets agents work in the Chromium browser you already
-use on the host, with your open tabs and sign-ins, through Chrome DevTools
-MCP. It works with Chrome, Edge, Brave, Helium, and Chromium on every OS.
-
-Turn it on in **Settings → Labs → Computer**. Setup lists the browsers
-it finds on the host. Open the browser's page it shows, such as
-`chrome://inspect/#remote-debugging`, and turn on remote debugging. Choosing
-**Done** installs Chrome DevTools MCP on the host. The browser asks to allow
-each connection, so someone at the host has to approve it.
+Agents can also use Chrome, Firefox or Safari with your sign-ins through the
+ChatAndCode extension. That is a separate Labs switch, **Your own browsers**;
+see [External browsers](./external-browser.md).

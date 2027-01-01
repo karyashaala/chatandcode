@@ -59,6 +59,8 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
             mcpGatewayEnabled: { value: false, locked: true },
             // Removed since; locked off, it carries over as a locked empty list.
             simlockDeviceHostsEnabled: { value: false, locked: true },
+            // Removed with the old Computer Use; dropped.
+            enableAgentBrowserTabs: { value: false, locked: true },
           },
         }),
       );
